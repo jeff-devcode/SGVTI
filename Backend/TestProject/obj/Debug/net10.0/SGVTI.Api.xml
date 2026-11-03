@@ -1,0 +1,551 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>SGVTI.Api</name>
+    </assembly>
+    <members>
+        <member name="T:SGVTI.Controllers.TurnosController">
+            <summary>
+            Controlador para el registro, asignación, llamado y control de turnos de atención.
+            </summary>
+        </member>
+        <member name="M:SGVTI.Controllers.TurnosController.GetAll(System.Nullable{System.DateOnly},System.String,System.Nullable{SGVTI.Core.Enums.EstadoTurno},System.Threading.CancellationToken)">
+            <summary>
+            Consulta los turnos del día con filtros opcionales de sala y estado.
+            </summary>
+            <param name="fecha">Fecha a consultar (formato AAAA-MM-DD, por defecto hoy).</param>
+            <param name="sala">Filtrar por nombre de sala.</param>
+            <param name="estado">Filtrar por estado del turno.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Lista de turnos correspondientes.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.TurnosController.GetById(System.Int64,System.Threading.CancellationToken)">
+            <summary>
+            Obtiene un turno específico por su identificador.
+            </summary>
+            <param name="id">Identificador único del turno.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Detalle del turno y visitante asignado.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.TurnosController.GetColaEspera(System.String,System.Threading.CancellationToken)">
+            <summary>
+            Visualiza la cola de turnos en espera para ser llamados, ordenados por prioridad y llegada.
+            </summary>
+            <param name="sala">Filtro opcional por sala de atención.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Lista de turnos pendientes en sala.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.TurnosController.GetPantallaPublica(System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Endpoint optimizado para la pantalla pública de llamados en salas de espera.
+            No incluye datos personales confidenciales del ciudadano.
+            </summary>
+            <param name="limite">Cantidad máxima de últimos llamados a mostrar (por defecto 10).</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Lista de turnos convocados y en atención.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.TurnosController.GetResumenDiario(System.Nullable{System.DateOnly},System.Threading.CancellationToken)">
+            <summary>
+            Obtiene indicadores y estadísticas operativas de la jornada actual (turnos emitidos, atendidos, pendientes, etc.).
+            </summary>
+            <param name="fecha">Fecha opcional a evaluar.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Resumen diario de atención.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.TurnosController.RegistrarTurno(SGVTI.DTOs.Turnos.TurnoCreateDto,System.Threading.CancellationToken)">
+            <summary>
+            Registra la llegada de un visitante y genera su número de turno correlativo.
+            </summary>
+            <param name="dto">Datos del turno y visitante.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Turno generado con su código (ej. T-001).</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.TurnosController.LlamarTurno(System.Int64,SGVTI.DTOs.Turnos.TurnoLlamarDto,System.Threading.CancellationToken)">
+            <summary>
+            Permite al funcionario de sala convocar o llamar a un turno en espera.
+            </summary>
+            <param name="id">ID del turno a llamar.</param>
+            <param name="dto">Datos del funcionario convocante.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Turno actualizado con estado 'Llamado'.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.TurnosController.IniciarAtencion(System.Int64,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Registra el inicio efectivo de la atención cuando el ciudadano se presenta ante el funcionario.
+            </summary>
+            <param name="id">ID del turno.</param>
+            <param name="funcionario">Nombre opcional del funcionario que atiende.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Turno con estado 'EnAtencion'.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.TurnosController.FinalizarAtencion(System.Int64,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Registra la finalización de la atención del trámite.
+            </summary>
+            <param name="id">ID del turno.</param>
+            <param name="observaciones">Observaciones o notas de culminación.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Turno con estado 'Atendido'.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.TurnosController.RegistrarNoPresentado(System.Int64,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Deja constancia de que el visitante no acudió al llamado del funcionario.
+            </summary>
+            <param name="id">ID del turno.</param>
+            <param name="observaciones">Justificación o notas de la no presentación.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Turno con estado 'NoPresentado'.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.TurnosController.CambiarEstado(System.Int64,SGVTI.DTOs.Turnos.TurnoCambiarEstadoDto,System.Threading.CancellationToken)">
+            <summary>
+            Transiciona el turno a un estado específico dentro del flujo de atención.
+            </summary>
+            <param name="id">ID del turno.</param>
+            <param name="dto">Nuevo estado y observaciones.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Turno con su nuevo estado.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.TurnosController.TransferirSala(System.Int64,System.String,System.String,System.String,System.Threading.CancellationToken)">
+            <summary>
+            Reasigna o transfiere el turno a otra sala de atención, conservando la trazabilidad.
+            </summary>
+            <param name="id">ID del turno a transferir.</param>
+            <param name="nuevaSala">Nombre de la sala de destino.</param>
+            <param name="motivo">Motivo o justificación del traslado.</param>
+            <param name="funcionario">Funcionario que autoriza el traslado.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Turno reasignado con nuevo número para la sala destino.</returns>
+        </member>
+        <member name="T:SGVTI.Controllers.VisitantesController">
+            <summary>
+            Controlador para el registro, consulta y actualización de los ciudadanos o visitantes.
+            </summary>
+        </member>
+        <member name="M:SGVTI.Controllers.VisitantesController.GetAll(System.String,System.Threading.CancellationToken)">
+            <summary>
+            Consulta o busca visitantes por documento, nombres o apellidos.
+            </summary>
+            <param name="busqueda">Término de búsqueda opcional.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Lista de visitantes coincidentes.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.VisitantesController.GetById(System.Int64,System.Threading.CancellationToken)">
+            <summary>
+            Obtiene un visitante por su identificador primario.
+            </summary>
+            <param name="id">Identificador único del visitante.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Detalles del visitante.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.VisitantesController.GetByDocumento(System.String,System.Threading.CancellationToken)">
+            <summary>
+            Obtiene los datos de un visitante mediante su documento de identidad (ej. V-12345678).
+            </summary>
+            <param name="documento">Cédula o número de documento.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Detalle del visitante.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.VisitantesController.Create(SGVTI.DTOs.Visitantes.VisitanteCreateDto,System.Threading.CancellationToken)">
+            <summary>
+            Registra un nuevo visitante en el sistema.
+            </summary>
+            <param name="dto">Datos del nuevo visitante.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Visitante creado con su ID asignado.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.VisitantesController.Update(System.Int64,SGVTI.DTOs.Visitantes.VisitanteUpdateDto,System.Threading.CancellationToken)">
+            <summary>
+            Actualiza los datos personales de un visitante existente.
+            </summary>
+            <param name="id">ID del visitante a modificar.</param>
+            <param name="dto">Campos actualizados.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Visitante actualizado.</returns>
+        </member>
+        <member name="M:SGVTI.Controllers.VisitantesController.Delete(System.Int64,System.Threading.CancellationToken)">
+            <summary>
+            Elimina un visitante si no posee turnos asociados.
+            </summary>
+            <param name="id">Identificador del visitante.</param>
+            <param name="cancellationToken">Token de cancelación.</param>
+            <returns>Resultado de la eliminación.</returns>
+        </member>
+        <member name="T:SGVTI.Core.Entities.BaseEntity">
+            <summary>
+            Entidad base que provee identificador y marcas de tiempo de auditoría.
+            </summary>
+        </member>
+        <member name="T:SGVTI.Core.Entities.TurnoAtencion">
+            <summary>
+            Representa un turno de atención generado para un visitante en una sala específica.
+            Controla el ciclo de vida de la convocatoria y la atención.
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.Numero">
+            <summary>
+            Número correlativo del turno dentro del día y sala (ej. 1, 2, 25).
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.Codigo">
+            <summary>
+            Código alfanumérico formateado del turno (ej. T-001, T-025).
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.FechaTurno">
+            <summary>
+            Fecha de emisión del turno (para control diario de secuencias y reportes).
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.HoraLlamado">
+            <summary>
+            Fecha y hora en la que el funcionario llamó al visitante.
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.HoraInicioAtencion">
+            <summary>
+            Fecha y hora en que se inició formalmente la atención del ciudadano.
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.HoraFinalizacion">
+            <summary>
+            Fecha y hora en que finalizó la atención.
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.Estado">
+            <summary>
+            Estado actual del turno dentro del flujo de atención.
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.Prioridad">
+            <summary>
+            Indica si el turno cuenta con atención preferencial (adultos mayores, discapacidad, etc.).
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.MotivoVisita">
+            <summary>
+            Motivo del trámite o tipo de atención solicitada (ej. Asesoría Laboral, Reclamo, Denuncia).
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.Sala">
+            <summary>
+            Sala o taquilla de atención asignada (ej. Sala 01, Sala 02 - Reclamos).
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.Funcionario">
+            <summary>
+            Nombre o identificador del funcionario asignado a la atención.
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.Observaciones">
+            <summary>
+            Observaciones, justificaciones o notas de reasignación.
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.VisitanteId">
+            <summary>
+            Identificador del visitante asignado.
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.TurnoAtencion.Visitante">
+            <summary>
+            Propiedad de navegación hacia la entidad Visitante.
+            </summary>
+        </member>
+        <member name="T:SGVTI.Core.Entities.Visitante">
+            <summary>
+            Representa a un ciudadano o visitante en el sistema SGVTI.
+            Contiene su información personal y de contacto.
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.Visitante.Documento">
+            <summary>
+            Documento de identidad (Cédula / Pasaporte / DNI, ej. V-12345678).
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.Visitante.Nombres">
+            <summary>
+            Nombres del visitante.
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.Visitante.Apellidos">
+            <summary>
+            Apellidos del visitante.
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.Visitante.Telefono">
+            <summary>
+            Teléfono de contacto (opcional).
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.Visitante.CorreoElectronico">
+            <summary>
+            Correo electrónico (opcional).
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.Visitante.NombreCompleto">
+            <summary>
+            Nombre completo del visitante.
+            </summary>
+        </member>
+        <member name="P:SGVTI.Core.Entities.Visitante.Turnos">
+            <summary>
+            Colección de turnos asociados a este visitante.
+            </summary>
+        </member>
+        <member name="T:SGVTI.Core.Enums.EstadoTurno">
+            <summary>
+            Catálogo de estados controlados para el flujo de atención del turno.
+            </summary>
+        </member>
+        <member name="F:SGVTI.Core.Enums.EstadoTurno.EnEspera">
+            <summary>Registrado en recepción y pendiente de llamado en sala.</summary>
+        </member>
+        <member name="F:SGVTI.Core.Enums.EstadoTurno.Llamado">
+            <summary>El funcionario de sala realizó la convocatoria pública.</summary>
+        </member>
+        <member name="F:SGVTI.Core.Enums.EstadoTurno.EnAtencion">
+            <summary>El ciudadano acudió y se encuentra en proceso de atención.</summary>
+        </member>
+        <member name="F:SGVTI.Core.Enums.EstadoTurno.Atendido">
+            <summary>La atención fue culminada exitosamente.</summary>
+        </member>
+        <member name="F:SGVTI.Core.Enums.EstadoTurno.NoPresentado">
+            <summary>El ciudadano no se presentó al llamado del funcionario.</summary>
+        </member>
+        <member name="F:SGVTI.Core.Enums.EstadoTurno.Cancelado">
+            <summary>El turno fue anulado o cancelado.</summary>
+        </member>
+        <member name="F:SGVTI.Core.Enums.EstadoTurno.Transferido">
+            <summary>El turno fue reasignado/transferido a otra sala de atención.</summary>
+        </member>
+        <member name="T:SGVTI.Data.DbInitializer">
+            <summary>
+            Inicializador de la base de datos con datos semilla de demostración.
+            </summary>
+        </member>
+        <member name="T:SGVTI.Data.SgvtiDbContext">
+            <summary>
+            Contexto de Entity Framework Core para el SGVTI.
+            </summary>
+        </member>
+        <member name="T:SGVTI.DTOs.Common.ApiResponse`1">
+            <summary>
+            Envoltorio estándar para respuestas unificadas de la API.
+            </summary>
+            <typeparam name="T">Tipo del contenido de datos retornado</typeparam>
+        </member>
+        <member name="T:SGVTI.DTOs.Turnos.ResumenDiarioDto">
+            <summary>
+            Indicadores y métricas operativas del día en curso.
+            </summary>
+        </member>
+        <member name="T:SGVTI.DTOs.Turnos.TurnoCambiarEstadoDto">
+            <summary>
+            Modelo para registrar transiciones de estado en el flujo del turno
+            (ej. Iniciar atención, Atendido, No presentado, Cancelado).
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCambiarEstadoDto.NuevoEstado">
+            <summary>
+            Nuevo estado al que transiciona el turno.
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCambiarEstadoDto.Funcionario">
+            <summary>
+            Funcionario que ejecuta o confirma la acción.
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCambiarEstadoDto.Observaciones">
+            <summary>
+            Observaciones, motivos o incidencias (ej. motivo de no presentación, reprogramación, notas finales).
+            </summary>
+        </member>
+        <member name="T:SGVTI.DTOs.Turnos.TurnoCreateDto">
+            <summary>
+            Modelo de datos para registrar un turno.
+            Permite asociar un visitante existente o registrar sus datos personales de forma simultánea.
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCreateDto.VisitanteId">
+            <summary>
+            Identificador del visitante si ya está registrado en el sistema.
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCreateDto.Documento">
+            <summary>
+            Documento de identidad del visitante (requerido si VisitanteId no es provisto).
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCreateDto.Nombres">
+            <summary>
+            Nombres del visitante (requerido si VisitanteId no es provisto).
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCreateDto.Apellidos">
+            <summary>
+            Apellidos del visitante (requerido si VisitanteId no es provisto).
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCreateDto.Telefono">
+            <summary>
+            Teléfono de contacto opcional.
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCreateDto.CorreoElectronico">
+            <summary>
+            Correo electrónico opcional.
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCreateDto.Sala">
+            <summary>
+            Sala o taquilla de atención asignada por el receptor (ej. Sala 01, Sala 02 - Reclamos).
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCreateDto.MotivoVisita">
+            <summary>
+            Motivo de la visita o tipo de atención requerida.
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCreateDto.Prioridad">
+            <summary>
+            Indica si el caso es de atención preferencial.
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoCreateDto.Observaciones">
+            <summary>
+            Observaciones iniciales registradas en recepción.
+            </summary>
+        </member>
+        <member name="T:SGVTI.DTOs.Turnos.TurnoLlamarDto">
+            <summary>
+            Modelo para registrar la convocatoria (llamado) de un turno por parte de un funcionario.
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoLlamarDto.Funcionario">
+            <summary>
+            Nombre o identificador del funcionario que convoca al visitante.
+            </summary>
+        </member>
+        <member name="P:SGVTI.DTOs.Turnos.TurnoLlamarDto.Observaciones">
+            <summary>
+            Observaciones opcionales del llamado.
+            </summary>
+        </member>
+        <member name="T:SGVTI.DTOs.Turnos.TurnoPublicoDto">
+            <summary>
+            Modelo optimizado para pantallas públicas de llamado en salas de espera.
+            Por privacidad y seguridad, no expone datos personales sensibles del ciudadano.
+            </summary>
+        </member>
+        <member name="T:SGVTI.DTOs.Turnos.TurnoResponseDto">
+            <summary>
+            Modelo de respuesta con el detalle integral del turno.
+            </summary>
+        </member>
+        <member name="T:SGVTI.DTOs.Visitantes.VisitanteCreateDto">
+            <summary>
+            Modelo de datos para la creación de un visitante.
+            </summary>
+        </member>
+        <member name="T:SGVTI.DTOs.Visitantes.VisitanteResponseDto">
+            <summary>
+            Modelo de respuesta con la información detallada del visitante.
+            </summary>
+        </member>
+        <member name="T:SGVTI.DTOs.Visitantes.VisitanteUpdateDto">
+            <summary>
+            Modelo de datos para la actualización de un visitante existente.
+            </summary>
+        </member>
+        <member name="T:SGVTI.Middleware.GlobalExceptionHandlerMiddleware">
+            <summary>
+            Middleware global para captura y formateo de excepciones no controladas.
+            </summary>
+        </member>
+        <member name="T:SGVTI.Repositories.Implementations.Repository`1">
+            <summary>
+            Implementación genérica del patrón repositorio utilizando Entity Framework Core.
+            </summary>
+        </member>
+        <member name="T:SGVTI.Repositories.Interfaces.IRepository`1">
+            <summary>
+            Contrato genérico para el patrón repositorio.
+            </summary>
+            <typeparam name="T">Tipo de entidad que hereda de BaseEntity</typeparam>
+        </member>
+        <member name="T:SGVTI.Repositories.Interfaces.ITurnoAtencionRepository">
+            <summary>
+            Contrato de repositorio específico para operaciones de turnos de atención.
+            </summary>
+        </member>
+        <member name="T:SGVTI.Repositories.Interfaces.IUnitOfWork">
+            <summary>
+            Contrato de Unit of Work para coordinar transacciones y cambios atómicos en los repositorios.
+            </summary>
+        </member>
+        <member name="T:SGVTI.Repositories.Interfaces.IVisitanteRepository">
+            <summary>
+            Contrato de repositorio específico para operaciones de visitantes.
+            </summary>
+        </member>
+        <member name="T:SGVTI.Services.Interfaces.ITurnoAtencionService">
+            <summary>
+            Contrato de lógica de negocio para la gestión integral de turnos y colas de atención.
+            </summary>
+        </member>
+        <member name="T:SGVTI.Services.Interfaces.IVisitanteService">
+            <summary>
+            Contrato de lógica de negocio para la gestión de visitantes.
+            </summary>
+        </member>
+        <member name="T:Program">
+            <summary>
+            Auto-generated public partial Program class for top-level statement apps.
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Type)">
+            <summary>
+            Generates a documentation comment ID for a type.
+            Example: T:Namespace.Outer+Inner`1 becomes T:Namespace.Outer.Inner`1
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Reflection.PropertyInfo)">
+            <summary>
+            Generates a documentation comment ID for a property.
+            Example: P:Namespace.ContainingType.PropertyName or for an indexer P:Namespace.ContainingType.Item(System.Int32)
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Type,System.String)">
+            <summary>
+            Generates a documentation comment ID for a property given its container type and property name.
+            Example: P:Namespace.ContainingType.PropertyName
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Reflection.MethodInfo)">
+            <summary>
+            Generates a documentation comment ID for a method (or constructor).
+            For example:
+              M:Namespace.ContainingType.MethodName(ParamType1,ParamType2)~ReturnType
+              M:Namespace.ContainingType.#ctor(ParamType)
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.GetTypeDocId(System.Type,System.Boolean,System.Boolean)">
+            <summary>
+            Generates a documentation ID string for a type.
+            This method handles nested types (replacing '+' with '.'),
+            generic types, arrays, pointers, by-ref types, and generic parameters.
+            The <paramref name="includeGenericArguments"/> flag controls whether
+            constructed generic type arguments are emitted, while <paramref name="omitGenericArity"/>
+            controls whether the generic arity marker (e.g. "`1") is appended.
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.NormalizeDocId(System.String)">
+            <summary>
+            Normalizes a documentation comment ID to match the compiler-style format.
+            Strips the return type suffix for ordinary methods but retains it for conversion operators.
+            </summary>
+            <param name="docId">The documentation comment ID to normalize.</param>
+            <returns>The normalized documentation comment ID.</returns>
+        </member>
+    </members>
+</doc>
