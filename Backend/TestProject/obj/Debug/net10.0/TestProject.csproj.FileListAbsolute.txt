@@ -67,3 +67,4 @@ C:\laragon\www\SGVTI\Backend\TestProject\obj\Debug\net10.0\refint\SGVTI.Api.dll
 C:\laragon\www\SGVTI\Backend\TestProject\obj\Debug\net10.0\SGVTI.Api.xml
 C:\laragon\www\SGVTI\Backend\TestProject\obj\Debug\net10.0\SGVTI.Api.pdb
 C:\laragon\www\SGVTI\Backend\TestProject\obj\Debug\net10.0\ref\SGVTI.Api.dll
+C:\laragon\www\SGVTI\Backend\TestProject\bin\Debug\net10.0\Scalar.AspNetCore.dll

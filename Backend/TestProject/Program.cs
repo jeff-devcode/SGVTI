@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using Scalar.AspNetCore;
 using SGVTI.Data;
 using SGVTI.Middleware;
 using SGVTI.Repositories.Implementations;
@@ -17,7 +18,6 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
-        // Serializa los Enums como cadenas de texto descriptivas (ej. "EnEspera", "Llamado")
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
         options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
     });
@@ -36,17 +36,15 @@ builder.Services.AddDbContext<SgvtiDbContext>(options =>
 // =========================================================================
 // 3. Inyección de Dependencias (Capa de Datos, Repositorios y Servicios)
 // =========================================================================
-// Repositorios y Unidad de Trabajo
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IVisitanteRepository, VisitanteRepository>();
 builder.Services.AddScoped<ITurnoAtencionRepository, TurnoAtencionRepository>();
 
-// Servicios de Lógica de Negocio
 builder.Services.AddScoped<IVisitanteService, VisitanteService>();
 builder.Services.AddScoped<ITurnoAtencionService, TurnoAtencionService>();
 
 // =========================================================================
-// 4. Configuración de CORS (para clientes web como React / Vite / Angular)
+// 4. Configuración de CORS
 // =========================================================================
 builder.Services.AddCors(options =>
 {
@@ -59,8 +57,20 @@ builder.Services.AddCors(options =>
 });
 
 // =========================================================================
-// 5. Configuración de Documentación Swagger / OpenAPI
+// 5. Configuración de OpenAPI 3.1.0 (Nativo .NET 10 + Swashbuckle + Scalar)
 // =========================================================================
+// Generador nativo de especificaciones OpenAPI 3.1.0 de ASP.NET Core
+builder.Services.AddOpenApi("v1", options =>
+{
+    options.AddDocumentTransformer((document, context, cancellationToken) =>
+    {
+        document.Info.Title = "SGVTI API - Sistema de Registro y Control de Visitantes y Turnos";
+        document.Info.Version = "v1 (OpenAPI 3.1.0)";
+        document.Info.Description = "Especificación nativa OpenAPI 3.1.0 para la gestión de visitantes y turnos de atención de las Inspectorías del Trabajo.";
+        return Task.CompletedTask;
+    });
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -68,15 +78,9 @@ builder.Services.AddSwaggerGen(options =>
     {
         Title = "SGVTI API - Sistema de Registro y Control de Visitantes y Turnos",
         Version = "v1",
-        Description = "Backend profesional para la gestión de ciudadanos, turnos de espera, paneles de llamados para funcionarios y pantallas públicas de sala.",
-        Contact = new OpenApiContact
-        {
-            Name = "Equipo de Arquitectura SGVTI",
-            Email = "arquitectura@sgvti.local"
-        }
+        Description = "Backend profesional para la gestión de ciudadanos y turnos de atención."
     });
 
-    // Incluye comentarios XML generados si el archivo existe
     var xmlFilename = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
     var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFilename);
     if (File.Exists(xmlPath))
@@ -107,30 +111,35 @@ using (var scope = app.Services.CreateScope())
 }
 
 // =========================================================================
-// 7. Pipeline de Middleware HTTP
+// 7. Pipeline de Middleware y Rutas OpenAPI 3.1.0 / UI Interactivas
 // =========================================================================
 app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
 
-if (app.Environment.IsDevelopment() || true) // Permitir Swagger para pruebas interactivas
-{
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "SGVTI API v1");
-        c.RoutePrefix = "swagger";
-        c.DocumentTitle = "SGVTI API - Documentación Swagger";
-    });
+// 1. Endpoint nativo OpenAPI 3.1.0 (/openapi/v1.json)
+app.MapOpenApi();
 
-    // Redirige la raíz "/" automáticamente a la interfaz interactiva de Swagger
-    app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
-}
+// 2. Interfaz interactiva Scalar (optimizada y moderna para OpenAPI 3.1.0 en /scalar/v1)
+app.MapScalarApiReference(options =>
+{
+    options.Title = "SGVTI API - Pruebas Interactivas (OpenAPI 3.1.0)";
+    options.Theme = ScalarTheme.Purple;
+});
+
+// 3. Swagger UI clásico apuntando al documento OpenAPI 3.1.0
+app.UseSwagger();
+app.UseSwaggerUI(c =>
+{
+    c.SwaggerEndpoint("/openapi/v1.json", "SGVTI API (OpenAPI 3.1.0)");
+    c.RoutePrefix = "swagger";
+    c.DocumentTitle = "SGVTI API - Swagger UI (OpenAPI 3.1.0)";
+});
+
+// Redirección por defecto de la raíz hacia Scalar API Reference (OpenAPI 3.1.0)
+app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();
 
 app.UseHttpsRedirection();
-
 app.UseCors("AllowAll");
-
 app.UseAuthorization();
-
 app.MapControllers();
 
 app.Run();

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("SGVTI.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+262e5aba2e01fd7d9b30c3eac990b4e9a6b169fa")]
 [assembly: System.Reflection.AssemblyProductAttribute("SGVTI.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("SGVTI.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
