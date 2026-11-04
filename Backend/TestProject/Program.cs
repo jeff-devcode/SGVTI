@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
@@ -111,9 +112,25 @@ using (var scope = app.Services.CreateScope())
 }
 
 // =========================================================================
-// 7. Pipeline de Middleware y Rutas OpenAPI 3.1.0 / UI Interactivas
+// 7. Pipeline de Middleware y Configuración de Subruta (PathBase)
 // =========================================================================
+
+// Soporte para proxy inverso Nginx (Headers X-Forwarded-*)
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost
+});
+
+// Configuración de subruta base (PathBase) para servir bajo /sgvti/api
+var pathBase = builder.Configuration["PathBase"] ?? "/sgvti/api";
+if (!string.IsNullOrEmpty(pathBase))
+{
+    app.UsePathBase(pathBase);
+}
+
 app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
+app.UseCors("AllowAll");
+app.UseAuthorization();
 
 // 1. Endpoint nativo OpenAPI 3.1.0 (/openapi/v1.json)
 app.MapOpenApi();
@@ -129,17 +146,18 @@ app.MapScalarApiReference(options =>
 app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
-    c.SwaggerEndpoint("/openapi/v1.json", "SGVTI API (OpenAPI 3.1.0)");
+    c.SwaggerEndpoint($"{pathBase}/openapi/v1.json", "SGVTI API (OpenAPI 3.1.0)");
     c.RoutePrefix = "swagger";
     c.DocumentTitle = "SGVTI API - Swagger UI (OpenAPI 3.1.0)";
 });
 
 // Redirección por defecto de la raíz hacia Scalar API Reference (OpenAPI 3.1.0)
-app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();
+app.MapGet("/", (HttpContext context) =>
+{
+    var target = string.IsNullOrEmpty(context.Request.PathBase) ? "/scalar/v1" : $"{context.Request.PathBase}/scalar/v1";
+    return Results.Redirect(target);
+}).ExcludeFromDescription();
 
-app.UseHttpsRedirection();
-app.UseCors("AllowAll");
-app.UseAuthorization();
 app.MapControllers();
 
 app.Run();

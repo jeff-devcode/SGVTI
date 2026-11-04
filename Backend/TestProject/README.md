@@ -137,14 +137,16 @@ TestProject/ (SGVTI.Api)
 
 ## 4. Especificación OpenAPI 3.1.0 y Pruebas
 
-El proyecto implementa la especificación **OpenAPI 3.1.0** nativa de ASP.NET Core:
+El proyecto implementa la especificación **OpenAPI 3.1.0** nativa de ASP.NET Core (.NET 10), configurado para operar de forma transparente tanto en local como bajo la subruta de producción `/sgvti/api`:
 
-* **Documento OpenAPI 3.1 JSON**: `http://localhost:5136/openapi/v1.json` (o `http://172.17.1.83/openapi/v1.json`)
-* **Cliente Interactivo Moderno [Scalar](https://scalar.com)**: `http://localhost:5136/scalar/v1` (o `http://172.17.1.83/scalar/v1`)
-* **Swagger UI Clásico**: `http://localhost:5136/swagger` (o `http://172.17.1.83/swagger`)
+* **Subruta Base / Prefijo**: `/sgvti/api`
+* **Redirección Raíz**: Acceder a `http://172.17.1.83/sgvti/api` redirige automáticamente a la interfaz interactiva.
+* **Documento OpenAPI 3.1 JSON**: `http://172.17.1.83/sgvti/api/openapi/v1.json` (Local: `http://localhost:5136/sgvti/api/openapi/v1.json`)
+* **Cliente Interactivo Moderno [Scalar](https://scalar.com)**: `http://172.17.1.83/sgvti/api/scalar/v1` (Local: `http://localhost:5136/sgvti/api/scalar/v1`)
+* **Swagger UI Clásico**: `http://172.17.1.83/sgvti/api/swagger` (Local: `http://localhost:5136/sgvti/api/swagger`)
 
 ### Ejecución de Pruebas Automatizadas
-Se incluye la suite de pruebas PowerShell `Test-Api-OpenApi31.ps1` que valida la especificación 3.1 y 13 endpoints funcionales:
+Se incluye la suite de pruebas PowerShell `Test-Api-OpenApi31.ps1` que valida la especificación 3.1 y 13 endpoints funcionales bajo el prefijo configurado:
 
 ```powershell
 # En Windows (PowerShell)
@@ -152,7 +154,7 @@ powershell -ExecutionPolicy Bypass -File Test-Api-OpenApi31.ps1
 ```
 
 ### Pruebas Interactivas con `SGVTI.http`
-En Visual Studio o VS Code (con la extensión *REST Client*), abre el archivo `SGVTI.http` y haz clic en **"Send Request"** sobre cualquiera de las llamadas preparadas.
+En Visual Studio o VS Code (con la extensión *REST Client*), abre el archivo `SGVTI.http` (apuntando a `@baseUrl = http://localhost:5136/sgvti/api`) y haz clic en **"Send Request"** sobre cualquiera de las llamadas preparadas.
 
 ---
 
@@ -282,20 +284,24 @@ sudo systemctl status sgvti-backend
 
 ## 8. Configuración de Nginx y Convivencia con Angular
 
-Nginx actúa como proxy inverso unificado. Expone en el puerto 80 la aplicación Frontend Angular y dirige las peticiones `/api/` y herramientas OpenAPI internamente a Kestrel (`127.0.0.1:5000`).
+Nginx actúa como proxy inverso unificado. Expone en el puerto 80 la aplicación Frontend Angular en la raíz (`/`) y confina de manera estricta todo el Backend ASP.NET Core, sus controladores, la especificación OpenAPI y las interfaces interactivas (Scalar / Swagger) bajo el prefijo único `/sgvti/api`.
 
-Edita o crea el bloque de sitio:
+> [!IMPORTANT]
+> **Regla de oro de `proxy_pass` sin barra final**:
+> La directiva `proxy_pass http://127.0.0.1:5000;` **NO debe llevar barra (`/`) al final**. De esta forma, Nginx no recorta la ruta y traslada la URI completa (`/sgvti/api/...`) a Kestrel. ASP.NET Core procesa la subruta mediante el middleware `app.UsePathBase("/sgvti/api")`, garantizando que redirecciones, enlaces de Swagger UI y la carga de scripts de Scalar Reference funcionen sin romper rutas internas.
+
+Edita el bloque de servidor:
 ```bash
 sudo nano /etc/nginx/sites-available/sgvti
 ```
 
-### Contenido de `/etc/nginx/sites-available/sgvti`:
+### Contenido completo de `/etc/nginx/sites-available/sgvti`:
 ```nginx
 server {
     listen 80;
     server_name 172.17.1.83;
 
-    # Ruta a los archivos estáticos compilados de Angular (dist/nombre-app/browser)
+    # Ruta a los archivos estáticos compilados de Angular (dist/frontend/browser)
     root /var/www/html/SGVTI/Frontend/dist/frontend/browser;
     index index.html;
 
@@ -304,33 +310,36 @@ server {
     access_log /var/log/nginx/sgvti_access.log;
     error_log /var/log/nginx/sgvti_error.log;
 
-    # 1. PROXY INVERSO AL BACKEND (.NET Core Kestrel)
-    location /api/ {
+    # =========================================================================
+    # 1. PROXY INVERSO AL BACKEND .NET (Kestrel 127.0.0.1:5000)
+    # Todos los endpoints, OpenAPI, Scalar y Swagger viven bajo /sgvti/api
+    # =========================================================================
+    location /sgvti/api {
         proxy_pass http://127.0.0.1:5000;
         proxy_http_version 1.1;
 
-        # Soporte WebSockets para SignalR (turnos en vivo)
+        # Soporte WebSockets para SignalR (turnos en vivo y pantallas)
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $http_connection;
 
+        # Preservar cabeceras originales del host y cliente
         proxy_set_header Host $host;
         proxy_cache_bypass $http_upgrade;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-
-    # 2. DOCUMENTACIÓN OPENAPI Y CLIENTES INTERACTIVOS
-    location ~* ^/(openapi|scalar|swagger)/ {
-        proxy_pass http://127.0.0.1:5000;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Prefix /sgvti/api;
+
+        # Timeouts de proxy recomendados
+        proxy_connect_timeout 60s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
     }
 
-    # 3. CACHÉ DE ARCHIVOS ESTÁTICOS DE ANGULAR
+    # =========================================================================
+    # 2. CACHÉ DE ARCHIVOS ESTÁTICOS DE ANGULAR
+    # =========================================================================
     location ~* \.(?:ico|css|js|gif|jpe?g|png|woff2?|eot|ttf|svg)$ {
         expires 6M;
         access_log off;
@@ -338,7 +347,9 @@ server {
         try_files $uri =404;
     }
 
-    # 4. ENRUTAMIENTO SPA ANGULAR (Evita error 404 al recargar rutas)
+    # =========================================================================
+    # 3. ENRUTAMIENTO SPA ANGULAR (Evita error 404 al recargar rutas en Frontend)
+    # =========================================================================
     location / {
         try_files $uri $uri/ /index.html;
     }
@@ -366,10 +377,17 @@ sudo systemctl status sgvti-backend
 sudo ss -tulpn | grep 5000
 
 # Probar la API de forma local sin pasar por Nginx
-curl -i http://127.0.0.1:5000/api/turnos/resumen-diario
+curl -i http://127.0.0.1:5000/sgvti/api/api/turnos/resumen-diario
 
-# Probar a través de Nginx en la IP del servidor
-curl -i http://172.17.1.83/api/turnos/resumen-diario
+# Probar la redirección automática de la raíz a Scalar
+curl -i http://172.17.1.83/sgvti/api
+# Respuesta esperada: HTTP 302 -> Location: /sgvti/api/scalar/v1
+
+# Probar la especificación OpenAPI 3.1.0 vía Nginx
+curl -i http://172.17.1.83/sgvti/api/openapi/v1.json
+
+# Probar la API a través de Nginx en la IP del servidor
+curl -i http://172.17.1.83/sgvti/api/api/turnos/resumen-diario
 ```
 
 ### 9.2 Lectura de Logs en Tiempo Real
@@ -459,8 +477,8 @@ Programar en el cron diario (`crontab -e`):
 | **502 Bad Gateway en Nginx** | Kestrel no está corriendo o el puerto 5000 no responde. | Ejecuta `sudo systemctl status sgvti-backend`. Si falló, revisa `sudo journalctl -u sgvti-backend -e`. Verifica que `ASPNETCORE_URLS=http://127.0.0.1:5000` esté en el archivo `.service`. |
 | **SqliteException: SQLite Error 14: 'unable to open database file'** | Permisos insuficientes para el usuario `www-data` sobre el archivo o directorio `/publish`. | Ejecuta `sudo chown -R www-data:www-data /var/www/html/SGVTI/Backend/publish` y `sudo chmod 775 /var/www/html/SGVTI/Backend/publish`. |
 | **404 Not Found al recargar rutas en Angular (ej. `/recepcion`)** | Falta la directiva `try_files` en Nginx. | Asegúrate de tener `try_files $uri $uri/ /index.html;` en el bloque `location /` de `/etc/nginx/sites-available/sgvti`. |
-| **403 Forbidden al entrar a la raíz de la web** | La directiva `root` de Nginx apunta a una carpeta inexistente o a la raíz de `Frontend` en lugar de `dist/.../browser`. | Confirma la ruta real con `ls -la /var/www/html/SGVTI/Frontend/dist/*/browser` y actualiza la directiva `root` en Nginx. |
-| **Error de CORS en el navegador** | La aplicación Frontend está intentando consultar `http://localhost:5136` o un puerto directo en vez de la ruta relativa `/api`. | En Angular, cambia `apiUrl: '/api'` en `environment.prod.ts` para que pase por el proxy de Nginx. |
+| **Scalar / Swagger dan 404 buscando `/openapi/v1.json` o quedan en blanco** | La directiva `proxy_pass` en Nginx tiene una barra final (`http://127.0.0.1:5000/`) o falta el middleware `app.UsePathBase("/sgvti/api")` en `Program.cs`. | 1. En Nginx, define `proxy_pass http://127.0.0.1:5000;` sin barra final.<br>2. En `Program.cs`, asegura `app.UsePathBase("/sgvti/api")` antes de `MapOpenApi()` y `MapScalarApiReference()`. |
+| **Error de CORS o 404 desde Frontend Angular** | Angular consulta `http://localhost:5136` o `/api` en vez de la subruta `/sgvti/api`. | En Angular (`environment.prod.ts`), establece `apiUrl: '/sgvti/api/api'`. |
 | **El servicio no reinicia automáticamente al reiniciar el servidor** | El servicio no fue habilitado con `enable`. | Ejecuta `sudo systemctl enable sgvti-backend`. |
 
 ---

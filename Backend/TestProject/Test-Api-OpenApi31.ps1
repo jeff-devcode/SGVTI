@@ -1,5 +1,5 @@
 param (
-    [string]$BaseUrl = "http://localhost:5136"
+    [string]$BaseUrl = "http://localhost:5136/sgvti/api"
 )
 
 Write-Host "=================================================================" -ForegroundColor Cyan

@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:5136
+@baseUrl = http://localhost:5136/sgvti/api
 
 ### =========================================================================
 ### 1. VALIDACIÓN DE ESPECIFICACIÓN OPENAPI 3.1.0 E INTERFACES INTERACTIVAS
