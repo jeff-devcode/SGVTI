@@ -1,0 +1,42 @@
+# =========================================================================
+# SGVTI Backend - .gitignore (.NET 10 / EF Core / SQLite)
+# =========================================================================
+
+# Compilación y Salidas .NET
+**/bin/
+**/obj/
+**/publish/
+**/out/
+*.dll
+*.pdb
+*.exe
+
+# Archivos de usuario / IDEs
+*.user
+*.userosscache
+*.suo
+*.userprefs
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+
+# Base de datos SQLite
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+sgvti.db
+
+# Logs y temporales
+*.log
+logs/
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+

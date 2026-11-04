@@ -121,11 +121,22 @@ app.UseForwardedHeaders(new ForwardedHeadersOptions
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost
 });
 
-// Configuración de subruta base (PathBase) para servir bajo /sgvti/api
+// 2. Establecer la subruta base para toda la API y blindar contra accesos fuera del prefijo
 var pathBase = builder.Configuration["PathBase"] ?? "/sgvti/api";
 if (!string.IsNullOrEmpty(pathBase))
 {
     app.UsePathBase(pathBase);
+
+    // Blindaje: Rechazar inmediatamente con 404 cualquier petición que no provenga de /sgvti/api
+    app.Use(async (context, next) =>
+    {
+        if (string.IsNullOrEmpty(context.Request.PathBase))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        await next();
+    });
 }
 
 app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
@@ -151,12 +162,9 @@ app.UseSwaggerUI(c =>
     c.DocumentTitle = "SGVTI API - Swagger UI (OpenAPI 3.1.0)";
 });
 
-// Redirección por defecto de la raíz hacia Scalar API Reference (OpenAPI 3.1.0)
-app.MapGet("/", (HttpContext context) =>
-{
-    var target = string.IsNullOrEmpty(context.Request.PathBase) ? "/scalar/v1" : $"{context.Request.PathBase}/scalar/v1";
-    return Results.Redirect(target);
-}).ExcludeFromDescription();
+// Redirección de la raíz del prefijo (/sgvti/api) hacia Scalar API Reference
+app.MapGet("/", (HttpContext context) => Results.Redirect($"{context.Request.PathBase}/scalar/v1"))
+   .ExcludeFromDescription();
 
 app.MapControllers();
 

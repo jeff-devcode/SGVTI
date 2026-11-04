@@ -1,0 +1,88 @@
+# =========================================================================
+# SGVTI - .gitignore Oficial (.NET 10 + Angular + SQLite)
+# =========================================================================
+
+# -------------------------------------------------------------------------
+# 1. Compilación y Artefactos de .NET (Backend)
+# -------------------------------------------------------------------------
+**/bin/
+**/obj/
+**/publish/
+**/out/
+*.dll
+*.pdb
+*.exe
+*.xml
+!**/TestProject/*.xml  # Preservar si hay configuración explícita, ignorar generados
+
+# Archivos de depuración y estado de compilación
+*.user
+*.userosscache
+*.sln.docstates
+*.suo
+*.userprefs
+
+# -------------------------------------------------------------------------
+# 2. Base de Datos Local SQLite (No versionar datos de prueba/producción)
+# -------------------------------------------------------------------------
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+sgvti.db
+
+# -------------------------------------------------------------------------
+# 3. Frontend Angular / Node.js
+# -------------------------------------------------------------------------
+**/node_modules/
+**/dist/
+**/.angular/
+**/.angular/cache/
+package-lock.json.bak
+yarn-error.log*
+npm-debug.log*
+yarn-debug.log*
+
+# -------------------------------------------------------------------------
+# 4. Entornos de Desarrollo / IDEs
+# -------------------------------------------------------------------------
+# Visual Studio
+.vs/
+*.dotCover
+
+# VS Code (ignora el estado de workspace, deja launch/tasks opcionales)
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# JetBrains Rider / IntelliJ
+.idea/
+*.sln.iml
+
+# -------------------------------------------------------------------------
+# 5. Archivos de Logs y Temporales del Sistema Operativo
+# -------------------------------------------------------------------------
+*.log
+logs/
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# -------------------------------------------------------------------------
+# 6. Secretos y Certificados Privados
+# -------------------------------------------------------------------------
+*.pfx
+*.p12
+*.pem
+*.key
+*.cert
+*.crt
+.env
+.env.*
+!.env.example
+
