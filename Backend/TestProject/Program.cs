@@ -12,6 +12,9 @@ using SGVTI.Services.Implementations;
 using SGVTI.Services.Interfaces;
 using SGVTI.Services.Postgres.Interfaces;
 using SGVTI.Services.Postgres.Implementations;
+using SGVTI.Services.Auth;
+using SGVTI.Repositories.Postgres.Interfaces;
+using SGVTI.Repositories.Postgres.Implementations;
 
 // Soporte para timestamp without time zone en PostgreSQL con Npgsql
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -56,6 +59,9 @@ builder.Services.AddScoped<ITurnoAtencionRepository, TurnoAtencionRepository>();
 builder.Services.AddScoped<IVisitanteService, VisitanteService>();
 builder.Services.AddScoped<ITurnoAtencionService, TurnoAtencionService>();
 
+// Repositorios PostgreSQL
+builder.Services.AddScoped<IFuncionarioPgRepository, FuncionarioPgRepository>();
+
 // Servicios PostgreSQL
 builder.Services.AddScoped<IRolPgService, RolPgService>();
 builder.Services.AddScoped<IEstadoTurnoPgService, EstadoTurnoPgService>();
@@ -65,6 +71,12 @@ builder.Services.AddScoped<IFuncionarioPgService, FuncionarioPgService>();
 builder.Services.AddScoped<IVisitantePgService, VisitantePgService>();
 builder.Services.AddScoped<IVisitaPgService, VisitaPgService>();
 builder.Services.AddScoped<ITurnoPgService, TurnoPgService>();
+
+// Servicios de Seguridad, Autenticación y Perfil
+builder.Services.AddSingleton<IPasswordHashService, PasswordHashService>();
+builder.Services.AddSingleton<ITokenService, JwtTokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IProfileService, ProfileService>();
 
 // =========================================================================
 // 4. Configuración de CORS
@@ -102,6 +114,16 @@ builder.Services.AddSwaggerGen(options =>
         Title = "SGVTI API - Sistema de Registro y Control de Visitantes y Turnos",
         Version = "v1",
         Description = "Backend profesional para la gestión de ciudadanos y turnos de atención."
+    });
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Ingrese el token JWT obtenido en /auth/login en el formato: Bearer {token}"
     });
 
     var xmlFilename = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
@@ -163,6 +185,7 @@ if (!string.IsNullOrEmpty(pathBase))
 
 app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
 app.UseCors("AllowAll");
+app.UseMiddleware<JwtAuthenticationMiddleware>();
 app.UseAuthorization();
 
 // 1. Endpoint nativo OpenAPI 3.1.0 (/openapi/v1.json)

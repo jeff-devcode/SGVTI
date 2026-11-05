@@ -18,26 +18,67 @@ GET {{baseUrl}}/swagger/index.html
 
 
 ### =========================================================================
-### 2. AUTENTICACIÓN Y FUNCIONARIOS (PostgreSQL)
+### 2. AUTENTICACIÓN, GESTIÓN DE USUARIOS Y PERFIL (PostgreSQL)
 ### =========================================================================
 
-### 2.1 Login de funcionario
-POST {{baseUrl}}/Auth/login
+### 2.1 Registro seguro de funcionario (POST /api/auth/register o /auth/register)
+# Contraseña encriptada con PBKDF2 HMAC-SHA512
+# @name registroFuncionario
+POST {{baseUrl}}/auth/register
 Content-Type: application/json
 Accept: application/json
 
 {
   "snacionalidad": "V",
-  "ncedulaIdent": 12345678,
-  "password": "admin"
+  "ncedulaIdent": 20123456,
+  "sprimerNombre": "Alejandro",
+  "ssegundoNombre": "José",
+  "sprimerApellido": "Ramírez",
+  "ssegundoApellido": "Mendoza",
+  "password": "Password123",
+  "confirmPassword": "Password123",
+  "rolId": 1,
+  "salaId": 1
 }
 
-### 2.2 Listar todos los funcionarios
+### 2.2 Login de funcionario (POST /api/auth/login o /auth/login)
+# Devuelve token JWT estándar con rol, sala y datos de usuario
+# @name loginFuncionario
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+Accept: application/json
+
+{
+  "snacionalidad": "V",
+  "ncedulaIdent": 20123456,
+  "password": "Password123"
+}
+
+### 2.3 Obtener perfil actual del funcionario autenticado (GET /profile/me)
+@authToken = {{loginFuncionario.response.body.token}}
+GET {{baseUrl}}/profile/me
+Authorization: Bearer {{authToken}}
+Accept: application/json
+
+### 2.4 Cambio seguro de contraseña (PUT /api/profile/change-password o /profile/change-password)
+# Valida contraseña anterior, requisitos de complejidad y re-hashea con PBKDF2
+PUT {{baseUrl}}/profile/change-password
+Authorization: Bearer {{authToken}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "currentPassword": "Password123",
+  "newPassword": "NewPassword456",
+  "confirmNewPassword": "NewPassword456"
+}
+
+### 2.5 Listar todos los funcionarios
 GET {{baseUrl}}/Funcionarios
 Accept: application/json
 
-### 2.3 Obtener funcionario por Cédula
-GET {{baseUrl}}/Funcionarios/cedula/V/12345678
+### 2.6 Obtener funcionario por Cédula
+GET {{baseUrl}}/Funcionarios/cedula/V/20123456
 Accept: application/json
 
 
