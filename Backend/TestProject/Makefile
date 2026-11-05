@@ -1,154 +1,202 @@
 # ═══════════════════════════════════════════════════════
-# SGVTI Backend — Makefile
-# Uso: make <target>
+# SGVTI Backend — Automation Makefile
+# Inspectorías del Trabajo — PostgreSQL Edition
 # ═══════════════════════════════════════════════════════
 
-# ─── Configuración ─────────────────────────────────────
-PROJECT     ?= TestProject.csproj
-SERVER      ?= usuario@172.17.1.83
-REMOTE_DIR  ?= /var/www/html/SGVTI/Backend
-LOCAL_PUB   ?= publish
-SERVICE     ?= sgvti-backend
-CONFIG      ?= Release
+# ─── Variables de Configuración ────────────────────────
+PROJECT      ?= TestProject.csproj
+CONFIG       ?= Release
+SERVICE      ?= sgvti-backend
+SERVER_IP    ?= 172.17.1.83
+API_PREFIX   ?= /sgvti/api
+SERVER_USER  ?= yoramas
+SERVER_SSH   ?= $(SERVER_USER)@$(SERVER_IP)
+REMOTE_DIR   ?= /var/www/html/SGVTI/Backend
+LOCAL_PUB    ?= ./publish-temp
 
-# ─── Colores ───────────────────────────────────────────
+# ─── Colores ANSI ──────────────────────────────────────
 GREEN  := \033[0;32m
 YELLOW := \033[0;33m
+CYAN   := \033[0;36m
 RED    := \033[0;31m
 NC     := \033[0m
 
-.PHONY: help restore build publish deploy deploy-local clean clean-all \
-        run test status logs restart start stop health swagger verify
+.PHONY: help restore build build-release run publish deploy deploy-remote deploy-local \
+        status logs restart start stop health scalar swagger verify clean clean-all
 
 # ═══════════════════════════════════════════════════════
-# Ayuda (target por defecto)
+# Ayuda (Target por defecto)
 # ═══════════════════════════════════════════════════════
 help:
 	@echo ""
-	@echo "$(GREEN)SGVTI Backend — Comandos disponibles$(NC)"
-	@echo "──────────────────────────────────────────────────────"
-	@echo "  $(YELLOW)make restore$(NC)       Restaurar paquetes NuGet"
-	@echo "  $(YELLOW)make build$(NC)         Compilar en Debug"
-	@echo "  $(YELLOW)make publish$(NC)       Publicar en Release"
-	@echo "  $(YELLOW)make run$(NC)           Correr en local (dotnet run)"
-	@echo "  $(YELLOW)make test$(NC)          Tests (dotnet test)"
-	@echo "  $(YELLOW)make deploy$(NC)        Publish + subir a calidad + restart"
-	@echo "  $(YELLOW)make deploy-local$(NC)  Publish + copiar local + restart"
-	@echo "  $(YELLOW)make status$(NC)        Estado del servicio en el servidor"
-	@echo "  $(YELLOW)make logs$(NC)          Logs del servicio (SSH)"
-	@echo "  $(YELLOW)make restart$(NC)       Reiniciar servicio (SSH)"
-	@echo "  $(YELLOW)make start$(NC)         Arrancar servicio (SSH)"
-	@echo "  $(YELLOW)make stop$(NC)          Detener servicio (SSH)"
-	@echo "  $(YELLOW)make health$(NC)        Probar endpoint /api/visitantes"
-	@echo "  $(YELLOW)make swagger$(NC)       Abrir Swagger en navegador"
-	@echo "  $(YELLOW)make verify$(NC)        Verificar que Kestrel y Nginx responden"
-	@echo "  $(YELLOW)make clean$(NC)         Limpiar bin/ y obj/"
-	@echo "  $(YELLOW)make clean-all$(NC)     Limpiar todo (bin, obj, publish)"
-	@echo "──────────────────────────────────────────────────────"
+	@echo "$(CYAN)╔══════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(CYAN)║          SGVTI Backend — Comandos de Automatización          ║$(NC)"
+	@echo "$(CYAN)╚══════════════════════════════════════════════════════════╝$(NC)"
+	@echo ""
+	@echo "  $(GREEN)DESPLIEGUE REMOTO AL SERVIDOR ($(SERVER_IP)):$(NC)"
+	@echo "    $(YELLOW)make deploy$(NC)         Compila local, sube vía rsync a $(SERVER_IP) y reinicia servicio"
+	@echo "    $(YELLOW)make deploy-remote$(NC)  Alias de make deploy"
+	@echo "    $(YELLOW)make deploy-local$(NC)   Despliegue directo si estás dentro del servidor físico"
+	@echo ""
+	@echo "  $(GREEN)COMPILACIÓN Y DESARROLLO LOCAL:$(NC)"
+	@echo "    $(YELLOW)make restore$(NC)        Restaura paquetes NuGet"
+	@echo "    $(YELLOW)make build$(NC)          Compila en modo Debug"
+	@echo "    $(YELLOW)make build-release$(NC)  Compila en modo Release"
+	@echo "    $(YELLOW)make run$(NC)            Ejecuta localmente con dotnet run"
+	@echo "    $(YELLOW)make clean$(NC)          Limpia bin/ y obj/"
+	@echo "    $(YELLOW)make clean-all$(NC)      Limpia bin/, obj/ y $(LOCAL_PUB)"
+	@echo ""
+	@echo "  $(GREEN)GESTIÓN REMOTA DEL SERVICIO ($(SERVICE) en $(SERVER_IP)):$(NC)"
+	@echo "    $(YELLOW)make status$(NC)         Estado del servicio en el servidor"
+	@echo "    $(YELLOW)make logs$(NC)           Logs en tiempo real (journalctl vía SSH)"
+	@echo "    $(YELLOW)make restart$(NC)        Reinicia el backend en el servidor"
+	@echo "    $(YELLOW)make stop$(NC)           Detiene el backend en el servidor"
+	@echo "    $(YELLOW)make start$(NC)          Inicia el backend en el servidor"
+	@echo ""
+	@echo "  $(GREEN)DIAGNÓSTICO Y ACCESO:$(NC)"
+	@echo "    $(YELLOW)make health$(NC)         Prueba de conectividad a la API (/Salas)"
+	@echo "    $(YELLOW)make verify$(NC)         Diagnóstico de Kestrel, Nginx y PostgreSQL"
+	@echo "    $(YELLOW)make scalar$(NC)         Muestra URL de documentación interactiva Scalar"
+	@echo "    $(YELLOW)make swagger$(NC)        Muestra URL de Swagger UI"
+	@echo ""
 
 # ═══════════════════════════════════════════════════════
-# Compilación
+# Compilación Local
 # ═══════════════════════════════════════════════════════
 restore:
-	@echo "$(GREEN)▶ Restaurando paquetes NuGet...$(NC)"
+	@echo "$(CYAN)▶ Restaurando paquetes NuGet...$(NC)"
 	dotnet restore $(PROJECT)
 
 build:
-	@echo "$(GREEN)▶ Compilando (Debug)...$(NC)"
+	@echo "$(CYAN)▶ Compilando en modo Debug...$(NC)"
 	dotnet build $(PROJECT) -c Debug
 
-publish:
-	@echo "$(GREEN)▶ Publicando en $(CONFIG)...$(NC)"
-	dotnet publish $(PROJECT) -c $(CONFIG) -o $(LOCAL_PUB) /p:UseAppHost=false
-	@echo "$(GREEN)✅ Publicado en $(LOCAL_PUB)/$(NC)"
+build-release:
+	@echo "$(CYAN)▶ Compilando en modo Release...$(NC)"
+	dotnet build $(PROJECT) -c Release
 
 run:
-	@echo "$(GREEN)▶ Corriendo en local...$(NC)"
+	@echo "$(CYAN)▶ Ejecutando backend en local...$(NC)"
 	dotnet run --project $(PROJECT)
 
-test:
-	@echo "$(GREEN)▶ Ejecutando tests...$(NC)"
-	dotnet test
+publish:
+	@echo "$(CYAN)▶ Compilando y publicando en $(CONFIG)...$(NC)"
+	@rm -rf $(LOCAL_PUB)
+	dotnet publish $(PROJECT) -c $(CONFIG) -o $(LOCAL_PUB) --no-self-contained
+	@echo "$(GREEN)✅ Publicado en $(LOCAL_PUB)/$(NC)"
 
 # ═══════════════════════════════════════════════════════
-# Deploy
+# Despliegue Remoto al Servidor (172.17.1.83)
 # ═══════════════════════════════════════════════════════
-deploy: publish
-	@echo "$(GREEN)▶ Subiendo publish a $(SERVER)...$(NC)"
-	rsync -avz --delete --exclude='data' $(LOCAL_PUB)/ $(SERVER):$(REMOTE_DIR)/
-	@echo "$(GREEN)▶ Ajustando permisos y reiniciando servicio...$(NC)"
-	ssh $(SERVER) "sudo chown -R www-data:www-data $(REMOTE_DIR) && \
-	               sudo find $(REMOTE_DIR) -type d -exec chmod 755 {} \; && \
-	               sudo find $(REMOTE_DIR) -type f -exec chmod 644 {} \; && \
-	               sudo chown -R www-data:www-data $(REMOTE_DIR)/data && \
-	               sudo chmod -R 775 $(REMOTE_DIR)/data && \
-	               sudo systemctl restart $(SERVICE)"
-	@echo "$(GREEN)▶ Verificando...$(NC)"
-	@sleep 3
-	@ssh $(SERVER) "systemctl is-active $(SERVICE)" && \
-	  echo "$(GREEN)✅ Deploy OK$(NC)" || \
-	  (echo "$(RED)✗ Falló el arranque. Revisa: make logs$(NC)" && exit 1)
+deploy: deploy-remote
 
-deploy-local: publish
-	@echo "$(GREEN)▶ Copiando publish a $(REMOTE_DIR)...$(NC)"
-	sudo rsync -avz --delete --exclude='data' $(LOCAL_PUB)/ $(REMOTE_DIR)/
-	sudo chown -R www-data:www-data $(REMOTE_DIR)
-	sudo chmod -R 755 $(REMOTE_DIR)
-	sudo chmod -R 775 $(REMOTE_DIR)/data
-	sudo systemctl restart $(SERVICE)
+deploy-remote: publish
+	@echo ""
+	@echo "$(CYAN)══════════════════════════════════════════════════════════$(NC)"
+	@echo "$(CYAN)    Desplegando en Servidor Remoto $(SERVER_SSH)    $(NC)"
+	@echo "$(CYAN)══════════════════════════════════════════════════════════$(NC)"
+	@echo "$(CYAN)▶ [1/3] Deteniendo $(SERVICE) y preparando permisos en el servidor...$(NC)"
+	ssh -t $(SERVER_SSH) "sudo systemctl stop $(SERVICE) && \
+	                      sudo mkdir -p $(REMOTE_DIR)/publish && \
+	                      sudo chown -R \$$(whoami):\$$(whoami) $(REMOTE_DIR)/publish"
+	@echo "$(CYAN)▶ [2/3] Sincronizando binarios vía rsync...$(NC)"
+	rsync -avz --delete $(LOCAL_PUB)/ $(SERVER_SSH):$(REMOTE_DIR)/publish/
+	@echo "$(CYAN)▶ [3/3] Restaurando permisos a www-data e iniciando servicio...$(NC)"
+	ssh -t $(SERVER_SSH) "sudo chown -R www-data:www-data $(REMOTE_DIR)/publish && \
+	                      sudo chmod -R 755 $(REMOTE_DIR)/publish && \
+	                      sudo systemctl start $(SERVICE) && \
+	                      sudo systemctl status $(SERVICE) --no-pager | head -n 12"
+	@rm -rf $(LOCAL_PUB)
+	@echo ""
+	@echo "$(GREEN)╔══════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(GREEN)║  ✅ Despliegue remoto exitoso en $(SERVER_IP)              ║$(NC)"
+	@echo "$(GREEN)╚══════════════════════════════════════════════════════════╝$(NC)"
+	@echo "  API:     http://$(SERVER_IP)$(API_PREFIX)"
+	@echo "  Scalar:  http://$(SERVER_IP)$(API_PREFIX)/scalar/v1"
+	@echo "  Swagger: http://$(SERVER_IP)$(API_PREFIX)/swagger/index.html"
+	@echo ""
+
+# Despliegue local (solo si se ejecuta directamente dentro del servidor)
+deploy-local:
+	@echo "$(CYAN)▶ Deteniendo servicio $(SERVICE)...$(NC)"
+	-sudo systemctl stop $(SERVICE)
+	@sudo mkdir -p $(REMOTE_DIR)/publish
+	@sudo chown -R $$(whoami):$$(whoami) $(REMOTE_DIR)/publish
+	dotnet publish $(PROJECT) -c $(CONFIG) -o $(REMOTE_DIR)/publish --no-self-contained
+	sudo chown -R www-data:www-data $(REMOTE_DIR)/publish
+	sudo chmod -R 755 $(REMOTE_DIR)/publish
+	sudo systemctl start $(SERVICE)
 	@sleep 2
 	systemctl is-active $(SERVICE)
 
 # ═══════════════════════════════════════════════════════
-# Servicio (SSH)
+# Gestión Remota del Servicio Systemd (SSH con TTY -t)
 # ═══════════════════════════════════════════════════════
 status:
-	@ssh -t $(SERVER) "sudo systemctl status $(SERVICE) --no-pager"
+	ssh -t $(SERVER_SSH) "sudo systemctl status $(SERVICE) --no-pager"
 
 logs:
-	@echo "$(GREEN)▶ Logs de $(SERVICE) (Ctrl+C para salir)...$(NC)"
-	ssh -t $(SERVER) "sudo journalctl -u $(SERVICE) -f"
+	@echo "$(CYAN)▶ Logs en tiempo real de $(SERVICE) en $(SERVER_IP) (Ctrl+C para salir)...$(NC)"
+	ssh -t $(SERVER_SSH) "sudo journalctl -u $(SERVICE) -f -n 50"
 
 restart:
-	@ssh -t $(SERVER) "sudo systemctl restart $(SERVICE) && sudo systemctl status $(SERVICE) --no-pager | head -5"
+	@echo "$(CYAN)▶ Reiniciando $(SERVICE) en $(SERVER_IP)...$(NC)"
+	ssh -t $(SERVER_SSH) "sudo systemctl restart $(SERVICE) && sudo systemctl status $(SERVICE) --no-pager | head -n 10"
 
 start:
-	@ssh -t $(SERVER) "sudo systemctl start $(SERVICE)"
+	@echo "$(CYAN)▶ Iniciando $(SERVICE) en $(SERVER_IP)...$(NC)"
+	ssh -t $(SERVER_SSH) "sudo systemctl start $(SERVICE) && sudo systemctl status $(SERVICE) --no-pager | head -n 10"
 
 stop:
-	@ssh -t $(SERVER) "sudo systemctl stop $(SERVICE)"
+	@echo "$(YELLOW)▶ Deteniendo $(SERVICE) en $(SERVER_IP)...$(NC)"
+	ssh -t $(SERVER_SSH) "sudo systemctl stop $(SERVICE) && sudo systemctl status $(SERVICE) --no-pager | head -n 10"
 
 # ═══════════════════════════════════════════════════════
-# Verificación
+# Verificación y Diagnóstico
 # ═══════════════════════════════════════════════════════
 health:
-	@echo "$(GREEN)▶ Probando API vía Nginx...$(NC)"
-	@curl -s -o /dev/null -w "HTTP %{http_code}\n" http://172.17.1.83/api/visitantes || true
-
-swagger:
-	@echo "$(GREEN)▶ Swagger: http://172.17.1.83/swagger/index.html$(NC)"
-	@command -v xdg-open >/dev/null && xdg-open http://172.17.1.83/swagger/index.html || true
+	@echo "$(CYAN)▶ Probando respuesta del backend vía Nginx (http://$(SERVER_IP)$(API_PREFIX)/Salas)...$(NC)"
+	@curl -s -i "http://$(SERVER_IP)$(API_PREFIX)/Salas" | head -n 15
 
 verify:
-	@echo "$(GREEN)▶ Verificando backend...$(NC)"
 	@echo ""
-	@echo "$(YELLOW)1. Kestrel directo (127.0.0.1:5000):$(NC)"
-	@ssh $(SERVER) "curl -s -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:5000/api/visitantes" || true
+	@echo "$(CYAN)══════════════════════════════════════════════════════════$(NC)"
+	@echo "$(CYAN)   Diagnóstico Remoto SGVTI Backend ($(SERVER_IP))   $(NC)"
+	@echo "$(CYAN)══════════════════════════════════════════════════════════$(NC)"
 	@echo ""
-	@echo "$(YELLOW)2. Nginx proxy (172.17.1.83/api):$(NC)"
-	@curl -s -o /dev/null -w "HTTP %{http_code}\n" http://172.17.1.83/api/visitantes || true
+	@echo "$(YELLOW)1. Estado del servicio systemd ($(SERVICE)):$(NC)"
+	@ssh -t $(SERVER_SSH) "systemctl is-active $(SERVICE)" || echo "   $(RED)✗ Inactivo o no responde SSH$(NC)"
 	@echo ""
-	@echo "$(YELLOW)3. Swagger:$(NC)"
-	@curl -s -o /dev/null -w "HTTP %{http_code}\n" http://172.17.1.83/swagger/index.html || true
+	@echo "$(YELLOW)2. Conexión Kestrel remota (127.0.0.1:5000):$(NC)"
+	@ssh $(SERVER_SSH) "curl -s -o /dev/null -w '   HTTP Code: %{http_code}\n' 'http://127.0.0.1:5000$(API_PREFIX)/Salas'" || echo "   $(RED)✗ Falló Kestrel remoto$(NC)"
+	@echo ""
+	@echo "$(YELLOW)3. Proxy Nginx externo (http://$(SERVER_IP)$(API_PREFIX)/Salas):$(NC)"
+	@curl -s -o /dev/null -w "   HTTP Code: %{http_code}\n" "http://$(SERVER_IP)$(API_PREFIX)/Salas" || echo "   $(RED)✗ No responde Nginx$(NC)"
+	@echo ""
+	@echo "$(YELLOW)4. Enlaces de Documentación:$(NC)"
+	@echo "   Scalar:  http://$(SERVER_IP)$(API_PREFIX)/scalar/v1"
+	@echo "   Swagger: http://$(SERVER_IP)$(API_PREFIX)/swagger/index.html"
+	@echo ""
+	@echo "$(CYAN)══════════════════════════════════════════════════════════$(NC)"
+
+scalar:
+	@echo "$(GREEN)Documentación Interactiva Scalar:$(NC)"
+	@echo "http://$(SERVER_IP)$(API_PREFIX)/scalar/v1"
+	@command -v xdg-open >/dev/null 2>&1 && xdg-open "http://$(SERVER_IP)$(API_PREFIX)/scalar/v1" || true
+
+swagger:
+	@echo "$(GREEN)Swagger UI (OpenAPI 3.1.0):$(NC)"
+	@echo "http://$(SERVER_IP)$(API_PREFIX)/swagger/index.html"
+	@command -v xdg-open >/dev/null 2>&1 && xdg-open "http://$(SERVER_IP)$(API_PREFIX)/swagger/index.html" || true
 
 # ═══════════════════════════════════════════════════════
-# Limpieza
+# Limpieza Local
 # ═══════════════════════════════════════════════════════
 clean:
 	@echo "$(YELLOW)▶ Limpiando bin/ y obj/...$(NC)"
-	dotnet clean $(PROJECT) || true
-	rm -rf bin obj
+	-dotnet clean $(PROJECT) 2>/dev/null || true
+	-rm -rf bin obj
 
 clean-all: clean
-	@echo "$(RED)▶ Eliminando publish/...$(NC)"
-	rm -rf $(LOCAL_PUB)
+	@echo "$(RED)▶ Eliminando carpeta temporal $(LOCAL_PUB)...$(NC)"
+	-rm -rf $(LOCAL_PUB)
