@@ -170,27 +170,27 @@ Todas las respuestas exitosas y de error están envueltas en la estructura unifi
 }
 ```
 
-### Módulo de Visitantes (`/api/visitantes`)
-* `GET /api/visitantes?busqueda={texto}`: Lista y busca ciudadanos por cédula o nombre.
-* `GET /api/visitantes/{id}`: Detalle de visitante por identificador primario.
-* `GET /api/visitantes/documento/{doc}`: Detalle de visitante por número de documento.
-* `POST /api/visitantes`: Registra un visitante (valida unicidad del documento).
-* `PUT /api/visitantes/{id}`: Actualiza datos personales del visitante.
-* `DELETE /api/visitantes/{id}`: Elimina visitante (solo si no posee turnos asociados).
+### Módulo de Visitantes (`/sgvti/api/Visitantes`)
+* `GET /sgvti/api/Visitantes?busqueda={texto}`: Lista y busca ciudadanos por cédula o nombre.
+* `GET /sgvti/api/Visitantes/{id}`: Detalle de visitante por identificador primario.
+* `GET /sgvti/api/Visitantes/documento/{doc}`: Detalle de visitante por número de documento.
+* `POST /sgvti/api/Visitantes`: Registra un visitante (valida unicidad del documento).
+* `PUT /sgvti/api/Visitantes/{id}`: Actualiza datos personales del visitante.
+* `DELETE /sgvti/api/Visitantes/{id}`: Elimina visitante (solo si no posee turnos asociados).
 
-### Módulo de Turnos de Atención (`/api/turnos`)
-* `GET /api/turnos?fecha={yyyy-mm-dd}&sala={sala}&estado={estado}`: Turnos del día filtrados.
-* `GET /api/turnos/{id}`: Detalle completo de un turno con datos del visitante.
-* `GET /api/turnos/cola-espera?sala={sala}`: Cola de espera activa (turnos `EnEspera`, priorizando preferenciales y orden de llegada).
-* `GET /api/turnos/pantalla-publica?limite=10`: Feed anónimo optimizado para televisores y pantallas de sala.
-* `GET /api/turnos/resumen-diario?fecha={yyyy-mm-dd}`: Indicadores del día (total turnos, en espera, atendidos, desglose por sala).
-* `POST /api/turnos`: Emite un nuevo turno. Admite `visitanteId` existente o datos personales (`documento`, `nombres`, `apellidos`) para registro automático en un paso.
-* `PUT /api/turnos/{id}/llamar`: Convocatoria de funcionario (`Estado = Llamado`, marca `HoraLlamado`).
-* `PUT /api/turnos/{id}/iniciar?funcionario={nombre}`: Inicia atención efectiva en taquilla (`Estado = EnAtencion`, marca `HoraInicioAtencion`).
-* `PUT /api/turnos/{id}/finalizar?observaciones={notas}`: Concluye trámite (`Estado = Atendido`, marca `HoraFinalizacion`).
-* `PUT /api/turnos/{id}/no-presentado?observaciones={notas}`: Registra inasistencia al llamado.
-* `PUT /api/turnos/{id}/cambiar-estado`: Transición personalizada de estado.
-* `POST /api/turnos/{id}/transferir?nuevaSala={sala}&motivo={motivo}&funcionario={nombre}`: Reasigna el turno a otra sala, recalculando el correlativo de destino y preservando el historial.
+### Módulo de Turnos de Atención (`/sgvti/api/Turnos`)
+* `GET /sgvti/api/Turnos?fecha={yyyy-mm-dd}&sala={sala}&estado={estado}`: Turnos del día filtrados.
+* `GET /sgvti/api/Turnos/{id}`: Detalle completo de un turno con datos del visitante.
+* `GET /sgvti/api/Turnos/cola-espera?sala={sala}`: Cola de espera activa (turnos `EnEspera`, priorizando preferenciales y orden de llegada).
+* `GET /sgvti/api/Turnos/pantalla-publica?limite=10`: Feed anónimo optimizado para televisores y pantallas de sala.
+* `GET /sgvti/api/Turnos/resumen-diario?fecha={yyyy-mm-dd}`: Indicadores del día (total turnos, en espera, atendidos, desglose por sala).
+* `POST /sgvti/api/Turnos`: Emite un nuevo turno. Admite `visitanteId` existente o datos personales (`documento`, `nombres`, `apellidos`) para registro automático en un paso.
+* `PUT /sgvti/api/Turnos/{id}/llamar`: Convocatoria de funcionario (`Estado = Llamado`, marca `HoraLlamado`).
+* `PUT /sgvti/api/Turnos/{id}/iniciar?funcionario={nombre}`: Inicia atención efectiva en taquilla (`Estado = EnAtencion`, marca `HoraInicioAtencion`).
+* `PUT /sgvti/api/Turnos/{id}/finalizar?observaciones={notas}`: Concluye trámite (`Estado = Atendido`, marca `HoraFinalizacion`).
+* `PUT /sgvti/api/Turnos/{id}/no-presentado?observaciones={notas}`: Registra inasistencia al llamado.
+* `PUT /sgvti/api/Turnos/{id}/cambiar-estado`: Transición personalizada de estado.
+* `POST /sgvti/api/Turnos/{id}/transferir?nuevaSala={sala}&motivo={motivo}&funcionario={nombre}`: Reasigna el turno a otra sala, recalculando el correlativo de destino y preservando el historial.
 
 ---
 
@@ -377,7 +377,7 @@ sudo systemctl status sgvti-backend
 sudo ss -tulpn | grep 5000
 
 # Probar la API de forma local sin pasar por Nginx
-curl -i http://127.0.0.1:5000/sgvti/api/api/turnos/resumen-diario
+curl -i http://127.0.0.1:5000/sgvti/api/Turnos/resumen-diario
 
 # Probar la redirección automática de la raíz a Scalar
 curl -i http://172.17.1.83/sgvti/api
@@ -387,7 +387,7 @@ curl -i http://172.17.1.83/sgvti/api
 curl -i http://172.17.1.83/sgvti/api/openapi/v1.json
 
 # Probar la API a través de Nginx en la IP del servidor
-curl -i http://172.17.1.83/sgvti/api/api/turnos/resumen-diario
+curl -i http://172.17.1.83/sgvti/api/Turnos/resumen-diario
 ```
 
 ### 9.2 Lectura de Logs en Tiempo Real

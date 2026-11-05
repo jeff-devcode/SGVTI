@@ -22,24 +22,24 @@ GET {{baseUrl}}/swagger/index.html
 ### =========================================================================
 
 ### 2.1 Obtener todos los visitantes registrados
-GET {{baseUrl}}/api/visitantes
+GET {{baseUrl}}/visitantes
 Accept: application/json
 
 ### 2.2 Buscar visitantes por término (cédula o nombre)
-GET {{baseUrl}}/api/visitantes?busqueda=Carlos
+GET {{baseUrl}}/visitantes?busqueda=Carlos
 Accept: application/json
 
 ### 2.3 Obtener visitante por ID (ej. ID 1)
-GET {{baseUrl}}/api/visitantes/1
+GET {{baseUrl}}/visitantes/1
 Accept: application/json
 
 ### 2.4 Obtener visitante por Documento / Cédula
-GET {{baseUrl}}/api/visitantes/documento/V-18452136
+GET {{baseUrl}}/visitantes/documento/V-18452136
 Accept: application/json
 
 ### 2.5 Registrar un nuevo visitante
 # @name crearVisitante
-POST {{baseUrl}}/api/visitantes
+POST {{baseUrl}}/visitantes
 Content-Type: application/json
 Accept: application/json
 
@@ -52,7 +52,7 @@ Accept: application/json
 }
 
 ### 2.6 Actualizar datos del visitante recién creado
-PUT {{baseUrl}}/api/visitantes/4
+PUT {{baseUrl}}/visitantes/4
 Content-Type: application/json
 Accept: application/json
 
@@ -69,23 +69,23 @@ Accept: application/json
 ### =========================================================================
 
 ### 3.1 Obtener todos los turnos del día en curso
-GET {{baseUrl}}/api/turnos
+GET {{baseUrl}}/turnos
 Accept: application/json
 
 ### 3.2 Filtrar turnos por Sala
-GET {{baseUrl}}/api/turnos?sala=Sala%2002
+GET {{baseUrl}}/turnos?sala=Sala%2002
 Accept: application/json
 
 ### 3.3 Visualizar la Cola de Espera (Prioridad preferencial primero, luego orden de llegada)
-GET {{baseUrl}}/api/turnos/cola-espera
+GET {{baseUrl}}/turnos/cola-espera
 Accept: application/json
 
 ### 3.4 Filtrar Cola de Espera para una sala específica (Panel del Funcionario)
-GET {{baseUrl}}/api/turnos/cola-espera?sala=Sala%2001
+GET {{baseUrl}}/turnos/cola-espera?sala=Sala%2001
 Accept: application/json
 
 ### 3.5 Registrar turno para visitante existente (por VisitanteId)
-POST {{baseUrl}}/api/turnos
+POST {{baseUrl}}/turnos
 Content-Type: application/json
 Accept: application/json
 
@@ -98,7 +98,7 @@ Accept: application/json
 }
 
 ### 3.6 Registrar turno y crear visitante en un solo paso (Recepción ágil)
-POST {{baseUrl}}/api/turnos
+POST {{baseUrl}}/turnos
 Content-Type: application/json
 Accept: application/json
 
@@ -115,7 +115,7 @@ Accept: application/json
 }
 
 ### 3.7 Obtener detalle completo de un turno por su ID
-GET {{baseUrl}}/api/turnos/2
+GET {{baseUrl}}/turnos/2
 Accept: application/json
 
 
@@ -124,7 +124,7 @@ Accept: application/json
 ### =========================================================================
 
 ### 4.1 Llamar al visitante en sala (Actualiza Estado a 'Llamado' y marca timestamp)
-PUT {{baseUrl}}/api/turnos/3/llamar
+PUT {{baseUrl}}/turnos/3/llamar
 Content-Type: application/json
 Accept: application/json
 
@@ -134,19 +134,19 @@ Accept: application/json
 }
 
 ### 4.2 Iniciar atención en ventanilla (Actualiza a 'EnAtencion' y registra hora inicio)
-PUT {{baseUrl}}/api/turnos/3/iniciar?funcionario=Abg.%20Roberto%20Carrillo
+PUT {{baseUrl}}/turnos/3/iniciar?funcionario=Abg.%20Roberto%20Carrillo
 Accept: application/json
 
 ### 4.3 Finalizar atención satisfactoriamente (Actualiza a 'Atendido' y registra hora fin)
-PUT {{baseUrl}}/api/turnos/3/finalizar?observaciones=Trámite%20atendido%20y%20resuelto
+PUT {{baseUrl}}/turnos/3/finalizar?observaciones=Trámite%20atendido%20y%20resuelto
 Accept: application/json
 
 ### 4.4 Registrar inasistencia del ciudadano (No se presentó al llamado)
-PUT {{baseUrl}}/api/turnos/2/no-presentado?observaciones=Se%20llamó%203%20veces%20y%20no%20acudió
+PUT {{baseUrl}}/turnos/2/no-presentado?observaciones=Se%20llamó%203%20veces%20y%20no%20acudió
 Accept: application/json
 
 ### 4.5 Reasignar / Transferir turno a otra sala (Recalcula correlativo para la nueva sala)
-POST {{baseUrl}}/api/turnos/2/transferir?nuevaSala=Sala%2001%20-%20Asuntos%20Individuales&motivo=Remitido%20para%20cálculo%20pericial&funcionario=Abg.%20Roberto%20Carrillo
+POST {{baseUrl}}/turnos/2/transferir?nuevaSala=Sala%2001%20-%20Asuntos%20Individuales&motivo=Remitido%20para%20cálculo%20pericial&funcionario=Abg.%20Roberto%20Carrillo
 Accept: application/json
 
 
@@ -155,10 +155,10 @@ Accept: application/json
 ### =========================================================================
 
 ### 5.1 Pantalla Pública de Sala de Espera (Proyección anónima sin cédulas ni nombres)
-GET {{baseUrl}}/api/turnos/pantalla-publica?limite=8
+GET {{baseUrl}}/turnos/pantalla-publica?limite=8
 Accept: application/json
 
 ### 5.2 Resumen diario e indicadores de gestión para coordinación
-GET {{baseUrl}}/api/turnos/resumen-diario
+GET {{baseUrl}}/turnos/resumen-diario
 Accept: application/json
 

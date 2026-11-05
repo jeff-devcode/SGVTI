@@ -9,7 +9,7 @@ namespace SGVTI.Controllers;
 /// Controlador para el registro, consulta y actualización de los ciudadanos o visitantes.
 /// </summary>
 [ApiController]
-[Route("api/[controller]")]
+[Route("[controller]")]
 [Produces("application/json")]
 public class VisitantesController : ControllerBase
 {

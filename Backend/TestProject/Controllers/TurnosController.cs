@@ -10,7 +10,7 @@ namespace SGVTI.Controllers;
 /// Controlador para el registro, asignación, llamado y control de turnos de atención.
 /// </summary>
 [ApiController]
-[Route("api/[controller]")]
+[Route("[controller]")]
 [Produces("application/json")]
 public class TurnosController : ControllerBase
 {

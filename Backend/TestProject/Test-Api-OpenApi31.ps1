@@ -102,14 +102,14 @@ try {
 
     # Test 4: Listar visitantes
     Run-Test -Category "Visitantes" -Name "GET /api/visitantes (Listado y semilla)" -Action {
-        $res = Invoke-RestMethod -Uri "$BaseUrl/api/visitantes"
+        $res = Invoke-RestMethod -Uri "$BaseUrl/visitantes"
         if (-not $res.success -or $res.data.Count -lt 1) { throw "No se encontraron visitantes" }
         return "Total registrados: $($res.data.Count)"
     }
 
     # Test 5: Consultar por documento
     Run-Test -Category "Visitantes" -Name "GET /api/visitantes/documento/V-18452136" -Action {
-        $res = Invoke-RestMethod -Uri "$BaseUrl/api/visitantes/documento/V-18452136"
+        $res = Invoke-RestMethod -Uri "$BaseUrl/visitantes/documento/V-18452136"
         if (-not $res.success -or $res.data.documento -ne "V-18452136") { throw "Documento no coincide" }
         return "Visitante: $($res.data.nombreCompleto)"
     }
@@ -124,7 +124,7 @@ try {
             telefono = "0414-9988776"
             correoElectronico = "alejandro.b@example.com"
         } | ConvertTo-Json
-        $res = Invoke-RestMethod -Uri "$BaseUrl/api/visitantes" -Method Post -Body $body -ContentType "application/json"
+        $res = Invoke-RestMethod -Uri "$BaseUrl/visitantes" -Method Post -Body $body -ContentType "application/json"
         if (-not $res.success) { throw "Error al crear: $($res.message)" }
         return "Creado ID $($res.data.id) - $($res.data.nombreCompleto)"
     }
@@ -140,7 +140,7 @@ try {
             motivoVisita = "Reclamación por salario retenido"
             prioridad = $true
         } | ConvertTo-Json
-        $res = Invoke-RestMethod -Uri "$BaseUrl/api/turnos" -Method Post -Body $body -ContentType "application/json"
+        $res = Invoke-RestMethod -Uri "$BaseUrl/turnos" -Method Post -Body $body -ContentType "application/json"
         if (-not $res.success) { throw "Error al registrar turno: $($res.message)" }
         $script:createdTurnoId = $res.data.id
         return "Turno $($res.data.codigo) emitido para $($res.data.nombreVisitante)"
@@ -148,7 +148,7 @@ try {
 
     # Test 8: Cola de espera priorizada
     Run-Test -Category "Turnos" -Name "GET /api/turnos/cola-espera" -Action {
-        $res = Invoke-RestMethod -Uri "$BaseUrl/api/turnos/cola-espera"
+        $res = Invoke-RestMethod -Uri "$BaseUrl/turnos/cola-espera"
         if (-not $res.success) { throw "Error en cola" }
         return "Turnos en espera: $($res.data.Count)"
     }
@@ -159,35 +159,35 @@ try {
             funcionario = "Abg. Roberto Carrillo"
             observaciones = "Llamado formal"
         } | ConvertTo-Json
-        $res = Invoke-RestMethod -Uri "$BaseUrl/api/turnos/$script:createdTurnoId/llamar" -Method Put -Body $body -ContentType "application/json"
+        $res = Invoke-RestMethod -Uri "$BaseUrl/turnos/$script:createdTurnoId/llamar" -Method Put -Body $body -ContentType "application/json"
         if (-not $res.success -or $res.data.estado -ne "Llamado") { throw "Estado no cambió a Llamado" }
         return "Turno $($res.data.codigo) llamado a las $($res.data.horaLlamado)"
     }
 
     # Test 10: Iniciar atención
     Run-Test -Category "Operaciones Sala" -Name "PUT /api/turnos/{id}/iniciar (Inicia atención efectiva)" -Action {
-        $res = Invoke-RestMethod -Uri "$BaseUrl/api/turnos/$script:createdTurnoId/iniciar?funcionario=Abg.%20Roberto%20Carrillo" -Method Put
+        $res = Invoke-RestMethod -Uri "$BaseUrl/turnos/$script:createdTurnoId/iniciar?funcionario=Abg.%20Roberto%20Carrillo" -Method Put
         if (-not $res.success -or $res.data.estado -ne "EnAtencion") { throw "Estado no cambió a EnAtencion" }
         return "Estado: $($res.data.estado)"
     }
 
     # Test 11: Finalizar atención
     Run-Test -Category "Operaciones Sala" -Name "PUT /api/turnos/{id}/finalizar (Atención completada)" -Action {
-        $res = Invoke-RestMethod -Uri "$BaseUrl/api/turnos/$script:createdTurnoId/finalizar?observaciones=Caso%20resuelto%20exitosamente" -Method Put
+        $res = Invoke-RestMethod -Uri "$BaseUrl/turnos/$script:createdTurnoId/finalizar?observaciones=Caso%20resuelto%20exitosamente" -Method Put
         if (-not $res.success -or $res.data.estado -ne "Atendido") { throw "Estado no cambió a Atendido" }
         return "Estado: $($res.data.estado)"
     }
 
     # Test 12: Pantalla pública anónima
     Run-Test -Category "Pantalla Pública" -Name "GET /api/turnos/pantalla-publica (Proyección anónima)" -Action {
-        $res = Invoke-RestMethod -Uri "$BaseUrl/api/turnos/pantalla-publica"
+        $res = Invoke-RestMethod -Uri "$BaseUrl/turnos/pantalla-publica"
         if (-not $res.success) { throw "Error al consultar pantalla" }
         return "Turnos proyectados: $($res.data.Count)"
     }
 
     # Test 13: Resumen diario de métricas
     Run-Test -Category "Gestión y Reportes" -Name "GET /api/turnos/resumen-diario (Indicadores)" -Action {
-        $res = Invoke-RestMethod -Uri "$BaseUrl/api/turnos/resumen-diario"
+        $res = Invoke-RestMethod -Uri "$BaseUrl/turnos/resumen-diario"
         if (-not $res.success) { throw "Error en resumen diario" }
         return "Total hoy: $($res.data.totalTurnos) | En espera: $($res.data.enEspera) | Atendidos: $($res.data.atendidos)"
     }

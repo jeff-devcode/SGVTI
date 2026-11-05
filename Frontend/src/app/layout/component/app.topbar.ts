@@ -27,7 +27,7 @@ import { LayoutService } from '../service/layout.service';
                     <i [ngClass]="{ 'pi ': true, 'pi-moon': layoutService.isDarkTheme(), 'pi-sun': !layoutService.isDarkTheme() }"></i>
                 </button>
                 <div class="relative">
-                    <button
+                    <!-- <button
                         class="layout-topbar-action layout-topbar-action-highlight"
                         pStyleClass="@next"
                         enterFromClass="hidden"
@@ -37,7 +37,7 @@ import { LayoutService } from '../service/layout.service';
                         [hideOnOutsideClick]="true"
                     >
                         <i class="pi pi-palette"></i>
-                    </button>
+                    </button> -->
                     <app-configurator />
                 </div>
             </div>
@@ -68,7 +68,7 @@ import { LayoutService } from '../service/layout.service';
 export class AppTopbar {
     items!: MenuItem[];
 
-    constructor(public layoutService: LayoutService) {}
+    constructor(public layoutService: LayoutService) { }
 
     toggleDarkMode() {
         this.layoutService.layoutConfig.update((state) => ({ ...state, darkTheme: !state.darkTheme }));
