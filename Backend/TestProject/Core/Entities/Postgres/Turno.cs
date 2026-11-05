@@ -4,60 +4,67 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace SGVTI.Core.Entities.Postgres;
 
 /// <summary>
-/// Representa el turno de atención asignado a una sala, su estado y marcas temporales.
-/// Mapeada a la tabla existente: sgvti.turnos
+/// Mapeo exacto de la tabla existente sgvti.turnos
 /// </summary>
 [Table("turnos", Schema = "sgvti")]
 public class Turno
 {
     [Key]
-    [Column("id")]
-    public long Id { get; set; }
+    [Column("id_turno")]
+    public int IdTurno { get; set; }
 
     [Column("visita_id")]
-    public long VisitaId { get; set; }
+    public int VisitaId { get; set; }
 
     [Column("sala_id")]
-    public long SalaId { get; set; }
+    public int SalaId { get; set; }
 
-    [Column("estado_id")]
-    public int EstadoId { get; set; }
-
-    [Column("numero")]
-    public int Numero { get; set; }
+    [Column("nnumero")]
+    public int Nnumero { get; set; }
 
     [Required]
-    [MaxLength(20)]
-    [Column("codigo")]
-    public string Codigo { get; set; } = string.Empty;
+    [Column("scodigo")]
+    public string Scodigo { get; set; } = string.Empty;
 
-    [Column("prioridad")]
-    public bool Prioridad { get; set; } = false;
+    [Required]
+    [Column("sprioridad")]
+    public string Sprioridad { get; set; } = "Normal";
 
-    [Column("fecha_turno")]
-    public DateOnly FechaTurno { get; set; }
+    [Column("estado")]
+    public string? Estado { get; set; } = "EnEspera";
 
-    [Column("creado_en")]
-    public DateTime CreadoEn { get; set; } = DateTime.UtcNow;
+    [Column("dfecha_creado_en")]
+    public DateTime DfechaCreadoEn { get; set; } = DateTime.UtcNow;
 
-    [Column("llamado_en")]
-    public DateTime? LlamadoEn { get; set; }
+    [Column("dfecha_llamado_en")]
+    public DateTime DfechaLlamadoEn { get; set; } = DateTime.UtcNow;
 
-    [Column("inicio_atencion_en")]
-    public DateTime? InicioAtencionEn { get; set; }
+    [Column("dfecha_inicio_atencion_en")]
+    public DateTime DfechaInicioAtencionEn { get; set; } = DateTime.UtcNow;
 
-    [Column("finalizado_en")]
-    public DateTime? FinalizadoEn { get; set; }
+    [Column("dfecha_finalizado_en")]
+    public DateTime DfechaFinalizadoEn { get; set; } = DateTime.UtcNow;
 
     [Column("funcionario_id")]
-    public long? FuncionarioId { get; set; }
+    public int FuncionarioId { get; set; }
 
     [Column("sala_origen_id")]
-    public long? SalaOrigenId { get; set; }
+    public int SalaOrigenId { get; set; }
 
-    [MaxLength(250)]
-    [Column("motivo_cambio")]
-    public string? MotivoCambio { get; set; }
+    [Column("smotivo_cammbio")]
+    public string? SmotivoCammbio { get; set; }
+
+    [Column("nusuario_creacion")]
+    public int NusuarioCreacion { get; set; } = 1;
+
+    [Column("dfecha_creacion")]
+    public DateTime DfechaCreacion { get; set; } = DateTime.UtcNow;
+
+    [Column("nusuario_actualizacion")]
+    public int? NusuarioActualizacion { get; set; }
+
+    [Column("dfecha_actualizacion")]
+    public DateTime? DfechaActualizacion { get; set; }
 
     // Relaciones
     [ForeignKey(nameof(VisitaId))]
@@ -66,15 +73,8 @@ public class Turno
     [ForeignKey(nameof(SalaId))]
     public virtual Sala Sala { get; set; } = null!;
 
-    [ForeignKey(nameof(EstadoId))]
-    public virtual EstadoTurno EstadoTurno { get; set; } = null!;
-
     [ForeignKey(nameof(FuncionarioId))]
-    public virtual Funcionario? Funcionario { get; set; }
-
-    [ForeignKey(nameof(SalaOrigenId))]
-    public virtual Sala? SalaOrigen { get; set; }
+    public virtual Funcionario Funcionario { get; set; } = null!;
 
     public virtual ICollection<HistorialTurno> HistorialTurnos { get; set; } = new List<HistorialTurno>();
 }
-

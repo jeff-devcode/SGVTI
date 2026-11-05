@@ -1,164 +1,196 @@
-@baseUrl = http://localhost:5136/sgvti/api
+@baseUrl = http://172.17.1.83/sgvti/api
 
 ### =========================================================================
-### 1. VALIDACIÓN DE ESPECIFICACIÓN OPENAPI 3.1.0 E INTERFACES INTERACTIVAS
+### 1. DOCUMENTACIÓN Y ESPECIFICACIÓN OPENAPI
 ### =========================================================================
 
-### 1.1 Obtener la especificación nativa OpenAPI 3.1.0 (Verificar campo "openapi": "3.1.0")
+### 1.1 OpenAPI 3.1.0 JSON
 GET {{baseUrl}}/openapi/v1.json
 Accept: application/json
 
-### 1.2 Interfaz interactiva Scalar (Diseñada nativamente para OpenAPI 3.1.0)
-# Abrir en el navegador: http://localhost:5136/scalar/v1
+### 1.2 Interfaz interactiva Scalar
+# Abrir en navegador: http://172.17.1.83/sgvti/api/scalar/v1
 GET {{baseUrl}}/scalar/v1
 
-### 1.3 Swagger UI clásico (Enlazado al documento OpenAPI 3.1.0)
-# Abrir en el navegador: http://localhost:5136/swagger
+### 1.3 Swagger UI
+# Abrir en navegador: http://172.17.1.83/sgvti/api/swagger/index.html
 GET {{baseUrl}}/swagger/index.html
 
 
 ### =========================================================================
-### 2. PRUEBAS DEL MÓDULO DE VISITANTES (CIUDADANOS)
+### 2. AUTENTICACIÓN Y FUNCIONARIOS (PostgreSQL)
 ### =========================================================================
 
-### 2.1 Obtener todos los visitantes registrados
-GET {{baseUrl}}/visitantes
-Accept: application/json
-
-### 2.2 Buscar visitantes por término (cédula o nombre)
-GET {{baseUrl}}/visitantes?busqueda=Carlos
-Accept: application/json
-
-### 2.3 Obtener visitante por ID (ej. ID 1)
-GET {{baseUrl}}/visitantes/1
-Accept: application/json
-
-### 2.4 Obtener visitante por Documento / Cédula
-GET {{baseUrl}}/visitantes/documento/V-18452136
-Accept: application/json
-
-### 2.5 Registrar un nuevo visitante
-# @name crearVisitante
-POST {{baseUrl}}/visitantes
+### 2.1 Login de funcionario
+POST {{baseUrl}}/Auth/login
 Content-Type: application/json
 Accept: application/json
 
 {
-  "documento": "V-27891234",
-  "nombres": "Gabriela Alejandra",
-  "apellidos": "Navarro Quintero",
-  "telefono": "0416-5554321",
-  "correoElectronico": "gabriela.navarro@example.com"
+  "snacionalidad": "V",
+  "ncedulaIdent": 12345678,
+  "password": "admin"
 }
 
-### 2.6 Actualizar datos del visitante recién creado
-PUT {{baseUrl}}/visitantes/4
+### 2.2 Listar todos los funcionarios
+GET {{baseUrl}}/Funcionarios
+Accept: application/json
+
+### 2.3 Obtener funcionario por Cédula
+GET {{baseUrl}}/Funcionarios/cedula/V/12345678
+Accept: application/json
+
+
+### =========================================================================
+### 3. CATÁLOGOS BASE (PostgreSQL: roles, salas, tipos_atencion, estados_turno)
+### =========================================================================
+
+### 3.1 Listar Salas de Atención
+GET {{baseUrl}}/Salas
+Accept: application/json
+
+### 3.2 Listar Tipos de Atención
+GET {{baseUrl}}/TiposAtencion
+Accept: application/json
+
+### 3.3 Listar Roles de Funcionarios
+GET {{baseUrl}}/Roles
+Accept: application/json
+
+### 3.4 Listar Estados de Turno
+GET {{baseUrl}}/EstadosTurno
+Accept: application/json
+
+
+### =========================================================================
+### 4. GESTIÓN DE VISITANTES (sgvti.visitantes)
+### =========================================================================
+
+### 4.1 Listar visitantes (con filtro opcional ?busqueda=)
+GET {{baseUrl}}/Visitantes?busqueda=Carlos
+Accept: application/json
+
+### 4.2 Buscar visitante por Cédula
+GET {{baseUrl}}/Visitantes/cedula/V/18452136
+Accept: application/json
+
+### 4.3 Registrar un nuevo visitante
+POST {{baseUrl}}/Visitantes
 Content-Type: application/json
 Accept: application/json
 
 {
-  "nombres": "Gabriela Alejandra",
-  "apellidos": "Navarro de Morales",
-  "telefono": "0416-9998877",
-  "correoElectronico": "gabriela.morales@example.com"
+  "snacionalidad": "V",
+  "ncedulaIdent": 27891234,
+  "sprimerNombre": "Gabriela",
+  "ssegundoNombre": "Alejandra",
+  "sprimerApellido": "Navarro",
+  "ssegundoApellido": "Quintero",
+  "nnumeroTelfmovil": 416555432
 }
 
 
 ### =========================================================================
-### 3. PRUEBAS DEL MÓDULO DE TURNOS DE ATENCIÓN (RECEPCIÓN Y SALA)
+### 5. GESTIÓN DE VISITAS (sgvti.visitas)
 ### =========================================================================
 
-### 3.1 Obtener todos los turnos del día en curso
-GET {{baseUrl}}/turnos
-Accept: application/json
-
-### 3.2 Filtrar turnos por Sala
-GET {{baseUrl}}/turnos?sala=Sala%2002
-Accept: application/json
-
-### 3.3 Visualizar la Cola de Espera (Prioridad preferencial primero, luego orden de llegada)
-GET {{baseUrl}}/turnos/cola-espera
-Accept: application/json
-
-### 3.4 Filtrar Cola de Espera para una sala específica (Panel del Funcionario)
-GET {{baseUrl}}/turnos/cola-espera?sala=Sala%2001
-Accept: application/json
-
-### 3.5 Registrar turno para visitante existente (por VisitanteId)
-POST {{baseUrl}}/turnos
+### 5.1 Registrar una nueva visita (ingreso al recinto)
+POST {{baseUrl}}/Visitas
 Content-Type: application/json
 Accept: application/json
 
 {
   "visitanteId": 1,
-  "sala": "Sala 01 - Asuntos Individuales",
-  "motivoVisita": "Revisión de cálculo de prestaciones sociales",
-  "prioridad": false,
-  "observaciones": "Revisión documental en taquilla"
+  "tipoAtencionId": 1,
+  "receptorId": 1,
+  "sobservacion": "Trámite laboral inicial",
+  "bingresoEquipo": false,
+  "sserialEquipo": null
 }
 
-### 3.6 Registrar turno y crear visitante en un solo paso (Recepción ágil)
-POST {{baseUrl}}/turnos
+### 5.2 Obtener visitas de un visitante
+GET {{baseUrl}}/Visitas/visitante/1
+Accept: application/json
+
+
+### =========================================================================
+### 6. GESTIÓN DE TURNOS (sgvti.turnos e historial_turnos)
+### =========================================================================
+
+### 6.1 Listar turnos del día
+GET {{baseUrl}}/Turnos
+Accept: application/json
+
+### 6.2 Registrar un nuevo turno
+POST {{baseUrl}}/Turnos
 Content-Type: application/json
 Accept: application/json
 
 {
-  "documento": "V-30123987",
-  "nombres": "Luis Fernando",
-  "apellidos": "Castillo Rivas",
-  "telefono": "0414-8889900",
-  "correoElectronico": "luis.castillo@example.com",
-  "sala": "Sala 02 - Reclamos",
-  "motivoVisita": "Denuncia por condiciones laborales",
-  "prioridad": true,
-  "observaciones": "Caso preferencial adulto mayor"
+  "visitaId": 1,
+  "salaId": 1,
+  "sprioridad": "Normal",
+  "funcionarioId": 1
 }
 
-### 3.7 Obtener detalle completo de un turno por su ID
-GET {{baseUrl}}/turnos/2
+### 6.3 Ver Cola de Espera (ordenada por prioridad y orden de llegada)
+GET {{baseUrl}}/Turnos/cola-espera
 Accept: application/json
 
+### 6.4 Pantalla Pública de Convocatoria (Llamados y En Atención)
+GET {{baseUrl}}/Turnos/pantalla-publica?limite=10
+Accept: application/json
 
-### =========================================================================
-### 4. FLUJO OPERATIVO DEL FUNCIONARIO DE SALA
-### =========================================================================
+### 6.5 Resumen Diario de Gestión (Métricas operativas)
+GET {{baseUrl}}/Turnos/resumen-diario
+Accept: application/json
 
-### 4.1 Llamar al visitante en sala (Actualiza Estado a 'Llamado' y marca timestamp)
-PUT {{baseUrl}}/turnos/3/llamar
+### 6.6 Llamar a un turno (transiciona a 'Llamado')
+PUT {{baseUrl}}/Turnos/1/llamar
 Content-Type: application/json
 Accept: application/json
 
 {
-  "funcionario": "Abg. Roberto Carrillo",
-  "observaciones": "Primer llamado por altavoz"
+  "funcionarioId": 1,
+  "detalle": "Llamado a taquilla 1"
 }
 
-### 4.2 Iniciar atención en ventanilla (Actualiza a 'EnAtencion' y registra hora inicio)
-PUT {{baseUrl}}/turnos/3/iniciar?funcionario=Abg.%20Roberto%20Carrillo
+### 6.7 Iniciar atención (transiciona a 'EnAtencion')
+PUT {{baseUrl}}/Turnos/1/iniciar-atencion
+Content-Type: application/json
 Accept: application/json
 
-### 4.3 Finalizar atención satisfactoriamente (Actualiza a 'Atendido' y registra hora fin)
-PUT {{baseUrl}}/turnos/3/finalizar?observaciones=Trámite%20atendido%20y%20resuelto
+{
+  "funcionarioId": 1,
+  "detalle": "Iniciando trámite laboral"
+}
+
+### 6.8 Finalizar atención (transiciona a 'Atendido')
+PUT {{baseUrl}}/Turnos/1/finalizar
+Content-Type: application/json
 Accept: application/json
 
-### 4.4 Registrar inasistencia del ciudadano (No se presentó al llamado)
-PUT {{baseUrl}}/turnos/2/no-presentado?observaciones=Se%20llamó%203%20veces%20y%20no%20acudió
+{
+  "funcionarioId": 1,
+  "detalle": "Trámite concluido con éxito"
+}
+
+### 6.9 Marcar como No Presentado
+PUT {{baseUrl}}/Turnos/1/no-presentado
+Content-Type: application/json
 Accept: application/json
 
-### 4.5 Reasignar / Transferir turno a otra sala (Recalcula correlativo para la nueva sala)
-POST {{baseUrl}}/turnos/2/transferir?nuevaSala=Sala%2001%20-%20Asuntos%20Individuales&motivo=Remitido%20para%20cálculo%20pericial&funcionario=Abg.%20Roberto%20Carrillo
+{
+  "funcionarioId": 1,
+  "detalle": "Visitante no se presentó tras 3 llamados"
+}
+
+### 6.10 Cancelar turno
+PUT {{baseUrl}}/Turnos/1/cancelar
+Content-Type: application/json
 Accept: application/json
 
-
-### =========================================================================
-### 5. PANTALLA PÚBLICA Y MÉTRICAS DE GESTIÓN
-### =========================================================================
-
-### 5.1 Pantalla Pública de Sala de Espera (Proyección anónima sin cédulas ni nombres)
-GET {{baseUrl}}/turnos/pantalla-publica?limite=8
-Accept: application/json
-
-### 5.2 Resumen diario e indicadores de gestión para coordinación
-GET {{baseUrl}}/turnos/resumen-diario
-Accept: application/json
-
+{
+  "funcionarioId": 1,
+  "motivo": "Solicitud cancelada por el usuario"
+}

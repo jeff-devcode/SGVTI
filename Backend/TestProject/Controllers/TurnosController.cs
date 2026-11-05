@@ -1,280 +1,110 @@
 using Microsoft.AspNetCore.Mvc;
-using SGVTI.Core.Enums;
-using SGVTI.DTOs.Common;
-using SGVTI.DTOs.Turnos;
-using SGVTI.Services.Interfaces;
+using SGVTI.DTOs.Postgres;
+using SGVTI.Services.Postgres.Interfaces;
 
 namespace SGVTI.Controllers;
 
-/// <summary>
-/// Controlador para el registro, asignación, llamado y control de turnos de atención.
-/// </summary>
+/// <summary>Gestión de Turnos de Atención (PostgreSQL)</summary>
 [ApiController]
 [Route("[controller]")]
 [Produces("application/json")]
 public class TurnosController : ControllerBase
 {
-    private readonly ITurnoAtencionService _turnoService;
+    private readonly ITurnoPgService _service;
 
-    public TurnosController(ITurnoAtencionService turnoService)
+    public TurnosController(ITurnoPgService service)
     {
-        _turnoService = turnoService ?? throw new ArgumentNullException(nameof(turnoService));
+        _service = service;
     }
 
-    /// <summary>
-    /// Consulta los turnos del día con filtros opcionales de sala y estado.
-    /// </summary>
-    /// <param name="fecha">Fecha a consultar (formato AAAA-MM-DD, por defecto hoy).</param>
-    /// <param name="sala">Filtrar por nombre de sala.</param>
-    /// <param name="estado">Filtrar por estado del turno.</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    /// <returns>Lista de turnos correspondientes.</returns>
+    /// <summary>Lista turnos del día con filtros opcionales</summary>
     [HttpGet]
-    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<TurnoResponseDto>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetAll(
-        [FromQuery] DateOnly? fecha,
-        [FromQuery] string? sala,
-        [FromQuery] EstadoTurno? estado,
-        CancellationToken cancellationToken)
+    public async Task<ActionResult<IEnumerable<PgTurnoResponseDto>>> GetTurnosDia(
+        [FromQuery] DateTime? fecha,
+        [FromQuery] int? salaId,
+        [FromQuery] string? estado)
     {
-        var result = await _turnoService.GetTurnosDelDiaAsync(fecha, sala, estado, cancellationToken);
+        var result = await _service.GetTurnosDiaAsync(fecha, salaId, estado);
         return Ok(result);
     }
 
-    /// <summary>
-    /// Obtiene un turno específico por su identificador.
-    /// </summary>
-    /// <param name="id">Identificador único del turno.</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    /// <returns>Detalle del turno y visitante asignado.</returns>
-    [HttpGet("{id:long}")]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken)
+    /// <summary>Obtiene un turno por ID</summary>
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<PgTurnoResponseDto>> GetById(int id)
     {
-        var result = await _turnoService.GetByIdAsync(id, cancellationToken);
-        if (!result.Success)
-        {
-            return NotFound(result);
-        }
-
-        return Ok(result);
+        var result = await _service.GetByIdAsync(id);
+        return result is null ? NotFound() : Ok(result);
     }
 
-    /// <summary>
-    /// Visualiza la cola de turnos en espera para ser llamados, ordenados por prioridad y llegada.
-    /// </summary>
-    /// <param name="sala">Filtro opcional por sala de atención.</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    /// <returns>Lista de turnos pendientes en sala.</returns>
+    /// <summary>Obtiene la cola de espera (estado EnEspera), con filtro opcional por sala</summary>
     [HttpGet("cola-espera")]
-    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<TurnoResponseDto>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetColaEspera([FromQuery] string? sala, CancellationToken cancellationToken)
+    public async Task<ActionResult<IEnumerable<PgTurnoResponseDto>>> GetColaEspera([FromQuery] int? salaId)
     {
-        var result = await _turnoService.GetColaEsperaAsync(sala, cancellationToken);
+        var result = await _service.GetColaEsperaAsync(salaId);
         return Ok(result);
     }
 
-    /// <summary>
-    /// Endpoint optimizado para la pantalla pública de llamados en salas de espera.
-    /// No incluye datos personales confidenciales del ciudadano.
-    /// </summary>
-    /// <param name="limite">Cantidad máxima de últimos llamados a mostrar (por defecto 10).</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    /// <returns>Lista de turnos convocados y en atención.</returns>
+    /// <summary>Obtiene los turnos para pantalla pública (estado Llamado/EnAtencion)</summary>
     [HttpGet("pantalla-publica")]
-    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<TurnoPublicoDto>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetPantallaPublica([FromQuery] int limite = 10, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<IEnumerable<PgTurnoPublicoDto>>> GetPantallaPublica([FromQuery] int limite = 20)
     {
-        var result = await _turnoService.GetPantallaPublicaAsync(limite, cancellationToken);
+        var result = await _service.GetPantallaPublicaAsync(limite);
         return Ok(result);
     }
 
-    /// <summary>
-    /// Obtiene indicadores y estadísticas operativas de la jornada actual (turnos emitidos, atendidos, pendientes, etc.).
-    /// </summary>
-    /// <param name="fecha">Fecha opcional a evaluar.</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    /// <returns>Resumen diario de atención.</returns>
+    /// <summary>Obtiene el resumen diario de turnos por estado y sala</summary>
     [HttpGet("resumen-diario")]
-    [ProducesResponseType(typeof(ApiResponse<ResumenDiarioDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetResumenDiario([FromQuery] DateOnly? fecha, CancellationToken cancellationToken)
+    public async Task<ActionResult<PgResumenDiarioDto>> GetResumenDiario([FromQuery] DateTime? fecha)
     {
-        var result = await _turnoService.GetResumenDiarioAsync(fecha, cancellationToken);
+        var result = await _service.GetResumenDiarioAsync(fecha);
         return Ok(result);
     }
 
-    /// <summary>
-    /// Registra la llegada de un visitante y genera su número de turno correlativo.
-    /// </summary>
-    /// <param name="dto">Datos del turno y visitante.</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    /// <returns>Turno generado con su código (ej. T-001).</returns>
+    /// <summary>Registra un nuevo turno</summary>
     [HttpPost]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> RegistrarTurno([FromBody] TurnoCreateDto dto, CancellationToken cancellationToken)
+    public async Task<ActionResult<PgTurnoResponseDto>> Registrar([FromBody] PgTurnoCreateDto dto)
     {
-        if (!ModelState.IsValid)
-        {
-            return BadRequest(ApiResponse<TurnoResponseDto>.Fail("Datos del turno inválidos."));
-        }
-
-        var result = await _turnoService.RegistrarTurnoAsync(dto, cancellationToken);
-        if (!result.Success)
-        {
-            return BadRequest(result);
-        }
-
-        return CreatedAtAction(nameof(GetById), new { id = result.Data!.Id }, result);
+        var result = await _service.RegistrarTurnoAsync(dto);
+        return CreatedAtAction(nameof(GetById), new { id = result.IdTurno }, result);
     }
 
-    /// <summary>
-    /// Permite al funcionario de sala convocar o llamar a un turno en espera.
-    /// </summary>
-    /// <param name="id">ID del turno a llamar.</param>
-    /// <param name="dto">Datos del funcionario convocante.</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    /// <returns>Turno actualizado con estado 'Llamado'.</returns>
-    [HttpPut("{id:long}/llamar")]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> LlamarTurno(long id, [FromBody] TurnoLlamarDto dto, CancellationToken cancellationToken)
+    /// <summary>Llama a un turno (estado → Llamado)</summary>
+    [HttpPut("{id:int}/llamar")]
+    public async Task<ActionResult<PgTurnoResponseDto>> Llamar(int id, [FromBody] PgTurnoCambioEstadoDto dto)
     {
-        if (!ModelState.IsValid)
-        {
-            return BadRequest(ApiResponse<TurnoResponseDto>.Fail("Datos del llamado inválidos."));
-        }
-
-        var result = await _turnoService.LlamarTurnoAsync(id, dto, cancellationToken);
-        if (!result.Success)
-        {
-            return BadRequest(result);
-        }
-
-        return Ok(result);
+        var result = await _service.LlamarTurnoAsync(id, dto);
+        return result is null ? NotFound() : Ok(result);
     }
 
-    /// <summary>
-    /// Registra el inicio efectivo de la atención cuando el ciudadano se presenta ante el funcionario.
-    /// </summary>
-    /// <param name="id">ID del turno.</param>
-    /// <param name="funcionario">Nombre opcional del funcionario que atiende.</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    /// <returns>Turno con estado 'EnAtencion'.</returns>
-    [HttpPut("{id:long}/iniciar")]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> IniciarAtencion(long id, [FromQuery] string? funcionario, CancellationToken cancellationToken)
+    /// <summary>Inicia la atención de un turno (estado → EnAtencion)</summary>
+    [HttpPut("{id:int}/iniciar-atencion")]
+    public async Task<ActionResult<PgTurnoResponseDto>> IniciarAtencion(int id, [FromBody] PgTurnoCambioEstadoDto dto)
     {
-        var result = await _turnoService.IniciarAtencionAsync(id, funcionario, cancellationToken);
-        if (!result.Success)
-        {
-            return BadRequest(result);
-        }
-
-        return Ok(result);
+        var result = await _service.IniciarAtencionAsync(id, dto);
+        return result is null ? NotFound() : Ok(result);
     }
 
-    /// <summary>
-    /// Registra la finalización de la atención del trámite.
-    /// </summary>
-    /// <param name="id">ID del turno.</param>
-    /// <param name="observaciones">Observaciones o notas de culminación.</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    /// <returns>Turno con estado 'Atendido'.</returns>
-    [HttpPut("{id:long}/finalizar")]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> FinalizarAtencion(long id, [FromQuery] string? observaciones, CancellationToken cancellationToken)
+    /// <summary>Finaliza la atención de un turno (estado → Atendido)</summary>
+    [HttpPut("{id:int}/finalizar")]
+    public async Task<ActionResult<PgTurnoResponseDto>> Finalizar(int id, [FromBody] PgTurnoCambioEstadoDto dto)
     {
-        var result = await _turnoService.FinalizarAtencionAsync(id, observaciones, cancellationToken);
-        if (!result.Success)
-        {
-            return BadRequest(result);
-        }
-
-        return Ok(result);
+        var result = await _service.FinalizarAtencionAsync(id, dto);
+        return result is null ? NotFound() : Ok(result);
     }
 
-    /// <summary>
-    /// Deja constancia de que el visitante no acudió al llamado del funcionario.
-    /// </summary>
-    /// <param name="id">ID del turno.</param>
-    /// <param name="observaciones">Justificación o notas de la no presentación.</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    /// <returns>Turno con estado 'NoPresentado'.</returns>
-    [HttpPut("{id:long}/no-presentado")]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> RegistrarNoPresentado(long id, [FromQuery] string? observaciones, CancellationToken cancellationToken)
+    /// <summary>Marca un turno como No Presentado</summary>
+    [HttpPut("{id:int}/no-presentado")]
+    public async Task<ActionResult<PgTurnoResponseDto>> NoPresentado(int id, [FromBody] PgTurnoCambioEstadoDto dto)
     {
-        var result = await _turnoService.RegistrarNoPresentadoAsync(id, observaciones, cancellationToken);
-        if (!result.Success)
-        {
-            return BadRequest(result);
-        }
-
-        return Ok(result);
+        var result = await _service.MarcarNoPresentadoAsync(id, dto);
+        return result is null ? NotFound() : Ok(result);
     }
 
-    /// <summary>
-    /// Transiciona el turno a un estado específico dentro del flujo de atención.
-    /// </summary>
-    /// <param name="id">ID del turno.</param>
-    /// <param name="dto">Nuevo estado y observaciones.</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    /// <returns>Turno con su nuevo estado.</returns>
-    [HttpPut("{id:long}/cambiar-estado")]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CambiarEstado(long id, [FromBody] TurnoCambiarEstadoDto dto, CancellationToken cancellationToken)
+    /// <summary>Cancela un turno</summary>
+    [HttpPut("{id:int}/cancelar")]
+    public async Task<ActionResult<PgTurnoResponseDto>> Cancelar(int id, [FromBody] PgTurnoCambioEstadoDto dto)
     {
-        if (!ModelState.IsValid)
-        {
-            return BadRequest(ApiResponse<TurnoResponseDto>.Fail("Datos de cambio de estado inválidos."));
-        }
-
-        var result = await _turnoService.CambiarEstadoAsync(id, dto, cancellationToken);
-        if (!result.Success)
-        {
-            return BadRequest(result);
-        }
-
-        return Ok(result);
-    }
-
-    /// <summary>
-    /// Reasigna o transfiere el turno a otra sala de atención, conservando la trazabilidad.
-    /// </summary>
-    /// <param name="id">ID del turno a transferir.</param>
-    /// <param name="nuevaSala">Nombre de la sala de destino.</param>
-    /// <param name="motivo">Motivo o justificación del traslado.</param>
-    /// <param name="funcionario">Funcionario que autoriza el traslado.</param>
-    /// <param name="cancellationToken">Token de cancelación.</param>
-    /// <returns>Turno reasignado con nuevo número para la sala destino.</returns>
-    [HttpPost("{id:long}/transferir")]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse<TurnoResponseDto>), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> TransferirSala(
-        long id,
-        [FromQuery] string nuevaSala,
-        [FromQuery] string? motivo,
-        [FromQuery] string? funcionario,
-        CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(nuevaSala))
-        {
-            return BadRequest(ApiResponse<TurnoResponseDto>.Fail("Debe especificar la nueva sala de destino."));
-        }
-
-        var result = await _turnoService.TransferirSalaAsync(id, nuevaSala, motivo, funcionario, cancellationToken);
-        if (!result.Success)
-        {
-            return BadRequest(result);
-        }
-
-        return Ok(result);
+        var result = await _service.CancelarTurnoAsync(id, dto);
+        return result is null ? NotFound() : Ok(result);
     }
 }
-

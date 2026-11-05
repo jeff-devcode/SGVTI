@@ -10,6 +10,11 @@ using SGVTI.Repositories.Implementations;
 using SGVTI.Repositories.Interfaces;
 using SGVTI.Services.Implementations;
 using SGVTI.Services.Interfaces;
+using SGVTI.Services.Postgres.Interfaces;
+using SGVTI.Services.Postgres.Implementations;
+
+// Soporte para timestamp without time zone en PostgreSQL con Npgsql
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,7 +29,7 @@ builder.Services.AddControllers()
     });
 
 // =========================================================================
-// 2. Persistencia con EF Core y SQLite
+// 2. Persistencia con EF Core — SQLite (legado) + PostgreSQL (producción)
 // =========================================================================
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? "Data Source=sgvti.db";
@@ -33,6 +38,13 @@ builder.Services.AddDbContext<SgvtiDbContext>(options =>
 {
     options.UseSqlite(connectionString);
 });
+
+// PostgreSQL — mapeo 1:1 a esquema sgvti existente (SIN EnsureCreated / SIN Migrate)
+builder.Services.AddDbContext<SgvtiPostgresDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("PostgresConnection")
+    )
+);
 
 // =========================================================================
 // 3. Inyección de Dependencias (Capa de Datos, Repositorios y Servicios)
@@ -43,6 +55,16 @@ builder.Services.AddScoped<ITurnoAtencionRepository, TurnoAtencionRepository>();
 
 builder.Services.AddScoped<IVisitanteService, VisitanteService>();
 builder.Services.AddScoped<ITurnoAtencionService, TurnoAtencionService>();
+
+// Servicios PostgreSQL
+builder.Services.AddScoped<IRolPgService, RolPgService>();
+builder.Services.AddScoped<IEstadoTurnoPgService, EstadoTurnoPgService>();
+builder.Services.AddScoped<ISalaPgService, SalaPgService>();
+builder.Services.AddScoped<ITipoAtencionPgService, TipoAtencionPgService>();
+builder.Services.AddScoped<IFuncionarioPgService, FuncionarioPgService>();
+builder.Services.AddScoped<IVisitantePgService, VisitantePgService>();
+builder.Services.AddScoped<IVisitaPgService, VisitaPgService>();
+builder.Services.AddScoped<ITurnoPgService, TurnoPgService>();
 
 // =========================================================================
 // 4. Configuración de CORS

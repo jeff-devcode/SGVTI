@@ -4,43 +4,51 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace SGVTI.Core.Entities.Postgres;
 
 /// <summary>
-/// Registra la trazabilidad completa y auditoría de eventos de un turno
-/// (REGISTRO, LLAMADO, INICIAR, FINALIZAR, NO_PRESENTADO, TRANSFERIR).
-/// Mapeada a la tabla existente: sgvti.historial_turnos
+/// Mapeo exacto de la tabla existente sgvti.historial_turnos
 /// </summary>
 [Table("historial_turnos", Schema = "sgvti")]
 public class HistorialTurno
 {
     [Key]
-    [Column("id")]
-    public long Id { get; set; }
+    [Column("id_historial_turno")]
+    public int IdHistorialTurno { get; set; }
 
     [Column("turno_id")]
-    public long TurnoId { get; set; }
+    public int TurnoId { get; set; }
 
     [Column("funcionario_id")]
-    public long FuncionarioId { get; set; }
+    public int FuncionarioId { get; set; }
 
     [Required]
-    [MaxLength(50)]
-    [Column("accion")]
-    public string Accion { get; set; } = string.Empty;
-
-    [MaxLength(30)]
-    [Column("estado_anterior")]
-    public string? EstadoAnterior { get; set; }
+    [Column("saccion")]
+    public string Saccion { get; set; } = string.Empty;
 
     [Required]
-    [MaxLength(30)]
-    [Column("estado_nuevo")]
-    public string EstadoNuevo { get; set; } = string.Empty;
+    [Column("sestado_anterior")]
+    public string SestadoAnterior { get; set; } = string.Empty;
 
-    [MaxLength(500)]
-    [Column("detalle")]
-    public string? Detalle { get; set; }
+    [Required]
+    [Column("sestado_nuevo")]
+    public string SestadoNuevo { get; set; } = string.Empty;
 
-    [Column("fecha_evento")]
-    public DateTime FechaEvento { get; set; } = DateTime.UtcNow;
+    [Required]
+    [Column("sdetalle")]
+    public string Sdetalle { get; set; } = string.Empty;
+
+    [Column("dfecha_evento")]
+    public DateTime DfechaEvento { get; set; } = DateTime.UtcNow;
+
+    [Column("nusuario_creacion")]
+    public int NusuarioCreacion { get; set; } = 1;
+
+    [Column("dfecha_creacion")]
+    public DateTime DfechaCreacion { get; set; } = DateTime.UtcNow;
+
+    [Column("nusuario_actualizacion")]
+    public int? NusuarioActualizacion { get; set; }
+
+    [Column("dfecha_actualizacion")]
+    public DateTime? DfechaActualizacion { get; set; }
 
     // Relaciones
     [ForeignKey(nameof(TurnoId))]
@@ -49,4 +57,3 @@ public class HistorialTurno
     [ForeignKey(nameof(FuncionarioId))]
     public virtual Funcionario Funcionario { get; set; } = null!;
 }
-

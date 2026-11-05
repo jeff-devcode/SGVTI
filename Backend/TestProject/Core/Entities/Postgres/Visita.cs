@@ -4,32 +4,47 @@ using System.ComponentModel.DataAnnotations.Schema;
 namespace SGVTI.Core.Entities.Postgres;
 
 /// <summary>
-/// Registra cada ingreso diario del ciudadano a la sede de la Inspectoría.
-/// Permite asociar múltiples turnos a un mismo ingreso.
-/// Mapeada a la tabla existente: sgvti.visitas
+/// Mapeo exacto de la tabla existente sgvti.visitas
 /// </summary>
 [Table("visitas", Schema = "sgvti")]
 public class Visita
 {
     [Key]
-    [Column("id")]
-    public long Id { get; set; }
+    [Column("id_visita")]
+    public int IdVisita { get; set; }
 
     [Column("visitante_id")]
-    public long VisitanteId { get; set; }
+    public int VisitanteId { get; set; }
 
     [Column("tipo_atencion_id")]
-    public long TipoAtencionId { get; set; }
+    public int TipoAtencionId { get; set; }
 
     [Column("receptor_id")]
-    public long ReceptorId { get; set; }
+    public int ReceptorId { get; set; }
 
-    [Column("fecha_ingreso")]
-    public DateTime FechaIngreso { get; set; } = DateTime.UtcNow;
+    [Column("dfecha_ingreso")]
+    public DateTime DfechaIngreso { get; set; } = DateTime.UtcNow;
 
-    [MaxLength(500)]
-    [Column("observacion")]
-    public string? Observacion { get; set; }
+    [Column("sobservacion")]
+    public string? Sobservacion { get; set; }
+
+    [Column("nusuario_creacion")]
+    public int NusuarioCreacion { get; set; } = 1;
+
+    [Column("dfecha_creacion")]
+    public DateTime DfechaCreacion { get; set; } = DateTime.UtcNow;
+
+    [Column("nusuario_actualizacion")]
+    public int? NusuarioActualizacion { get; set; }
+
+    [Column("dfecha_actualizacion")]
+    public DateTime? DfechaActualizacion { get; set; }
+
+    [Column("bingreso_equipo")]
+    public bool BingresoEquipo { get; set; } = true;
+
+    [Column("sserial_equipo")]
+    public string? SserialEquipo { get; set; }
 
     // Relaciones
     [ForeignKey(nameof(VisitanteId))]
@@ -43,4 +58,3 @@ public class Visita
 
     public virtual ICollection<Turno> Turnos { get; set; } = new List<Turno>();
 }
-
