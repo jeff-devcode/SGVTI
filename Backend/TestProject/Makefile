@@ -1,7 +1,10 @@
 # ═══════════════════════════════════════════════════════
 # SGVTI Backend — Automation Makefile
-# Inspectorías del Trabajo — PostgreSQL Edition
+# Clean Architecture — PostgreSQL Production Edition
 # ═══════════════════════════════════════════════════════
+
+# Evitar fallos de mutex en entornos Linux cuando /run/user/1000 no está disponible
+export XDG_RUNTIME_DIR ?= /tmp
 
 # ─── Variables de Configuración ────────────────────────
 PROJECT      ?= TestProject.csproj
@@ -22,7 +25,7 @@ RED    := \033[0;31m
 NC     := \033[0m
 
 .PHONY: help restore build build-release run publish deploy deploy-remote deploy-local \
-        status logs restart start stop health scalar swagger verify clean clean-all
+        status logs restart start stop health scalar swagger verify clean clean-all check
 
 # ═══════════════════════════════════════════════════════
 # Ayuda (Target por defecto)
@@ -30,8 +33,8 @@ NC     := \033[0m
 help:
 	@echo ""
 	@echo "$(CYAN)╔══════════════════════════════════════════════════════════════╗$(NC)"
-	@echo "$(CYAN)║          SGVTI Backend — Comandos de Automatización          ║$(NC)"
-	@echo "$(CYAN)╚══════════════════════════════════════════════════════════╝$(NC)"
+	@echo "$(CYAN)║       SGVTI Backend (Clean Architecture) — Automatización    ║$(NC)"
+	@echo "$(CYAN)╚══════════════════════════════════════════════════════════════╝$(NC)"
 	@echo ""
 	@echo "  $(GREEN)DESPLIEGUE REMOTO AL SERVIDOR ($(SERVER_IP)):$(NC)"
 	@echo "    $(YELLOW)make deploy$(NC)         Compila local, sube vía rsync a $(SERVER_IP) y reinicia servicio"
@@ -39,10 +42,11 @@ help:
 	@echo "    $(YELLOW)make deploy-local$(NC)   Despliegue directo si estás dentro del servidor físico"
 	@echo ""
 	@echo "  $(GREEN)COMPILACIÓN Y DESARROLLO LOCAL:$(NC)"
-	@echo "    $(YELLOW)make restore$(NC)        Restaura paquetes NuGet"
+	@echo "    $(YELLOW)make restore$(NC)        Restaura paquetes NuGet con variable de entorno segura"
 	@echo "    $(YELLOW)make build$(NC)          Compila en modo Debug"
 	@echo "    $(YELLOW)make build-release$(NC)  Compila en modo Release"
-	@echo "    $(YELLOW)make run$(NC)            Ejecuta localmente con dotnet run"
+	@echo "    $(YELLOW)make check$(NC)          Verifica compilación rápida sin restaurar"
+	@echo "    $(YELLOW)make run$(NC)            Ejecuta backend localmente con dotnet run"
 	@echo "    $(YELLOW)make clean$(NC)          Limpia bin/ y obj/"
 	@echo "    $(YELLOW)make clean-all$(NC)      Limpia bin/, obj/ y $(LOCAL_PUB)"
 	@echo ""
@@ -74,6 +78,10 @@ build:
 build-release:
 	@echo "$(CYAN)▶ Compilando en modo Release...$(NC)"
 	dotnet build $(PROJECT) -c Release
+
+check:
+	@echo "$(CYAN)▶ Verificación de compilación de la solución...$(NC)"
+	dotnet build ../SGVTI.slnx --no-restore
 
 run:
 	@echo "$(CYAN)▶ Ejecutando backend en local...$(NC)"
@@ -113,7 +121,7 @@ deploy-remote: publish
 	@echo "$(GREEN)╚══════════════════════════════════════════════════════════╝$(NC)"
 	@echo "  API:     http://$(SERVER_IP)$(API_PREFIX)"
 	@echo "  Scalar:  http://$(SERVER_IP)$(API_PREFIX)/scalar/v1"
-	@echo "  Swagger: http://$(SERVER_IP)$(API_PREFIX)/swagger/index.html"
+	@echo "  Swagger: http://$(SERVER_IP)$(API_PREFIX)/swagger"
 	@echo ""
 
 # Despliegue local (solo si se ejecuta directamente dentro del servidor)
@@ -155,8 +163,8 @@ stop:
 # Verificación y Diagnóstico
 # ═══════════════════════════════════════════════════════
 health:
-	@echo "$(CYAN)▶ Probando respuesta del backend vía Nginx (http://$(SERVER_IP)$(API_PREFIX)/Salas)...$(NC)"
-	@curl -s -i "http://$(SERVER_IP)$(API_PREFIX)/Salas" | head -n 15
+	@echo "$(CYAN)▶ Probando respuesta del backend vía Nginx (http://$(SERVER_IP)$(API_PREFIX)/salas)...$(NC)"
+	@curl -s -i "http://$(SERVER_IP)$(API_PREFIX)/salas" | head -n 15
 
 verify:
 	@echo ""
@@ -168,14 +176,14 @@ verify:
 	@ssh -t $(SERVER_SSH) "systemctl is-active $(SERVICE)" || echo "   $(RED)✗ Inactivo o no responde SSH$(NC)"
 	@echo ""
 	@echo "$(YELLOW)2. Conexión Kestrel remota (127.0.0.1:5000):$(NC)"
-	@ssh $(SERVER_SSH) "curl -s -o /dev/null -w '   HTTP Code: %{http_code}\n' 'http://127.0.0.1:5000$(API_PREFIX)/Salas'" || echo "   $(RED)✗ Falló Kestrel remoto$(NC)"
+	@ssh $(SERVER_SSH) "curl -s -o /dev/null -w '   HTTP Code: %{http_code}\n' 'http://127.0.0.1:5000$(API_PREFIX)/salas'" || echo "   $(RED)✗ Falló Kestrel remoto$(NC)"
 	@echo ""
-	@echo "$(YELLOW)3. Proxy Nginx externo (http://$(SERVER_IP)$(API_PREFIX)/Salas):$(NC)"
-	@curl -s -o /dev/null -w "   HTTP Code: %{http_code}\n" "http://$(SERVER_IP)$(API_PREFIX)/Salas" || echo "   $(RED)✗ No responde Nginx$(NC)"
+	@echo "$(YELLOW)3. Proxy Nginx externo (http://$(SERVER_IP)$(API_PREFIX)/salas):$(NC)"
+	@curl -s -o /dev/null -w "   HTTP Code: %{http_code}\n" "http://$(SERVER_IP)$(API_PREFIX)/salas" || echo "   $(RED)✗ No responde Nginx$(NC)"
 	@echo ""
 	@echo "$(YELLOW)4. Enlaces de Documentación:$(NC)"
 	@echo "   Scalar:  http://$(SERVER_IP)$(API_PREFIX)/scalar/v1"
-	@echo "   Swagger: http://$(SERVER_IP)$(API_PREFIX)/swagger/index.html"
+	@echo "   Swagger: http://$(SERVER_IP)$(API_PREFIX)/swagger"
 	@echo ""
 	@echo "$(CYAN)══════════════════════════════════════════════════════════$(NC)"
 
@@ -186,8 +194,8 @@ scalar:
 
 swagger:
 	@echo "$(GREEN)Swagger UI (OpenAPI 3.1.0):$(NC)"
-	@echo "http://$(SERVER_IP)$(API_PREFIX)/swagger/index.html"
-	@command -v xdg-open >/dev/null 2>&1 && xdg-open "http://$(SERVER_IP)$(API_PREFIX)/swagger/index.html" || true
+	@echo "http://$(SERVER_IP)$(API_PREFIX)/swagger"
+	@command -v xdg-open >/dev/null 2>&1 && xdg-open "http://$(SERVER_IP)$(API_PREFIX)/swagger" || true
 
 # ═══════════════════════════════════════════════════════
 # Limpieza Local
