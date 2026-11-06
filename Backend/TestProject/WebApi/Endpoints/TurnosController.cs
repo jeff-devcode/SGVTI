@@ -1,0 +1,99 @@
+using Microsoft.AspNetCore.Mvc;
+using SGVTI.Application.DTOs.Turnos;
+using SGVTI.Application.UseCases.Turnos;
+
+namespace SGVTI.WebApi.Endpoints;
+
+[ApiController]
+[Route("[controller]")]
+[Produces("application/json")]
+public class TurnosController : ControllerBase
+{
+    private readonly ITurnoService _service;
+
+    public TurnosController(ITurnoService service)
+    {
+        _service = service;
+    }
+
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<TurnoResponseDto>>> GetTurnosDia(
+        [FromQuery] DateTime? fecha,
+        [FromQuery] int? salaId,
+        [FromQuery] string? estado)
+    {
+        var result = await _service.GetTurnosDiaAsync(fecha, salaId, estado);
+        return Ok(result);
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<TurnoResponseDto>> GetById(int id)
+    {
+        var result = await _service.GetByIdAsync(id);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpGet("cola-espera")]
+    public async Task<ActionResult<IEnumerable<TurnoResponseDto>>> GetColaEspera([FromQuery] int? salaId)
+    {
+        var result = await _service.GetColaEsperaAsync(salaId);
+        return Ok(result);
+    }
+
+    [HttpGet("pantalla-publica")]
+    public async Task<ActionResult<IEnumerable<TurnoPublicoDto>>> GetPantallaPublica([FromQuery] int limite = 20)
+    {
+        var result = await _service.GetPantallaPublicaAsync(limite);
+        return Ok(result);
+    }
+
+    [HttpGet("resumen-diario")]
+    public async Task<ActionResult<ResumenDiarioDto>> GetResumenDiario([FromQuery] DateTime? fecha)
+    {
+        var result = await _service.GetResumenDiarioAsync(fecha);
+        return Ok(result);
+    }
+
+    [HttpPost]
+    public async Task<ActionResult<TurnoResponseDto>> Registrar([FromBody] TurnoCreateDto dto)
+    {
+        var result = await _service.RegistrarTurnoAsync(dto);
+        return CreatedAtAction(nameof(GetById), new { id = result.IdTurno }, result);
+    }
+
+    [HttpPut("{id:int}/llamar")]
+    public async Task<ActionResult<TurnoResponseDto>> Llamar(int id, [FromBody] TurnoCambioEstadoDto dto)
+    {
+        var result = await _service.LlamarTurnoAsync(id, dto);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpPut("{id:int}/iniciar-atencion")]
+    public async Task<ActionResult<TurnoResponseDto>> IniciarAtencion(int id, [FromBody] TurnoCambioEstadoDto dto)
+    {
+        var result = await _service.IniciarAtencionAsync(id, dto);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpPut("{id:int}/finalizar")]
+    public async Task<ActionResult<TurnoResponseDto>> Finalizar(int id, [FromBody] TurnoCambioEstadoDto dto)
+    {
+        var result = await _service.FinalizarAtencionAsync(id, dto);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpPut("{id:int}/no-presentado")]
+    public async Task<ActionResult<TurnoResponseDto>> NoPresentado(int id, [FromBody] TurnoCambioEstadoDto dto)
+    {
+        var result = await _service.MarcarNoPresentadoAsync(id, dto);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    [HttpPut("{id:int}/cancelar")]
+    public async Task<ActionResult<TurnoResponseDto>> Cancelar(int id, [FromBody] TurnoCambioEstadoDto dto)
+    {
+        var result = await _service.CancelarTurnoAsync(id, dto);
+        return result is null ? NotFound() : Ok(result);
+    }
+}
+
