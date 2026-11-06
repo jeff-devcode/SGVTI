@@ -85,6 +85,3 @@ ehthumbs.db
 .env
 .env.*
 !.env.example
-
-
-.markdown-collab/*
