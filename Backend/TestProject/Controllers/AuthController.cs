@@ -8,8 +8,7 @@ namespace SGVTI.Controllers;
 /// Controlador de Autenticación y Registro de Funcionarios (PostgreSQL)
 /// </summary>
 [ApiController]
-[Route("auth")]
-[Route("api/auth")]
+[Route("[controller]")]
 [Produces("application/json")]
 public class AuthController : ControllerBase
 {

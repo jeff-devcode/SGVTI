@@ -10,8 +10,7 @@ namespace SGVTI.Controllers;
 /// Controlador para la gestión del perfil del funcionario y cambio seguro de contraseña
 /// </summary>
 [ApiController]
-[Route("profile")]
-[Route("api/profile")]
+[Route("[controller]")]
 [Produces("application/json")]
 public class ProfileController : ControllerBase
 {

@@ -56,17 +56,5 @@ public class FuncionariosController : ControllerBase
         var result = await _service.UpdateAsync(id, dto);
         return result is null ? NotFound() : Ok(result);
     }
-
-    /// <summary>Autenticación/Login de funcionario</summary>
-    [HttpPost("login")]
-    public async Task<ActionResult<PgFuncionarioResponseDto>> Login([FromBody] PgLoginDto dto)
-    {
-        var funcionario = await _service.LoginAsync(dto);
-        if (funcionario == null)
-        {
-            return Unauthorized(new { mensaje = "Cédula o contraseña inválida." });
-        }
-        return Ok(funcionario);
-    }
 }
 
