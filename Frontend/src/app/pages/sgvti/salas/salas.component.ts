@@ -4,9 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { SgvtiService } from '../services/sgvti.service';
-import { TurnoResponseDto } from '../models/sgvti.models';
+import { PgTurnoResponseDto, PgSalaResponseDto } from '../models/sgvti.models';
 
-interface SalaInfo {
+interface SalaVistaInfo {
+    idSala?: number;
     nombre: string;
     piso: string;
     capacidad: number;
@@ -32,7 +33,7 @@ interface SalaInfo {
                         <h1 class="text-2xl font-bold text-surface-900 dark:text-surface-0 m-0">Salas y Espacios de Atención</h1>
                     </div>
                     <p class="text-muted-color m-0 text-sm">
-                        Monitoreo de afluencia y atención en tiempo real según los turnos de la API (172.17.1.83).
+                        Monitoreo de afluencia y atención en tiempo real según los turnos de la API SRCV.
                     </p>
                 </div>
                 <p-button 
@@ -40,12 +41,12 @@ interface SalaInfo {
                     icon="pi pi-refresh" 
                     severity="secondary" 
                     [outlined]="true"
-                    (onClick)="sgvtiService.cargarTurnos()" />
+                    (onClick)="refrescar()" />
             </div>
 
             <!-- Grid de Salas -->
             <div class="grid grid-cols-12 gap-6">
-                <div *ngFor="let sala of salas" class="col-span-12 md:col-span-6 xl:col-span-4">
+                <div *ngFor="let sala of salasVisuales" class="col-span-12 md:col-span-6 xl:col-span-4">
                     <div class="border border-surface-200 dark:border-surface-700 rounded-2xl p-5 bg-surface-0 dark:bg-surface-900 shadow-sm flex flex-col justify-between h-full hover:border-primary/50 transition-all">
                         
                         <div>
@@ -60,8 +61,8 @@ interface SalaInfo {
                                     </span>
                                 </div>
                                 <p-tag 
-                                    [value]="getOcupacion(sala.nombre) > 0 ? 'En Atención' : 'Disponible'" 
-                                    [severity]="getOcupacion(sala.nombre) > 0 ? 'success' : 'info'" />
+                                    [value]="getOcupacion(sala) > 0 ? 'En Atención' : 'Disponible'" 
+                                    [severity]="getOcupacion(sala) > 0 ? 'success' : 'info'" />
                             </div>
 
                             <!-- Descripción -->
@@ -74,12 +75,12 @@ interface SalaInfo {
                                 <div class="flex justify-between items-center text-xs font-medium mb-1.5">
                                     <span class="text-muted-color">Turnos hoy:</span>
                                     <span class="font-bold text-surface-900 dark:text-surface-0">
-                                        {{ getTotalTurnosSala(sala.nombre) }} turnos asignados
+                                        {{ getTotalTurnosSala(sala) }} turnos asignados
                                     </span>
                                 </div>
                                 <div class="text-xs flex justify-between text-muted-color">
-                                    <span>En atención ahora: <strong class="text-emerald-600">{{ getOcupacion(sala.nombre) }}</strong></span>
-                                    <span>En espera: <strong class="text-amber-600">{{ getEnEspera(sala.nombre) }}</strong></span>
+                                    <span>En atención ahora: <strong class="text-emerald-600">{{ getOcupacion(sala) }}</strong></span>
+                                    <span>En espera: <strong class="text-amber-600">{{ getEnEspera(sala) }}</strong></span>
                                 </div>
                             </div>
 
@@ -95,13 +96,13 @@ interface SalaInfo {
                             <span class="text-[11px] font-semibold text-muted-color uppercase block mb-1.5">
                                 Turnos en curso en esta sala:
                             </span>
-                            <div *ngIf="getTurnosEnSala(sala.nombre).length > 0; else sinTurnos" class="space-y-1">
-                                <div *ngFor="let t of getTurnosEnSala(sala.nombre)" class="text-xs flex justify-between items-center bg-surface-50 dark:bg-surface-800/40 p-1.5 rounded">
+                            <div *ngIf="getTurnosEnSala(sala).length > 0; else sinTurnos" class="space-y-1">
+                                <div *ngFor="let t of getTurnosEnSala(sala)" class="text-xs flex justify-between items-center bg-surface-50 dark:bg-surface-800/40 p-1.5 rounded">
                                     <span class="font-medium text-surface-800 dark:text-surface-200 truncate">
                                         {{ t.nombreVisitante }}
                                     </span>
                                     <span class="font-mono text-xs text-primary font-bold">
-                                        {{ t.codigo }}
+                                        {{ t.scodigo || ('#' + t.idTurno) }}
                                     </span>
                                 </div>
                             </div>
@@ -116,8 +117,9 @@ interface SalaInfo {
     `
 })
 export class SgvtiSalasComponent implements OnInit {
-    salas: SalaInfo[] = [
+    salasVisuales: SalaVistaInfo[] = [
         {
+            idSala: 1,
             nombre: 'Sala 01 - Asuntos Individuales',
             piso: 'Piso 1 - Módulo A',
             capacidad: 8,
@@ -125,6 +127,7 @@ export class SgvtiSalasComponent implements OnInit {
             descripcion: 'Atención individual para reclamos laborales, asesorías de contratos y liquidaciones.'
         },
         {
+            idSala: 2,
             nombre: 'Sala 02 - Reclamos',
             piso: 'Piso 1 - Módulo B',
             capacidad: 10,
@@ -132,6 +135,7 @@ export class SgvtiSalasComponent implements OnInit {
             descripcion: 'Recepción formal de reclamos, citaciones y expedientes de mediación laboral.'
         },
         {
+            idSala: 3,
             nombre: 'Sala 03 - Asesoría Colectiva',
             piso: 'Piso 2 - Ala Norte',
             capacidad: 15,
@@ -139,6 +143,7 @@ export class SgvtiSalasComponent implements OnInit {
             descripcion: 'Reuniones sindicales, asesoría a comités de trabajadores y convenios colectivos.'
         },
         {
+            idSala: 4,
             nombre: 'Sala TI - Servidores & Infraestructura',
             piso: 'Piso 2 - Ala Sur',
             capacidad: 6,
@@ -146,6 +151,7 @@ export class SgvtiSalasComponent implements OnInit {
             descripcion: 'Soporte técnico, acceso a servidores y mantenimiento perimetral.'
         },
         {
+            idSala: 5,
             nombre: 'Oficina de Recursos Humanos',
             piso: 'Piso 3 - Edificio Central',
             capacidad: 5,
@@ -153,6 +159,7 @@ export class SgvtiSalasComponent implements OnInit {
             descripcion: 'Atención a aspirantes, reclutamiento y gestión de personal.'
         },
         {
+            idSala: 6,
             nombre: 'Auditorio Central',
             piso: 'Planta Baja',
             capacidad: 60,
@@ -164,22 +171,49 @@ export class SgvtiSalasComponent implements OnInit {
     constructor(public sgvtiService: SgvtiService) {}
 
     ngOnInit(): void {
+        this.refrescar();
+    }
+
+    refrescar(): void {
         this.sgvtiService.cargarTurnos();
+        this.sgvtiService.cargarSalas(true).subscribe(salasApi => {
+            if (salasApi && salasApi.length > 0) {
+                // Combinar con las salas de la API
+                const mapeadas: SalaVistaInfo[] = salasApi.map((s, idx) => {
+                    const existente = this.salasVisuales.find(sv => sv.idSala === s.idSala || sv.nombre === s.snombre);
+                    return {
+                        idSala: s.idSala,
+                        nombre: s.snombre || `Sala #${s.idSala}`,
+                        piso: existente?.piso || `Piso ${(idx % 3) + 1}`,
+                        capacidad: existente?.capacidad || 10,
+                        responsable: existente?.responsable || 'Funcionario Asignado',
+                        descripcion: s.sdescripcion || existente?.descripcion || 'Sala de atención al ciudadano.'
+                    };
+                });
+                this.salasVisuales = mapeadas;
+            }
+        });
     }
 
-    getOcupacion(nombreSala: string): number {
-        return this.sgvtiService.turnos().filter(t => t.sala === nombreSala && (t.estado === 'EnAtencion' || t.estadoDescripcion === 'EnAtencion')).length;
+    private coincideSala(t: PgTurnoResponseDto, sala: SalaVistaInfo): boolean {
+        if (sala.idSala && t.salaId === sala.idSala) return true;
+        if (sala.nombre && t.nombreSala === sala.nombre) return true;
+        return false;
     }
 
-    getEnEspera(nombreSala: string): number {
-        return this.sgvtiService.turnos().filter(t => t.sala === nombreSala && (t.estado === 'EnEspera' || t.estadoDescripcion === 'EnEspera')).length;
+    getOcupacion(sala: SalaVistaInfo): number {
+        return this.sgvtiService.turnos().filter(t => this.coincideSala(t, sala) && t.estado === 'EnAtencion').length;
     }
 
-    getTotalTurnosSala(nombreSala: string): number {
-        return this.sgvtiService.turnos().filter(t => t.sala === nombreSala).length;
+    getEnEspera(sala: SalaVistaInfo): number {
+        return this.sgvtiService.turnos().filter(t => this.coincideSala(t, sala) && t.estado === 'EnEspera').length;
     }
 
-    getTurnosEnSala(nombreSala: string): TurnoResponseDto[] {
-        return this.sgvtiService.turnos().filter(t => t.sala === nombreSala && (t.estado === 'EnAtencion' || t.estadoDescripcion === 'EnAtencion'));
+    getTotalTurnosSala(sala: SalaVistaInfo): number {
+        return this.sgvtiService.turnos().filter(t => this.coincideSala(t, sala)).length;
+    }
+
+    getTurnosEnSala(sala: SalaVistaInfo): PgTurnoResponseDto[] {
+        return this.sgvtiService.turnos().filter(t => this.coincideSala(t, sala) && t.estado === 'EnAtencion');
     }
 }

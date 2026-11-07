@@ -4,6 +4,16 @@
 @use 'primeicons/primeicons.css';
 @use './demo/demo.scss';
 
+/* Sakai Blue Theme Variables (SGVTI) */
+:root {
+    --sgvti-primary: #3B82F6;
+    --sgvti-primary-hover: #2563EB;
+    --sgvti-primary-light: #EFF6FF;
+    --sgvti-primary-dark: #1D4ED8;
+    --primary-color: #3B82F6;
+    --primary-color-text: #ffffff;
+}
+
 /* Estilos de Ticket SGVTI y Optimización para Impresión Térmica / Estándar */
 .ticket-container {
     background: #ffffff;

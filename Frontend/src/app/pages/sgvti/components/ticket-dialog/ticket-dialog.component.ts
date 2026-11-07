@@ -2,7 +2,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
-import { TurnoResponseDto } from '../../models/sgvti.models';
+import { PgTurnoResponseDto } from '../../models/sgvti.models';
 
 @Component({
     selector: 'app-sgvti-ticket-dialog',
@@ -20,14 +20,14 @@ import { TurnoResponseDto } from '../../models/sgvti.models';
             header="Comprobante de Turno Oficial">
             
             <div *ngIf="turno" class="flex flex-col items-center">
-                <!-- Contenedor Imprimible del Ticket -->
+                <!-- Contenedor Imprimible del Comprobante -->
                 <div id="sgvti-printable-ticket" class="ticket-container w-full bg-surface-0 dark:bg-surface-900 border-2 border-dashed border-primary/40 rounded-xl p-6 text-center shadow-lg">
                     
                     <!-- Encabezado Institucional -->
                     <div class="border-b border-dashed border-surface-300 dark:border-surface-700 pb-3 mb-4">
                         <div class="flex items-center justify-center gap-2 mb-1">
                             <i class="pi pi-shield text-primary text-2xl"></i>
-                            <span class="text-xl font-bold tracking-wider text-surface-900 dark:text-surface-0">SGVTI</span>
+                            <span class="text-xl font-bold tracking-wider text-surface-900 dark:text-surface-0">SRCV</span>
                         </div>
                         <p class="text-xs uppercase tracking-widest text-muted-color m-0">Control de Solicitudes y Turnos</p>
                     </div>
@@ -36,14 +36,14 @@ import { TurnoResponseDto } from '../../models/sgvti.models';
                     <div class="my-4">
                         <span class="text-xs font-semibold uppercase text-muted-color block mb-1">Su Número de Turno</span>
                         <div class="ticket-number-badge font-mono text-4xl font-extrabold text-primary py-2 px-6 bg-primary/10 rounded-xl border-2 border-primary inline-block">
-                            {{ turno.codigo }}
+                            {{ codigoTurno }}
                         </div>
                         <div class="mt-2">
                             <span [ngClass]="{
-                                'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300': !turno.prioridad,
-                                'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300': turno.prioridad
+                                'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300': !esPrioritario,
+                                'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300': esPrioritario
                             }" class="text-xs font-medium px-3 py-1 rounded-full inline-block">
-                                {{ turno.prioridad ? 'Atención Preferencial / Prioritaria' : 'Atención General' }}
+                                {{ esPrioritario ? 'Atención Preferencial / Prioritaria' : 'Atención General' }}
                             </span>
                         </div>
                     </div>
@@ -51,54 +51,29 @@ import { TurnoResponseDto } from '../../models/sgvti.models';
                     <!-- Datos del Turno -->
                     <div class="text-left text-sm space-y-2 py-3 border-y border-dashed border-surface-300 dark:border-surface-700 my-4">
                         <div class="flex justify-between">
-                            <span class="text-muted-color">Ciudadano / Visitante:</span>
+                            <span class="text-muted-color">Ciudadano / Solicitante:</span>
                             <span class="font-semibold text-surface-900 dark:text-surface-0 text-right">{{ turno.nombreVisitante }}</span>
                         </div>
-                        <div class="flex justify-between">
+                        <div class="flex justify-between" *ngIf="turno.documentoVisitante">
                             <span class="text-muted-color">Documento:</span>
                             <span class="font-medium text-surface-800 dark:text-surface-100">{{ turno.documentoVisitante }}</span>
                         </div>
                         <div class="flex justify-between">
                             <span class="text-muted-color">Sala de Atención:</span>
-                            <span class="font-semibold text-primary text-right">{{ turno.sala }}</span>
+                            <span class="font-semibold text-primary text-right">{{ nombreSala }}</span>
                         </div>
-                        <div class="flex justify-between">
-                            <span class="text-muted-color">Motivo:</span>
-                            <span class="font-medium text-surface-800 dark:text-surface-100 text-right">{{ turno.motivoVisita }}</span>
+                        <div class="flex justify-between" *ngIf="motivoVisita">
+                            <span class="text-muted-color">Trámite / Motivo:</span>
+                            <span class="font-medium text-surface-800 dark:text-surface-100 text-right">{{ motivoVisita }}</span>
                         </div>
-                        <div class="flex justify-between" *ngIf="turno.funcionario">
+                        <div class="flex justify-between" *ngIf="nombreFuncionario">
                             <span class="text-muted-color">Funcionario:</span>
-                            <span class="font-medium text-surface-800 dark:text-surface-100 text-right">{{ turno.funcionario }}</span>
+                            <span class="font-medium text-surface-800 dark:text-surface-100 text-right">{{ nombreFuncionario }}</span>
                         </div>
                         <div class="flex justify-between text-xs text-muted-color pt-1 border-t border-surface-200 dark:border-surface-800">
                             <span>Fecha de Registro:</span>
-                            <span>{{ turno.fechaCreacion | date:'dd/MM/yyyy HH:mm' }}</span>
+                            <span>{{ fechaRegistro | date:'dd/MM/yyyy HH:mm' }}</span>
                         </div>
-                    </div>
-
-                    <!-- Código QR Simulado -->
-                    <div class="my-4 flex flex-col items-center justify-center">
-                        <svg class="w-24 h-24 text-surface-900 dark:text-surface-100" viewBox="0 0 100 100" fill="currentColor">
-                            <rect x="10" y="10" width="28" height="28" rx="4" fill="none" stroke="currentColor" stroke-width="6"/>
-                            <rect x="18" y="18" width="12" height="12" rx="2" fill="currentColor"/>
-                            <rect x="62" y="10" width="28" height="28" rx="4" fill="none" stroke="currentColor" stroke-width="6"/>
-                            <rect x="70" y="18" width="12" height="12" rx="2" fill="currentColor"/>
-                            <rect x="10" y="62" width="28" height="28" rx="4" fill="none" stroke="currentColor" stroke-width="6"/>
-                            <rect x="18" y="70" width="12" height="12" rx="2" fill="currentColor"/>
-                            <rect x="44" y="12" width="10" height="8" fill="currentColor"/>
-                            <rect x="46" y="26" width="8" height="12" fill="currentColor"/>
-                            <rect x="12" y="44" width="8" height="10" fill="currentColor"/>
-                            <rect x="26" y="46" width="12" height="8" fill="currentColor"/>
-                            <rect x="45" y="45" width="10" height="10" rx="2" fill="currentColor"/>
-                            <rect x="64" y="44" width="8" height="12" fill="currentColor"/>
-                            <rect x="78" y="46" width="12" height="8" fill="currentColor"/>
-                            <rect x="44" y="64" width="10" height="8" fill="currentColor"/>
-                            <rect x="62" y="62" width="12" height="12" fill="currentColor"/>
-                            <rect x="78" y="76" width="12" height="12" fill="currentColor"/>
-                        </svg>
-                        <span class="text-[10px] text-muted-color tracking-widest mt-1 uppercase font-mono">
-                            {{ turno.codigo }} &bull; ID: {{ turno.id }}
-                        </span>
                     </div>
 
                     <!-- Mensaje al pie -->
@@ -127,10 +102,10 @@ import { TurnoResponseDto } from '../../models/sgvti.models';
                             [outlined]="true"
                             (onClick)="onNueva()" />
                         <p-button 
-                            label="Imprimir Ticket" 
+                            label="Imprimir Comprobante" 
                             icon="pi pi-print" 
                             severity="primary" 
-                            (onClick)="imprimirTicket()" />
+                            (onClick)="imprimirComprobante()" />
                     </div>
                 </div>
             </ng-template>
@@ -139,11 +114,35 @@ import { TurnoResponseDto } from '../../models/sgvti.models';
 })
 export class SgvtiTicketDialogComponent {
     @Input() visible: boolean = false;
-    @Input() turno: TurnoResponseDto | null = null;
+    @Input() turno: PgTurnoResponseDto | any = null;
     @Input() showNuevaBtn: boolean = true;
 
     @Output() visibleChange = new EventEmitter<boolean>();
     @Output() nuevaSolicitud = new EventEmitter<void>();
+
+    get codigoTurno(): string {
+        return this.turno?.scodigo || this.turno?.codigo || (this.turno?.idTurno ? `#${this.turno.idTurno}` : 'T-000');
+    }
+
+    get esPrioritario(): boolean {
+        return this.turno?.sprioridad === 'Prioritario' || !!this.turno?.prioridad;
+    }
+
+    get nombreSala(): string {
+        return this.turno?.nombreSala || this.turno?.sala || (this.turno?.salaId ? `Sala ${this.turno.salaId}` : 'Recepción');
+    }
+
+    get motivoVisita(): string {
+        return this.turno?.motivoVisita || this.turno?.nombreTipoAtencion || '';
+    }
+
+    get nombreFuncionario(): string {
+        return this.turno?.nombreFuncionario || this.turno?.funcionario || '';
+    }
+
+    get fechaRegistro(): string {
+        return this.turno?.dfechaCreadoEn || this.turno?.dfechaCreacion || this.turno?.fechaCreacion || new Date().toISOString();
+    }
 
     onClose(): void {
         this.visible = false;
@@ -155,7 +154,7 @@ export class SgvtiTicketDialogComponent {
         this.nuevaSolicitud.emit();
     }
 
-    imprimirTicket(): void {
+    imprimirComprobante(): void {
         window.print();
     }
 }

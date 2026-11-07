@@ -8,8 +8,9 @@ import { ChartModule } from 'primeng/chart';
 import { Subscription } from 'rxjs';
 import { SgvtiService } from '../services/sgvti.service';
 import { LayoutService } from '../../../layout/service/layout.service';
-import { TurnoResponseDto } from '../models/sgvti.models';
+import { PgTurnoResponseDto, PgResumenDiarioDto } from '../models/sgvti.models';
 import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-dialog.component';
+import { AuthService } from '../../../services/auth.service';
 
 @Component({
     selector: 'app-sgvti-dashboard',
@@ -31,10 +32,10 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
                     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div>
                             <span class="text-xs uppercase font-bold tracking-widest text-primary block mb-1">
-                                Panel de Control Principal &bull; Servidor: 172.17.1.83
+                                Panel de Control Principal &bull;
                             </span>
                             <h1 class="text-2xl lg:text-3xl font-extrabold text-surface-900 dark:text-surface-0 m-0">
-                                SGVTI - Control de Solicitudes y Turnos
+                                SRCV - Control de Solicitudes y Turnos
                             </h1>
                             <p class="text-muted-color text-sm mt-1 mb-0">
                                 Monitoreo en vivo de afluencia, turnos en cola y atención en salas.
@@ -42,19 +43,22 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <p-button 
-                                label="Nuevo Turno (Ticket)" 
-                                icon="pi pi-ticket" 
+                                *ngIf="authService.canCreateSolicitud()"
+                                label="Nueva Solicitud" 
+                                icon="pi pi-plus-circle" 
                                 severity="primary" 
                                 size="large"
                                 routerLink="/sgvti/solicitudes/nueva" 
                                 styleClass="font-bold shadow" />
                             <p-button 
-                                label="Monitor de Turnos (TV)" 
+                                *ngIf="!authService.isFuncionario()"
+                                label="Monitor de Salas (TV)" 
                                 icon="pi pi-desktop" 
                                 severity="info" 
                                 [outlined]="true"
                                 routerLink="/sgvti/turnos" />
                             <p-button 
+                                *ngIf="puedeVerEstadisticas"
                                 icon="pi pi-refresh" 
                                 severity="secondary" 
                                 [outlined]="true"
@@ -65,9 +69,9 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
                 </div>
             </div>
 
-            <!-- Métricas Clave (4 Tarjetas Sakai) conectadas a la API -->
+            <!-- Métricas Clave (4 Tarjetas Sakai) conectadas a GET /Turnos/resumen-diario -->
             <!-- 1. Total Turnos Hoy -->
-            <div class="col-span-12 sm:col-span-6 xl:col-span-3">
+            <div *ngIf="puedeVerEstadisticas" class="col-span-12 sm:col-span-6 xl:col-span-3">
                 <div class="card mb-0">
                     <div class="flex justify-between mb-3">
                         <div>
@@ -77,7 +81,7 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
                             </div>
                         </div>
                         <div class="flex items-center justify-center bg-blue-100 dark:bg-blue-900/30 rounded-xl w-12 h-12">
-                            <i class="pi pi-ticket text-blue-600 dark:text-blue-400 text-xl font-bold"></i>
+                            <i class="pi pi-file-edit text-blue-600 dark:text-blue-400 text-xl font-bold"></i>
                         </div>
                     </div>
                     <span class="text-blue-600 dark:text-blue-400 font-semibold text-xs">Total emitidos </span>
@@ -86,7 +90,7 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
             </div>
 
             <!-- 2. En Espera -->
-            <div class="col-span-12 sm:col-span-6 xl:col-span-3">
+            <div *ngIf="puedeVerEstadisticas" class="col-span-12 sm:col-span-6 xl:col-span-3">
                 <div class="card mb-0">
                     <div class="flex justify-between mb-3">
                         <div>
@@ -105,7 +109,7 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
             </div>
 
             <!-- 3. En Atención -->
-            <div class="col-span-12 sm:col-span-6 xl:col-span-3">
+            <div *ngIf="puedeVerEstadisticas" class="col-span-12 sm:col-span-6 xl:col-span-3">
                 <div class="card mb-0">
                     <div class="flex justify-between mb-3">
                         <div>
@@ -124,7 +128,7 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
             </div>
 
             <!-- 4. Atendidos -->
-            <div class="col-span-12 sm:col-span-6 xl:col-span-3">
+            <div *ngIf="puedeVerEstadisticas" class="col-span-12 sm:col-span-6 xl:col-span-3">
                 <div class="card mb-0">
                     <div class="flex justify-between mb-3">
                         <div>
@@ -142,14 +146,14 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
                 </div>
             </div>
 
-            <!-- Gráfico de Salas de la API -->
-            <div class="col-span-12 xl:col-span-8">
+            <!-- Gráfico de Salas de la API SGVTI -->
+            <div *ngIf="puedeVerEstadisticas" class="col-span-12 xl:col-span-8">
                 <div class="card h-full">
                     <div class="flex justify-between items-center mb-4">
                         <h3 class="text-lg font-bold text-surface-900 dark:text-surface-0 m-0">
                             Afluencia de Turnos por Sala
                         </h3>
-                        <span class="text-xs text-muted-color">Datos reales del servidor</span>
+                        <span class="text-xs text-muted-color">Datos reales del servidor (API SRCV)</span>
                     </div>
                     <div class="h-72">
                         <p-chart type="bar" [data]="chartSalasData" [options]="chartBarOptions" class="h-full" />
@@ -158,7 +162,7 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
             </div>
 
             <!-- Resumen de Estados (Doughnut) -->
-            <div class="col-span-12 xl:col-span-4">
+            <div *ngIf="puedeVerEstadisticas" class="col-span-12 xl:col-span-4">
                 <div class="card h-full">
                     <div class="flex justify-between items-center mb-4">
                         <h3 class="text-lg font-bold text-surface-900 dark:text-surface-0 m-0">
@@ -172,8 +176,8 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
                 </div>
             </div>
 
-            <!-- Tabla de Turnos Recientes -->
-            <div class="col-span-12">
+            <!-- Tabla de Turnos Recientes (GET /Turnos) -->
+            <div *ngIf="puedeVerEstadisticas" class="col-span-12">
                 <div class="card">
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
                         <div>
@@ -183,6 +187,7 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
                             <span class="text-xs text-muted-color">Registros recientes obtenidos de la base de datos</span>
                         </div>
                         <p-button 
+                            *ngIf="!authService.isReceptor()"
                             label="Ver Todo el Control" 
                             icon="pi pi-arrow-right" 
                             iconPos="right" 
@@ -201,17 +206,16 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
                                 <th>Visitante</th>
                                 <th>Documento</th>
                                 <th>Sala</th>
-                                <th>Motivo</th>
                                 <th>Hora</th>
                                 <th>Estado</th>
-                                <th class="text-center">Ticket</th>
+                                <th class="text-center">Comprobante</th>
                             </tr>
                         </ng-template>
                         <ng-template #body let-t>
                             <tr>
                                 <td>
                                     <span class="font-mono font-bold text-primary bg-primary/10 px-2 py-0.5 rounded text-sm">
-                                        {{ t.codigo }}
+                                        {{ t.scodigo || ('#' + t.idTurno) }}
                                     </span>
                                 </td>
                                 <td>
@@ -221,25 +225,22 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
                                     <span class="text-xs font-mono">{{ t.documentoVisitante }}</span>
                                 </td>
                                 <td>
-                                    <span class="font-medium text-sm">{{ t.sala }}</span>
+                                    <span class="font-medium text-sm">{{ t.nombreSala || ('Sala ' + t.salaId) }}</span>
                                 </td>
                                 <td>
-                                    <span class="text-sm">{{ t.motivoVisita }}</span>
+                                    <span class="text-xs text-muted-color font-mono">{{ (t.dfechaCreadoEn || t.dfechaCreacion) | date:'HH:mm:ss' }}</span>
                                 </td>
                                 <td>
-                                    <span class="text-xs text-muted-color font-mono">{{ t.fechaCreacion | date:'HH:mm:ss' }}</span>
-                                </td>
-                                <td>
-                                    <p-tag [value]="t.estadoDescripcion || t.estado" [severity]="getSeverity(t.estadoDescripcion || t.estado)" />
+                                    <p-tag [value]="t.estado || 'EnEspera'" [severity]="getSeverity(t.estado)" />
                                 </td>
                                 <td class="text-center">
                                     <p-button 
-                                        icon="pi pi-print" 
+                                        icon="pi pi-file" 
                                         severity="secondary" 
                                         size="small" 
                                         [text]="true"
-                                        (onClick)="verTicket(t)" 
-                                        pTooltip="Ver Ticket" />
+                                        (onClick)="verComprobante(t)" 
+                                        pTooltip="Ver Comprobante" />
                                 </td>
                             </tr>
                         </ng-template>
@@ -249,25 +250,30 @@ import { SgvtiTicketDialogComponent } from '../components/ticket-dialog/ticket-d
         </div>
 
         <app-sgvti-ticket-dialog 
-            [(visible)]="modalTicketVisible" 
+            [(visible)]="modalComprobanteVisible" 
             [turno]="turnoSeleccionado"
             [showNuevaBtn]="false" />
     `
 })
 export class SgvtiDashboardComponent implements OnInit, OnDestroy {
+    get puedeVerEstadisticas(): boolean {
+        return this.authService.isAdmin() || this.authService.isCoordinador();
+    }
+
     chartSalasData: any;
     chartEstadosData: any;
     chartBarOptions: any;
     chartDoughnutOptions: any;
 
-    modalTicketVisible: boolean = false;
-    turnoSeleccionado: TurnoResponseDto | null = null;
+    modalComprobanteVisible: boolean = false;
+    turnoSeleccionado: PgTurnoResponseDto | null = null;
 
     private subscription!: Subscription;
 
     constructor(
         public sgvtiService: SgvtiService,
-        public layoutService: LayoutService
+        public layoutService: LayoutService,
+        public authService: AuthService
     ) {}
 
     ngOnInit(): void {
@@ -283,17 +289,18 @@ export class SgvtiDashboardComponent implements OnInit, OnDestroy {
         }
     }
 
-    get resumen() {
+    get resumen(): PgResumenDiarioDto | null {
         return this.sgvtiService.resumenDiario();
     }
 
     refrescar(): void {
-        this.sgvtiService.cargarResumenDiario();
+        this.sgvtiService.cargarResumenDiario().subscribe(() => {
+            this.initCharts();
+        });
         this.sgvtiService.cargarTurnos();
-        setTimeout(() => this.initCharts(), 300);
     }
 
-    getSeverity(estado: string | number): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
+    getSeverity(estado?: string | null): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
         switch (estado) {
             case 'EnEspera':
                 return 'warn';
@@ -384,8 +391,8 @@ export class SgvtiDashboardComponent implements OnInit, OnDestroy {
         };
     }
 
-    verTicket(t: TurnoResponseDto): void {
+    verComprobante(t: PgTurnoResponseDto): void {
         this.turnoSeleccionado = t;
-        this.modalTicketVisible = true;
+        this.modalComprobanteVisible = true;
     }
 }

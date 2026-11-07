@@ -28,6 +28,14 @@
         font-weight: 500;
         gap: 0.5rem;
 
+        .layout-brand-banner {
+            display: block;
+            width: auto;
+            height: 2.75rem;
+            max-width: min(15rem, 42vw);
+            object-fit: contain;
+        }
+
         svg {
             width: 3rem;
         }
@@ -103,6 +111,11 @@
 
         .layout-topbar-logo-container {
             width: auto;
+        }
+
+        .layout-topbar-logo .layout-brand-banner {
+            height: 2.35rem;
+            max-width: min(12rem, 38vw);
         }
 
         .layout-menu-button {

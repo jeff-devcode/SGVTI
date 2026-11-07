@@ -1,8 +1,9 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { AppMenuitem } from './app.menuitem';
+import { AuthService } from '../../services/auth.service';
 
 @Component({
     selector: 'app-menu',
@@ -18,30 +19,100 @@ import { AppMenuitem } from './app.menuitem';
 export class AppMenu implements OnInit {
     model: MenuItem[] = [];
 
+    constructor(public authService: AuthService) {
+        // Reaccionar ante cambios en la sesión de usuario
+        effect(() => {
+            // Se suscribe a los cambios del usuario actual
+            this.authService.currentUser();
+            this.construirMenu();
+        });
+    }
+
     ngOnInit() {
-        this.model = [
+        this.construirMenu();
+    }
+
+    construirMenu() {
+        const rol = this.authService.userRole()?.trim().toLowerCase();
+
+        const recepcionItems: MenuItem[] = [];
+
+        recepcionItems.push({
+            label: 'Panel Principal',
+            icon: 'pi pi-fw pi-home',
+            routerLink: ['/sgvti/dashboard']
+        });
+
+        // Nueva Solicitud: permitido para Administrador y Receptor.
+        if (rol === 'administrador' || rol === 'receptor') {
+            recepcionItems.push({
+                label: 'Nueva Solicitud',
+                icon: 'pi pi-fw pi-plus-circle',
+                routerLink: ['/sgvti/solicitudes/nueva']
+            });
+        }
+
+        if (rol !== 'receptor') {
+            recepcionItems.push({
+                label: this.authService.isFuncionario() ? 'Control de Sala' : 'Control de Solicitudes',
+                icon: 'pi pi-fw pi-list-check',
+                routerLink: ['/sgvti/solicitudes']
+            });
+        }
+
+        if (!this.authService.isFuncionario()) {
+            recepcionItems.push({
+                label: 'Monitor de Salas (TV)',
+                icon: 'pi pi-fw pi-desktop',
+                routerLink: ['/sgvti/turnos']
+            });
+        }
+
+        const gestionItems: MenuItem[] = [];
+
+        // Administración de Sesiones de Usuario: visible para Administrador y Coordinador
+        if (rol === 'administrador' || rol === 'coordinador') {
+            gestionItems.push({
+                label: 'Administración de Sesiones',
+                icon: 'pi pi-fw pi-users',
+                routerLink: ['/sgvti/sesiones']
+            });
+        }
+
+        // Salas & Espacios: visible para Administrador y Coordinador
+        if (rol === 'administrador' || rol === 'coordinador') {
+            gestionItems.push({
+                label: 'Salas & Espacios',
+                icon: 'pi pi-fw pi-building',
+                routerLink: ['/sgvti/salas']
+            });
+        }
+
+        const menu: MenuItem[] = [
             {
-                label: 'Recepción & Visitas',
-                items: [
-                    { label: 'Panel Principal', icon: 'pi pi-fw pi-home', routerLink: ['/sgvti/dashboard'] },
-                    { label: 'Nueva Solicitud (Ticket)', icon: 'pi pi-fw pi-ticket', routerLink: ['/sgvti/solicitudes/nueva'] },
-                    { label: 'Control de Solicitudes', icon: 'pi pi-fw pi-list-check', routerLink: ['/sgvti/solicitudes'] },
-                    { label: 'Monitor de Turnos (TV)', icon: 'pi pi-fw pi-desktop', routerLink: ['/sgvti/turnos'] }
-                ]
-            },
-            {
-                label: 'Gestión & Catálogos',
-                items: [
-                    { label: 'Directorio de Visitantes', icon: 'pi pi-fw pi-address-book', routerLink: ['/sgvti/visitantes'] },
-                    { label: 'Salas & Espacios', icon: 'pi pi-fw pi-building', routerLink: ['/sgvti/salas'] }
-                ]
-            },
-            {
-                label: 'Cuenta & Sesión',
-                items: [
-                    { label: 'Cerrar Sesión', icon: 'pi pi-fw pi-sign-out', routerLink: ['/sgvti/login'] }
-                ]
+                label: 'Atención & Solicitudes',
+                items: recepcionItems
             }
         ];
+
+        if (gestionItems.length > 0) {
+            menu.push({
+                label: 'Administración & Gestión',
+                items: gestionItems
+            });
+        }
+
+        menu.push({
+            label: 'Cuenta & Sesión',
+            items: [
+                {
+                    label: 'Cerrar Sesión',
+                    icon: 'pi pi-fw pi-sign-out',
+                    command: () => this.authService.logout()
+                }
+            ]
+        });
+
+        this.model = menu;
     }
 }
