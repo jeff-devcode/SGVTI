@@ -1,6 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using SGVTI.Application.DTOs.Salas;
-using SGVTI.Data.Persistence;
+using SGVTI.Domain.Abstractions;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.Salas;
@@ -16,23 +15,22 @@ public interface ISalaService
 
 public class SalaService : ISalaService
 {
-    private readonly ApplicationDbContext _db;
+    private readonly ISalaRepository _repository;
 
-    public SalaService(ApplicationDbContext db)
+    public SalaService(ISalaRepository repository)
     {
-        _db = db;
+        _repository = repository;
     }
 
     public async Task<IEnumerable<SalaResponseDto>> GetAllAsync(bool soloActivas = true)
     {
-        var query = _db.Salas.AsNoTracking();
-        if (soloActivas) query = query.Where(s => s.Benabled);
-        return await query.OrderBy(s => s.Snombre).Select(s => MapToDto(s)).ToListAsync();
+        var salas = await _repository.GetAllAsync(soloActivas);
+        return salas.Select(MapToDto);
     }
 
     public async Task<SalaResponseDto?> GetByIdAsync(int id)
     {
-        var entity = await _db.Salas.AsNoTracking().FirstOrDefaultAsync(s => s.IdSala == id);
+        var entity = await _repository.GetByIdAsync(id);
         return entity is null ? null : MapToDto(entity);
     }
 
@@ -42,40 +40,37 @@ public class SalaService : ISalaService
         {
             Snombre = dto.Snombre.Trim(),
             Sdescripcion = dto.Sdescripcion?.Trim(),
-            Benabled = true,
-            NusuarioCreacion = 1,
-            DfechaCreacion = DateTime.UtcNow
+            Benabled = true
         };
-        _db.Salas.Add(entity);
-        await _db.SaveChangesAsync();
+
+        await _repository.AddAsync(entity);
+        await _repository.SaveChangesAsync();
         return MapToDto(entity);
     }
 
     public async Task<SalaResponseDto?> UpdateAsync(int id, SalaUpdateDto dto)
     {
-        var entity = await _db.Salas.FindAsync(id);
+        var entity = await _repository.GetByIdAsync(id);
         if (entity is null) return null;
 
         entity.Snombre = dto.Snombre.Trim();
         entity.Sdescripcion = dto.Sdescripcion?.Trim();
         entity.Benabled = dto.Benabled;
-        entity.NusuarioActualizacion = 1;
-        entity.DfechaActualizacion = DateTime.UtcNow;
 
-        await _db.SaveChangesAsync();
+        await _repository.UpdateAsync(entity);
+        await _repository.SaveChangesAsync();
         return MapToDto(entity);
     }
 
     public async Task<bool> DeleteSoftAsync(int id)
     {
-        var entity = await _db.Salas.FindAsync(id);
+        var entity = await _repository.GetByIdAsync(id);
         if (entity is null) return false;
 
         entity.Benabled = false;
-        entity.NusuarioActualizacion = 1;
-        entity.DfechaActualizacion = DateTime.UtcNow;
 
-        await _db.SaveChangesAsync();
+        await _repository.UpdateAsync(entity);
+        await _repository.SaveChangesAsync();
         return true;
     }
 
@@ -88,4 +83,3 @@ public class SalaService : ISalaService
         DfechaCreacion = s.DfechaCreacion
     };
 }
-

@@ -1,6 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using SGVTI.Application.DTOs.Turnos;
-using SGVTI.Data.Persistence;
+using SGVTI.Domain.Abstractions;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.Turnos;
@@ -22,121 +21,67 @@ public interface ITurnoService
 
 public class TurnoService : ITurnoService
 {
-    private readonly ApplicationDbContext _db;
+    private readonly ITurnoRepository _repository;
 
-    public TurnoService(ApplicationDbContext db)
+    public TurnoService(ITurnoRepository repository)
     {
-        _db = db;
+        _repository = repository;
     }
 
     public async Task<IEnumerable<TurnoResponseDto>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado)
     {
-        var dia = (fecha ?? DateTime.UtcNow).Date;
-        var inicioDia = dia;
-        var finDia = dia.AddDays(1);
-
-        var query = _db.Turnos.AsNoTracking()
-            .Include(t => t.Sala)
-            .Include(t => t.Funcionario)
-            .Include(t => t.Visita).ThenInclude(v => v.Visitante)
-            .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia);
-
-        if (salaId.HasValue) query = query.Where(t => t.SalaId == salaId.Value);
-        if (!string.IsNullOrWhiteSpace(estado)) query = query.Where(t => t.Estado == estado);
-
-        return await query.OrderBy(t => t.DfechaCreadoEn).Select(t => MapToDto(t)).ToListAsync();
+        var turnos = await _repository.GetTurnosDiaAsync(fecha, salaId, estado);
+        return turnos.Select(MapToDto);
     }
 
     public async Task<IEnumerable<TurnoResponseDto>> GetColaEsperaAsync(int? salaId)
     {
-        var query = _db.Turnos.AsNoTracking()
-            .Include(t => t.Sala)
-            .Include(t => t.Funcionario)
-            .Include(t => t.Visita).ThenInclude(v => v.Visitante)
-            .Where(t => t.Estado == "EnEspera");
-
-        if (salaId.HasValue) query = query.Where(t => t.SalaId == salaId.Value);
-
-        return await query
-            .OrderByDescending(t => t.Sprioridad == "Prioritario")
-            .ThenBy(t => t.DfechaCreadoEn)
-            .Select(t => MapToDto(t))
-            .ToListAsync();
+        var turnos = await _repository.GetColaEsperaAsync(salaId);
+        return turnos.Select(MapToDto);
     }
 
     public async Task<IEnumerable<TurnoPublicoDto>> GetPantallaPublicaAsync(int limite = 20)
     {
-        return await _db.Turnos.AsNoTracking()
-            .Include(t => t.Sala)
-            .Include(t => t.Visita).ThenInclude(v => v.Visitante)
-            .Where(t => t.Estado == "Llamado" || t.Estado == "EnAtencion")
-            .OrderByDescending(t => t.DfechaLlamadoEn)
-            .Take(limite)
-            .Select(t => new TurnoPublicoDto
-            {
-                Scodigo = t.Scodigo,
-                NombreSala = t.Sala.Snombre,
-                Estado = t.Estado,
-                Sprioridad = t.Sprioridad,
-                NombreVisitante = t.Visita.Visitante.SprimerNombre + " " + t.Visita.Visitante.SprimerApellido,
-                DfechaLlamadoEn = t.DfechaLlamadoEn
-            })
-            .ToListAsync();
+        var turnos = await _repository.GetPantallaPublicaAsync(limite);
+        return turnos.Select(t => new TurnoPublicoDto
+        {
+            Scodigo = t.Scodigo,
+            NombreSala = t.Sala?.Snombre ?? string.Empty,
+            Estado = t.Estado,
+            Sprioridad = t.Sprioridad,
+            NombreVisitante = t.Visita?.Visitante?.NombreCompleto ?? string.Empty,
+            DfechaLlamadoEn = t.DfechaLlamadoEn
+        });
     }
 
     public async Task<ResumenDiarioDto> GetResumenDiarioAsync(DateTime? fecha)
     {
         var dia = (fecha ?? DateTime.UtcNow).Date;
-        var inicioDia = dia;
-        var finDia = dia.AddDays(1);
-
-        var turnos = await _db.Turnos.AsNoTracking()
-            .Include(t => t.Sala)
-            .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
-            .ToListAsync();
-
-        var porSala = turnos
-            .GroupBy(t => t.Sala?.Snombre ?? "Sin Sala")
-            .ToDictionary(g => g.Key, g => g.Count());
+        var (total, enEspera, atendidos, porSala) = await _repository.GetResumenDiarioAsync(fecha);
 
         return new ResumenDiarioDto
         {
             Fecha = dia,
-            TotalTurnos = turnos.Count,
-            EnEspera = turnos.Count(t => t.Estado == "EnEspera"),
-            Llamados = turnos.Count(t => t.Estado == "Llamado"),
-            EnAtencion = turnos.Count(t => t.Estado == "EnAtencion"),
-            Atendidos = turnos.Count(t => t.Estado == "Atendido"),
-            NoPresentados = turnos.Count(t => t.Estado == "NoPresentado"),
-            Cancelados = turnos.Count(t => t.Estado == "Cancelado"),
-            Transferidos = turnos.Count(t => t.Estado == "Transferido"),
+            TotalTurnos = total,
+            EnEspera = enEspera,
+            Atendidos = atendidos,
             TurnosPorSala = porSala
         };
     }
 
     public async Task<TurnoResponseDto?> GetByIdAsync(int id)
     {
-        var entity = await _db.Turnos.AsNoTracking()
-            .Include(t => t.Sala)
-            .Include(t => t.Funcionario)
-            .Include(t => t.Visita).ThenInclude(v => v.Visitante)
-            .FirstOrDefaultAsync(t => t.IdTurno == id);
+        var entity = await _repository.GetByIdWithDetailsAsync(id);
         return entity is null ? null : MapToDto(entity);
     }
 
     public async Task<TurnoResponseDto> RegistrarTurnoAsync(TurnoCreateDto dto)
     {
         var hoy = DateTime.UtcNow.Date;
-        var inicioDia = hoy;
-        var finDia = hoy.AddDays(1);
-
-        var ultimoNumero = await _db.Turnos
-            .Where(t => t.SalaId == dto.SalaId && t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
-            .MaxAsync(t => (int?)t.Nnumero) ?? 0;
-        var nuevoNumero = ultimoNumero + 1;
+        var nuevoNumero = await _repository.GetSiguienteNumeroAsync(dto.SalaId, hoy);
         var codigo = $"T-{nuevoNumero:D3}";
-
         var ahora = DateTime.UtcNow;
+
         var turno = new Turno
         {
             VisitaId = dto.VisitaId,
@@ -150,13 +95,11 @@ public class TurnoService : ITurnoService
             DfechaCreadoEn = ahora,
             DfechaLlamadoEn = ahora,
             DfechaInicioAtencionEn = ahora,
-            DfechaFinalizadoEn = ahora,
-            NusuarioCreacion = 1,
-            DfechaCreacion = ahora
+            DfechaFinalizadoEn = ahora
         };
 
-        _db.Turnos.Add(turno);
-        await _db.SaveChangesAsync();
+        await _repository.AddAsync(turno);
+        await _repository.SaveChangesAsync();
 
         var historial = new HistorialTurno
         {
@@ -166,12 +109,11 @@ public class TurnoService : ITurnoService
             SestadoAnterior = string.Empty,
             SestadoNuevo = "EnEspera",
             Sdetalle = $"Turno {codigo} registrado",
-            DfechaEvento = ahora,
-            NusuarioCreacion = 1,
-            DfechaCreacion = ahora
+            DfechaEvento = ahora
         };
-        _db.HistorialTurnos.Add(historial);
-        await _db.SaveChangesAsync();
+
+        await _repository.AddHistorialAsync(historial);
+        await _repository.SaveChangesAsync();
 
         return (await GetByIdAsync(turno.IdTurno))!;
     }
@@ -212,14 +154,12 @@ public class TurnoService : ITurnoService
         string accion,
         Action<Turno> actualizarCampos)
     {
-        var turno = await _db.Turnos.FindAsync(id);
+        var turno = await _repository.GetByIdAsync(id);
         if (turno is null) return null;
 
         var estadoAnterior = turno.Estado ?? string.Empty;
         turno.Estado = nuevoEstado;
         actualizarCampos(turno);
-        turno.NusuarioActualizacion = 1;
-        turno.DfechaActualizacion = DateTime.UtcNow;
 
         var ahora = DateTime.UtcNow;
         var historial = new HistorialTurno
@@ -230,12 +170,12 @@ public class TurnoService : ITurnoService
             SestadoAnterior = estadoAnterior,
             SestadoNuevo = nuevoEstado,
             Sdetalle = dto.Detalle ?? $"Turno {turno.Scodigo} -> {nuevoEstado}",
-            DfechaEvento = ahora,
-            NusuarioCreacion = 1,
-            DfechaCreacion = ahora
+            DfechaEvento = ahora
         };
-        _db.HistorialTurnos.Add(historial);
-        await _db.SaveChangesAsync();
+
+        await _repository.UpdateAsync(turno);
+        await _repository.AddHistorialAsync(historial);
+        await _repository.SaveChangesAsync();
 
         return await GetByIdAsync(id);
     }
@@ -262,4 +202,3 @@ public class TurnoService : ITurnoService
         DfechaCreacion = t.DfechaCreacion
     };
 }
-

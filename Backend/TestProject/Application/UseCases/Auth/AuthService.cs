@@ -1,8 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using SGVTI.Application.DTOs.Auth;
 using SGVTI.Application.DTOs.Funcionarios;
-using SGVTI.Data.Persistence;
-using SGVTI.Data.Repositories;
+using SGVTI.Domain.Abstractions;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.Auth;
@@ -10,20 +8,23 @@ namespace SGVTI.Application.UseCases.Auth;
 public class AuthService : IAuthService
 {
     private readonly IFuncionarioRepository _repository;
+    private readonly IRolRepository _rolRepository;
+    private readonly ISalaRepository _salaRepository;
     private readonly IPasswordHashService _passwordHashService;
     private readonly ITokenService _tokenService;
-    private readonly ApplicationDbContext _dbContext;
 
     public AuthService(
         IFuncionarioRepository repository,
+        IRolRepository rolRepository,
+        ISalaRepository salaRepository,
         IPasswordHashService passwordHashService,
-        ITokenService tokenService,
-        ApplicationDbContext dbContext)
+        ITokenService tokenService)
     {
         _repository = repository;
+        _rolRepository = rolRepository;
+        _salaRepository = salaRepository;
         _passwordHashService = passwordHashService;
         _tokenService = tokenService;
-        _dbContext = dbContext;
     }
 
     public async Task<AuthResponseDto> RegisterAsync(RegisterFuncionarioDto dto, CancellationToken cancellationToken = default)
@@ -36,14 +37,14 @@ public class AuthService : IAuthService
             throw new InvalidOperationException($"Ya existe un funcionario registrado con la cédula {nac}-{dto.NcedulaIdent}.");
         }
 
-        var rolExiste = await _dbContext.Roles.AnyAsync(r => r.IdRol == dto.RolId && r.Benabled, cancellationToken);
-        if (!rolExiste)
+        var rol = await _rolRepository.GetByIdAsync(dto.RolId, cancellationToken);
+        if (rol == null || !rol.Benabled)
         {
             throw new InvalidOperationException($"El rol con ID {dto.RolId} no existe o no se encuentra activo.");
         }
 
-        var salaExiste = await _dbContext.Salas.AnyAsync(s => s.IdSala == dto.SalaId && s.Benabled, cancellationToken);
-        if (!salaExiste)
+        var sala = await _salaRepository.GetByIdAsync(dto.SalaId, cancellationToken);
+        if (sala == null || !sala.Benabled)
         {
             throw new InvalidOperationException($"La sala con ID {dto.SalaId} no existe o no se encuentra activa.");
         }
@@ -58,15 +59,16 @@ public class AuthService : IAuthService
             SsegundoApellido = string.IsNullOrWhiteSpace(dto.SsegundoApellido) ? null : dto.SsegundoApellido.Trim(),
             RolId = dto.RolId,
             SalaId = dto.SalaId,
-            Benabled = true,
-            NusuarioCreacion = 1,
-            DfechaCreacion = DateTime.UtcNow
+            Benabled = true
         };
 
         funcionario.SpasswordHash = _passwordHashService.HashPassword(funcionario, dto.Password);
 
-        var nuevo = await _repository.AddAsync(funcionario, cancellationToken);
-        var token = _tokenService.GenerateToken(nuevo, out var expiresInSeconds);
+        await _repository.AddAsync(funcionario, cancellationToken);
+        await _repository.SaveChangesAsync(cancellationToken);
+
+        var nuevo = await _repository.GetByIdWithDetailsAsync(funcionario.IdFuncionario, cancellationToken);
+        var token = _tokenService.GenerateToken(nuevo ?? funcionario, out var expiresInSeconds);
 
         return new AuthResponseDto
         {
@@ -75,7 +77,7 @@ public class AuthService : IAuthService
             Token = token,
             TokenType = "Bearer",
             ExpiresInSeconds = expiresInSeconds,
-            Funcionario = MapToDto(nuevo)
+            Funcionario = MapToDto(nuevo ?? funcionario)
         };
     }
 
@@ -127,4 +129,3 @@ public class AuthService : IAuthService
         DfechaCreacion = f.DfechaCreacion
     };
 }
-

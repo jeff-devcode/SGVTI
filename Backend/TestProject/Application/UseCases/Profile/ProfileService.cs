@@ -1,7 +1,7 @@
 using SGVTI.Application.DTOs.Funcionarios;
 using SGVTI.Application.DTOs.Profile;
 using SGVTI.Application.UseCases.Auth;
-using SGVTI.Data.Repositories;
+using SGVTI.Domain.Abstractions;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.Profile;
@@ -37,16 +37,15 @@ public class ProfileService : IProfileService
         }
 
         funcionario.SpasswordHash = _passwordHashService.HashPassword(funcionario, dto.NewPassword);
-        funcionario.NusuarioActualizacion = funcionarioId;
-        funcionario.DfechaActualizacion = DateTime.UtcNow;
 
         await _repository.UpdateAsync(funcionario, cancellationToken);
+        await _repository.SaveChangesAsync(cancellationToken);
         return true;
     }
 
     public async Task<FuncionarioResponseDto?> GetProfileAsync(int funcionarioId, CancellationToken cancellationToken = default)
     {
-        var funcionario = await _repository.GetByIdAsync(funcionarioId, cancellationToken);
+        var funcionario = await _repository.GetByIdWithDetailsAsync(funcionarioId, cancellationToken);
         return funcionario == null ? null : MapToDto(funcionario);
     }
 
@@ -69,4 +68,3 @@ public class ProfileService : IProfileService
         DfechaCreacion = f.DfechaCreacion
     };
 }
-

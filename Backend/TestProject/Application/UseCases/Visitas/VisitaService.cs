@@ -1,6 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using SGVTI.Application.DTOs.Visitas;
-using SGVTI.Data.Persistence;
+using SGVTI.Domain.Abstractions;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.Visitas;
@@ -14,33 +13,23 @@ public interface IVisitaService
 
 public class VisitaService : IVisitaService
 {
-    private readonly ApplicationDbContext _db;
+    private readonly IVisitaRepository _repository;
 
-    public VisitaService(ApplicationDbContext db)
+    public VisitaService(IVisitaRepository repository)
     {
-        _db = db;
+        _repository = repository;
     }
 
     public async Task<VisitaResponseDto?> GetByIdAsync(int id)
     {
-        var entity = await _db.Visitas.AsNoTracking()
-            .Include(v => v.Visitante)
-            .Include(v => v.TipoAtencion)
-            .Include(v => v.Receptor)
-            .FirstOrDefaultAsync(v => v.IdVisita == id);
+        var entity = await _repository.GetByIdWithDetailsAsync(id);
         return entity is null ? null : MapToDto(entity);
     }
 
     public async Task<IEnumerable<VisitaResponseDto>> GetByVisitanteAsync(int visitanteId)
     {
-        return await _db.Visitas.AsNoTracking()
-            .Include(v => v.Visitante)
-            .Include(v => v.TipoAtencion)
-            .Include(v => v.Receptor)
-            .Where(v => v.VisitanteId == visitanteId)
-            .OrderByDescending(v => v.DfechaIngreso)
-            .Select(v => MapToDto(v))
-            .ToListAsync();
+        var lista = await _repository.GetByVisitanteAsync(visitanteId);
+        return lista.Select(MapToDto);
     }
 
     public async Task<VisitaResponseDto> CreateAsync(VisitaCreateDto dto)
@@ -53,17 +42,14 @@ public class VisitaService : IVisitaService
             DfechaIngreso = DateTime.UtcNow,
             Sobservacion = dto.Sobservacion?.Trim(),
             BingresoEquipo = dto.BingresoEquipo,
-            SserialEquipo = dto.SserialEquipo?.Trim(),
-            NusuarioCreacion = 1,
-            DfechaCreacion = DateTime.UtcNow
+            SserialEquipo = dto.SserialEquipo?.Trim()
         };
-        _db.Visitas.Add(entity);
-        await _db.SaveChangesAsync();
 
-        await _db.Entry(entity).Reference(e => e.Visitante).LoadAsync();
-        await _db.Entry(entity).Reference(e => e.TipoAtencion).LoadAsync();
-        await _db.Entry(entity).Reference(e => e.Receptor).LoadAsync();
-        return MapToDto(entity);
+        await _repository.AddAsync(entity);
+        await _repository.SaveChangesAsync();
+
+        var recargado = await _repository.GetByIdWithDetailsAsync(entity.IdVisita);
+        return MapToDto(recargado ?? entity);
     }
 
     private static VisitaResponseDto MapToDto(Visita v) => new()
@@ -83,4 +69,3 @@ public class VisitaService : IVisitaService
         DfechaCreacion = v.DfechaCreacion
     };
 }
-

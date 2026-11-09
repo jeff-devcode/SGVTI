@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.EntityFrameworkCore;
 using SGVTI.Application.UseCases.Auth;
 using SGVTI.Application.UseCases.EstadosTurno;
 using SGVTI.Application.UseCases.Funcionarios;
@@ -11,8 +10,7 @@ using SGVTI.Application.UseCases.TiposAtencion;
 using SGVTI.Application.UseCases.Turnos;
 using SGVTI.Application.UseCases.Visitantes;
 using SGVTI.Application.UseCases.Visitas;
-using SGVTI.Data.Persistence;
-using SGVTI.Data.Repositories;
+using SGVTI.Data;
 using SGVTI.Domain.Abstractions;
 using SGVTI.WebApi;
 using SGVTI.WebApi.Middleware;
@@ -34,26 +32,21 @@ builder.Services.AddControllers()
     });
 
 // =========================================================================
-// 2. Contexto HTTP, Usuario Actual y Persistencia con EF Core
+// 2. Contexto de Usuario Actual y Persistencia Data (EF Core + Repositorios)
 // =========================================================================
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? builder.Configuration.GetConnectionString("PostgresConnection");
+    ?? builder.Configuration.GetConnectionString("PostgresConnection")
+    ?? throw new InvalidOperationException("Falta la cadena de conexión a la base de datos.");
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-{
-    options.UseNpgsql(connectionString);
-});
+// Registro modular de persistencia (ApplicationDbContext + Repositorios de Dominio)
+builder.Services.AddDataPersistence(connectionString);
 
 // =========================================================================
-// 3. Inyección de Dependencias — Repositorios (Data) y Casos de Uso (Application)
+// 3. Casos de Uso del Dominio SGVTI (Capa Application)
 // =========================================================================
-// Repositorios de datos
-builder.Services.AddScoped<IFuncionarioRepository, FuncionarioRepository>();
-
-// Casos de uso del dominio SGVTI
 builder.Services.AddScoped<IRolService, RolService>();
 builder.Services.AddScoped<ISalaService, SalaService>();
 builder.Services.AddScoped<ITipoAtencionService, TipoAtencionService>();

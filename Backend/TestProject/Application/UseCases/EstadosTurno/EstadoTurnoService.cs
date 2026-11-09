@@ -1,6 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using SGVTI.Application.DTOs.EstadosTurno;
-using SGVTI.Data.Persistence;
+using SGVTI.Domain.Abstractions;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.EstadosTurno;
@@ -15,25 +14,22 @@ public interface IEstadoTurnoService
 
 public class EstadoTurnoService : IEstadoTurnoService
 {
-    private readonly ApplicationDbContext _db;
+    private readonly IEstadoTurnoRepository _repository;
 
-    public EstadoTurnoService(ApplicationDbContext db)
+    public EstadoTurnoService(IEstadoTurnoRepository repository)
     {
-        _db = db;
+        _repository = repository;
     }
 
     public async Task<IEnumerable<EstadoTurnoResponseDto>> GetAllAsync()
     {
-        return await _db.EstadosTurno
-            .AsNoTracking()
-            .OrderBy(e => e.Snombre)
-            .Select(e => MapToDto(e))
-            .ToListAsync();
+        var estados = await _repository.GetAllAsync();
+        return estados.OrderBy(e => e.Snombre).Select(MapToDto);
     }
 
     public async Task<EstadoTurnoResponseDto?> GetByIdAsync(int id)
     {
-        var entity = await _db.EstadosTurno.AsNoTracking().FirstOrDefaultAsync(e => e.IdEstadoTurno == id);
+        var entity = await _repository.GetByIdAsync(id);
         return entity is null ? null : MapToDto(entity);
     }
 
@@ -43,27 +39,25 @@ public class EstadoTurnoService : IEstadoTurnoService
         {
             Snombre = dto.Snombre.Trim(),
             Sdescripcion = dto.Sdescripcion.Trim(),
-            Benabled = true,
-            NusuarioCreacion = 1,
-            DfechaCreacion = DateTime.UtcNow
+            Benabled = true
         };
-        _db.EstadosTurno.Add(entity);
-        await _db.SaveChangesAsync();
+
+        await _repository.AddAsync(entity);
+        await _repository.SaveChangesAsync();
         return MapToDto(entity);
     }
 
     public async Task<EstadoTurnoResponseDto?> UpdateAsync(int id, EstadoTurnoUpdateDto dto)
     {
-        var entity = await _db.EstadosTurno.FindAsync(id);
+        var entity = await _repository.GetByIdAsync(id);
         if (entity is null) return null;
 
         entity.Snombre = dto.Snombre.Trim();
         entity.Sdescripcion = dto.Sdescripcion.Trim();
         entity.Benabled = dto.Benabled;
-        entity.NusuarioActualizacion = 1;
-        entity.DfechaActualizacion = DateTime.UtcNow;
 
-        await _db.SaveChangesAsync();
+        await _repository.UpdateAsync(entity);
+        await _repository.SaveChangesAsync();
         return MapToDto(entity);
     }
 
@@ -76,4 +70,3 @@ public class EstadoTurnoService : IEstadoTurnoService
         DfechaCreacion = e.DfechaCreacion
     };
 }
-

@@ -1,7 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using SGVTI.Application.DTOs.Funcionarios;
 using SGVTI.Application.UseCases.Auth;
-using SGVTI.Data.Persistence;
+using SGVTI.Domain.Abstractions;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.Funcionarios;
@@ -17,37 +16,30 @@ public interface IFuncionarioService
 
 public class FuncionarioService : IFuncionarioService
 {
-    private readonly ApplicationDbContext _db;
+    private readonly IFuncionarioRepository _repository;
     private readonly IPasswordHashService _passwordHashService;
 
-    public FuncionarioService(ApplicationDbContext db, IPasswordHashService passwordHashService)
+    public FuncionarioService(IFuncionarioRepository repository, IPasswordHashService passwordHashService)
     {
-        _db = db;
+        _repository = repository;
         _passwordHashService = passwordHashService;
     }
 
     public async Task<IEnumerable<FuncionarioResponseDto>> GetAllAsync(bool soloActivos = true)
     {
-        var query = _db.Funcionarios.AsNoTracking().Include(f => f.Rol).Include(f => f.Sala);
-        IQueryable<Funcionario> filtrado = soloActivos ? query.Where(f => f.Benabled) : query;
-
-        return await filtrado.OrderBy(f => f.SprimerApellido).Select(f => MapToDto(f)).ToListAsync();
+        var lista = await _repository.GetAllWithDetailsAsync(soloActivos);
+        return lista.Select(MapToDto);
     }
 
     public async Task<FuncionarioResponseDto?> GetByIdAsync(int id)
     {
-        var entity = await _db.Funcionarios.AsNoTracking()
-            .Include(f => f.Rol).Include(f => f.Sala)
-            .FirstOrDefaultAsync(f => f.IdFuncionario == id);
+        var entity = await _repository.GetByIdWithDetailsAsync(id);
         return entity is null ? null : MapToDto(entity);
     }
 
     public async Task<FuncionarioResponseDto?> GetByCedulaAsync(string nacionalidad, int cedula)
     {
-        var nac = nacionalidad.Trim().ToUpper();
-        var entity = await _db.Funcionarios.AsNoTracking()
-            .Include(f => f.Rol).Include(f => f.Sala)
-            .FirstOrDefaultAsync(f => f.Snacionalidad == nac && f.NcedulaIdent == cedula);
+        var entity = await _repository.GetByCedulaAsync(nacionalidad, cedula);
         return entity is null ? null : MapToDto(entity);
     }
 
@@ -69,18 +61,16 @@ public class FuncionarioService : IFuncionarioService
 
         entity.SpasswordHash = _passwordHashService.HashPassword(entity, dto.SpasswordHash);
 
-        _db.Funcionarios.Add(entity);
-        await _db.SaveChangesAsync();
+        await _repository.AddAsync(entity);
+        await _repository.SaveChangesAsync();
 
-        await _db.Entry(entity).Reference(e => e.Rol).LoadAsync();
-        await _db.Entry(entity).Reference(e => e.Sala).LoadAsync();
-        return MapToDto(entity);
+        var recargado = await _repository.GetByIdWithDetailsAsync(entity.IdFuncionario);
+        return MapToDto(recargado ?? entity);
     }
 
     public async Task<FuncionarioResponseDto?> UpdateAsync(int id, FuncionarioUpdateDto dto)
     {
-        var entity = await _db.Funcionarios.Include(f => f.Rol).Include(f => f.Sala)
-            .FirstOrDefaultAsync(f => f.IdFuncionario == id);
+        var entity = await _repository.GetByIdAsync(id);
         if (entity is null) return null;
 
         entity.SprimerNombre = dto.SprimerNombre.Trim();
@@ -91,10 +81,11 @@ public class FuncionarioService : IFuncionarioService
         entity.SalaId = dto.SalaId;
         entity.Benabled = dto.Benabled;
 
-        await _db.SaveChangesAsync();
-        await _db.Entry(entity).Reference(e => e.Rol).LoadAsync();
-        await _db.Entry(entity).Reference(e => e.Sala).LoadAsync();
-        return MapToDto(entity);
+        await _repository.UpdateAsync(entity);
+        await _repository.SaveChangesAsync();
+
+        var recargado = await _repository.GetByIdWithDetailsAsync(id);
+        return MapToDto(recargado ?? entity);
     }
 
     private static FuncionarioResponseDto MapToDto(Funcionario f) => new()
@@ -116,4 +107,3 @@ public class FuncionarioService : IFuncionarioService
         DfechaCreacion = f.DfechaCreacion
     };
 }
-

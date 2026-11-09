@@ -1,6 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using SGVTI.Application.DTOs.TiposAtencion;
-using SGVTI.Data.Persistence;
+using SGVTI.Domain.Abstractions;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.TiposAtencion;
@@ -15,44 +14,27 @@ public interface ITipoAtencionService
 
 public class TipoAtencionService : ITipoAtencionService
 {
-    private readonly ApplicationDbContext _db;
+    private readonly ITipoAtencionRepository _repository;
+    private readonly ISalaRepository _salaRepository;
 
-    public TipoAtencionService(ApplicationDbContext db)
+    public TipoAtencionService(
+        ITipoAtencionRepository repository,
+        ISalaRepository salaRepository)
     {
-        _db = db;
+        _repository = repository;
+        _salaRepository = salaRepository;
     }
 
     public async Task<IEnumerable<TipoAtencionResponseDto>> GetAllAsync(bool soloActivos = true)
     {
-        var query = _db.TiposAtencion.AsNoTracking().Include(t => t.Sala);
-        IQueryable<TipoAtencion> filtrado = soloActivos ? query.Where(t => t.Benabled) : query;
-
-        return await filtrado.OrderBy(t => t.Snombre).Select(t => new TipoAtencionResponseDto
-        {
-            IdTipoAtencion = t.IdTipoAtencion,
-            Snombre = t.Snombre,
-            Sdescripcion = t.Sdescripcion,
-            Benabled = t.Benabled,
-            SalaId = t.SalaId,
-            NombreSala = t.Sala != null ? t.Sala.Snombre : null,
-            DfechaCreacion = t.DfechaCreacion
-        }).ToListAsync();
+        var lista = await _repository.GetAllWithSalaAsync(soloActivos);
+        return lista.Select(MapToDto);
     }
 
     public async Task<TipoAtencionResponseDto?> GetByIdAsync(int id)
     {
-        var entity = await _db.TiposAtencion.AsNoTracking().Include(t => t.Sala)
-            .FirstOrDefaultAsync(t => t.IdTipoAtencion == id);
-        return entity is null ? null : new TipoAtencionResponseDto
-        {
-            IdTipoAtencion = entity.IdTipoAtencion,
-            Snombre = entity.Snombre,
-            Sdescripcion = entity.Sdescripcion,
-            Benabled = entity.Benabled,
-            SalaId = entity.SalaId,
-            NombreSala = entity.Sala?.Snombre,
-            DfechaCreacion = entity.DfechaCreacion
-        };
+        var entity = await _repository.GetByIdWithSalaAsync(id);
+        return entity is null ? null : MapToDto(entity);
     }
 
     public async Task<TipoAtencionResponseDto> CreateAsync(TipoAtencionCreateDto dto)
@@ -62,51 +44,49 @@ public class TipoAtencionService : ITipoAtencionService
             Snombre = dto.Snombre.Trim(),
             Sdescripcion = dto.Sdescripcion?.Trim(),
             SalaId = dto.SalaId,
-            Benabled = true,
-            NusuarioCreacion = 1,
-            DfechaCreacion = DateTime.UtcNow
+            Benabled = true
         };
-        _db.TiposAtencion.Add(entity);
-        await _db.SaveChangesAsync();
 
-        await _db.Entry(entity).Reference(e => e.Sala).LoadAsync();
-        return new TipoAtencionResponseDto
+        await _repository.AddAsync(entity);
+        await _repository.SaveChangesAsync();
+
+        if (entity.Sala is null && entity.SalaId.HasValue && entity.SalaId.Value > 0)
         {
-            IdTipoAtencion = entity.IdTipoAtencion,
-            Snombre = entity.Snombre,
-            Sdescripcion = entity.Sdescripcion,
-            Benabled = entity.Benabled,
-            SalaId = entity.SalaId,
-            NombreSala = entity.Sala?.Snombre,
-            DfechaCreacion = entity.DfechaCreacion
-        };
+            entity.Sala = await _salaRepository.GetByIdAsync(entity.SalaId.Value);
+        }
+
+        return MapToDto(entity);
     }
 
     public async Task<TipoAtencionResponseDto?> UpdateAsync(int id, TipoAtencionUpdateDto dto)
     {
-        var entity = await _db.TiposAtencion.Include(t => t.Sala).FirstOrDefaultAsync(t => t.IdTipoAtencion == id);
+        var entity = await _repository.GetByIdWithSalaAsync(id);
         if (entity is null) return null;
 
         entity.Snombre = dto.Snombre.Trim();
         entity.Sdescripcion = dto.Sdescripcion?.Trim();
         entity.Benabled = dto.Benabled;
         entity.SalaId = dto.SalaId;
-        entity.NusuarioActualizacion = 1;
-        entity.DfechaActualizacion = DateTime.UtcNow;
 
-        await _db.SaveChangesAsync();
-        await _db.Entry(entity).Reference(e => e.Sala).LoadAsync();
+        await _repository.UpdateAsync(entity);
+        await _repository.SaveChangesAsync();
 
-        return new TipoAtencionResponseDto
+        if (entity.SalaId.HasValue && (entity.Sala is null || entity.Sala.IdSala != entity.SalaId.Value))
         {
-            IdTipoAtencion = entity.IdTipoAtencion,
-            Snombre = entity.Snombre,
-            Sdescripcion = entity.Sdescripcion,
-            Benabled = entity.Benabled,
-            SalaId = entity.SalaId,
-            NombreSala = entity.Sala?.Snombre,
-            DfechaCreacion = entity.DfechaCreacion
-        };
-    }
-}
+            entity.Sala = await _salaRepository.GetByIdAsync(entity.SalaId.Value);
+        }
 
+        return MapToDto(entity);
+    }
+
+    private static TipoAtencionResponseDto MapToDto(TipoAtencion t) => new()
+    {
+        IdTipoAtencion = t.IdTipoAtencion,
+        Snombre = t.Snombre,
+        Sdescripcion = t.Sdescripcion,
+        Benabled = t.Benabled,
+        SalaId = t.SalaId,
+        NombreSala = t.Sala?.Snombre,
+        DfechaCreacion = t.DfechaCreacion
+    };
+}

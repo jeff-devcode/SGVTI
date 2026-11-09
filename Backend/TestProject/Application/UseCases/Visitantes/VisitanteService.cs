@@ -1,6 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using SGVTI.Application.DTOs.Visitantes;
-using SGVTI.Data.Persistence;
+using SGVTI.Domain.Abstractions;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.Visitantes;
@@ -16,53 +15,35 @@ public interface IVisitanteService
 
 public class VisitanteService : IVisitanteService
 {
-    private readonly ApplicationDbContext _db;
+    private readonly IVisitanteRepository _repository;
 
-    public VisitanteService(ApplicationDbContext db)
+    public VisitanteService(IVisitanteRepository repository)
     {
-        _db = db;
+        _repository = repository;
     }
 
     public async Task<IEnumerable<VisitanteResponseDto>> GetAllAsync(string? busqueda = null)
     {
-        var query = _db.Visitantes.AsNoTracking().Where(v => v.Benabled);
-
-        if (!string.IsNullOrWhiteSpace(busqueda))
-        {
-            var trimmed = busqueda.Trim();
-            var pattern = $"%{trimmed}%";
-            bool esNumero = int.TryParse(trimmed, out int cedula);
-
-            query = query.Where(v =>
-                EF.Functions.ILike(v.SprimerNombre, pattern) ||
-                EF.Functions.ILike(v.SprimerApellido, pattern) ||
-                (v.SsegundoNombre != null && EF.Functions.ILike(v.SsegundoNombre, pattern)) ||
-                (v.SsegundoApellido != null && EF.Functions.ILike(v.SsegundoApellido, pattern)) ||
-                (esNumero && v.NcedulaIdent == cedula)
-            );
-        }
-
-        return await query.OrderBy(v => v.SprimerApellido).Select(v => MapToDto(v)).ToListAsync();
+        var lista = await _repository.SearchAsync(busqueda);
+        return lista.Select(MapToDto);
     }
 
     public async Task<VisitanteResponseDto?> GetByIdAsync(int id)
     {
-        var entity = await _db.Visitantes.AsNoTracking().FirstOrDefaultAsync(v => v.IdVisitante == id);
+        var entity = await _repository.GetByIdAsync(id);
         return entity is null ? null : MapToDto(entity);
     }
 
     public async Task<VisitanteResponseDto?> GetByCedulaAsync(string nacionalidad, int cedula)
     {
-        var nac = nacionalidad.Trim().ToUpper();
-        var entity = await _db.Visitantes.AsNoTracking()
-            .FirstOrDefaultAsync(v => v.Snacionalidad == nac && v.NcedulaIdent == cedula);
+        var entity = await _repository.GetByCedulaAsync(nacionalidad, cedula);
         return entity is null ? null : MapToDto(entity);
     }
 
     public async Task<VisitanteResponseDto> CreateAsync(VisitanteCreateDto dto)
     {
         var nac = dto.Snacionalidad.Trim().ToUpper();
-        var existe = await _db.Visitantes.AnyAsync(v => v.Snacionalidad == nac && v.NcedulaIdent == dto.NcedulaIdent);
+        var existe = await _repository.ExistsCedulaAsync(nac, dto.NcedulaIdent);
         if (existe)
             throw new InvalidOperationException($"Ya existe un visitante con cédula {nac}-{dto.NcedulaIdent}.");
 
@@ -75,18 +56,17 @@ public class VisitanteService : IVisitanteService
             SprimerApellido = dto.SprimerApellido.Trim(),
             SsegundoApellido = string.IsNullOrWhiteSpace(dto.SsegundoApellido) ? null : dto.SsegundoApellido.Trim(),
             NnumeroTelfmovil = dto.NnumeroTelfmovil,
-            Benabled = true,
-            NusuarioCreacion = 1,
-            DfechaCreacion = DateTime.UtcNow
+            Benabled = true
         };
-        _db.Visitantes.Add(entity);
-        await _db.SaveChangesAsync();
+
+        await _repository.AddAsync(entity);
+        await _repository.SaveChangesAsync();
         return MapToDto(entity);
     }
 
     public async Task<VisitanteResponseDto?> UpdateAsync(int id, VisitanteUpdateDto dto)
     {
-        var entity = await _db.Visitantes.FindAsync(id);
+        var entity = await _repository.GetByIdAsync(id);
         if (entity is null) return null;
 
         entity.SprimerNombre = dto.SprimerNombre.Trim();
@@ -95,10 +75,9 @@ public class VisitanteService : IVisitanteService
         entity.SsegundoApellido = string.IsNullOrWhiteSpace(dto.SsegundoApellido) ? null : dto.SsegundoApellido.Trim();
         entity.NnumeroTelfmovil = dto.NnumeroTelfmovil;
         entity.Benabled = dto.Benabled;
-        entity.NusuarioActualizacion = 1;
-        entity.DfechaActualizacion = DateTime.UtcNow;
 
-        await _db.SaveChangesAsync();
+        await _repository.UpdateAsync(entity);
+        await _repository.SaveChangesAsync();
         return MapToDto(entity);
     }
 
@@ -118,4 +97,3 @@ public class VisitanteService : IVisitanteService
         DfechaCreacion = v.DfechaCreacion
     };
 }
-
