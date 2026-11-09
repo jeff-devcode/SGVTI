@@ -38,7 +38,7 @@ public class Visitante : IAuditableEntity
     public string? SsegundoNombre { get; set; }
 
     [Column("nnumero_telfmovil")]
-    public int? NnumeroTelfmovil { get; set; }
+    public uint? NnumeroTelfmovil { get; set; }
 
     [Column("benabled")]
     public bool Benabled { get; set; } = true;

@@ -11,7 +11,7 @@ public class VisitanteResponseDto
     public string SprimerApellido { get; set; } = string.Empty;
     public string? SsegundoApellido { get; set; }
     public string NombreCompleto { get; set; } = string.Empty;
-    public int? NnumeroTelfmovil { get; set; }
+    public uint? NnumeroTelfmovil { get; set; }
     public bool Benabled { get; set; }
     public DateTime DfechaCreacion { get; set; }
 }
@@ -24,7 +24,7 @@ public class VisitanteCreateDto
     public string? SsegundoNombre { get; set; }
     public string SprimerApellido { get; set; } = string.Empty;
     public string? SsegundoApellido { get; set; }
-    public int? NnumeroTelfmovil { get; set; }
+    public uint? NnumeroTelfmovil { get; set; }
 }
 
 public class VisitanteUpdateDto
@@ -33,7 +33,7 @@ public class VisitanteUpdateDto
     public string? SsegundoNombre { get; set; }
     public string SprimerApellido { get; set; } = string.Empty;
     public string? SsegundoApellido { get; set; }
-    public int? NnumeroTelfmovil { get; set; }
+    public uint? NnumeroTelfmovil { get; set; }
     public bool Benabled { get; set; } = true;
 }
 
