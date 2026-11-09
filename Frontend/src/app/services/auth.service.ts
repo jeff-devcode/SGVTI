@@ -6,6 +6,7 @@ import { environment } from '../../environments/environment';
 import {
     LoginDto,
     AuthResponseDto,
+    ChangePasswordDto,
     PgFuncionarioResponseDto,
     RegisterFuncionarioDto
 } from '../pages/sgvti/models/sgvti.models';
@@ -201,6 +202,13 @@ export class AuthService {
                 }
             })
         );
+    }
+
+    /**
+     * Cambia la contraseña del funcionario autenticado: PUT /Profile/change-password
+     */
+    changePassword(dto: ChangePasswordDto): Observable<void> {
+        return this.http.put<void>(`${this.baseUrl}/Profile/change-password`, dto);
     }
 
     /**

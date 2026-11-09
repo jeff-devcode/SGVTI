@@ -11,10 +11,14 @@ namespace SGVTI.Data.Persistence;
 public class ApplicationDbContext : DbContext
 {
     public const string SchemaName = "sgvti";
+    private readonly ICurrentUserService? _currentUserService;
 
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+    public ApplicationDbContext(
+        DbContextOptions<ApplicationDbContext> options,
+        ICurrentUserService? currentUserService = null)
         : base(options)
     {
+        _currentUserService = currentUserService;
     }
 
     public DbSet<Rol> Roles => Set<Rol>();
@@ -165,6 +169,8 @@ public class ApplicationDbContext : DbContext
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        var usuarioAuditoria = _currentUserService?.Cedula ?? 1;
+
         foreach (var entry in ChangeTracker.Entries<IAuditableEntity>())
         {
             if (entry.State == EntityState.Added)
@@ -173,10 +179,16 @@ public class ApplicationDbContext : DbContext
                 {
                     entry.Entity.DfechaCreacion = DateTime.UtcNow;
                 }
+
+                if (entry.Entity.NusuarioCreacion <= 0 || entry.Entity.NusuarioCreacion == 1)
+                {
+                    entry.Entity.NusuarioCreacion = usuarioAuditoria;
+                }
             }
             else if (entry.State == EntityState.Modified)
             {
                 entry.Entity.DfechaActualizacion = DateTime.UtcNow;
+                entry.Entity.NusuarioActualizacion = usuarioAuditoria;
             }
         }
 

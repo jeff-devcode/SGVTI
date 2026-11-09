@@ -5,6 +5,7 @@ import { SgvtiNuevaSolicitudComponent } from './app/pages/sgvti/solicitudes/nuev
 import { SgvtiControlSolicitudesComponent } from './app/pages/sgvti/solicitudes/control-solicitudes.component';
 import { SgvtiPantallaTurnosComponent } from './app/pages/sgvti/turnos/pantalla-turnos.component';
 import { SgvtiSalasComponent } from './app/pages/sgvti/salas/salas.component';
+import { SgvtiCambiarContrasenaComponent } from './app/pages/sgvti/auth/cambiar-contrasena.component';
 import { AppLayout } from './app/layout/component/app.layout';
 import { Notfound } from './app/pages/notfound/notfound';
 import { authGuard, roleGuard } from './app/guards/role.guard';
@@ -20,6 +21,10 @@ export const appRoutes: Routes = [
             { 
                 path: 'dashboard', 
                 component: SgvtiDashboardComponent
+            },
+            {
+                path: 'cambiar-contrasena',
+                component: SgvtiCambiarContrasenaComponent
             },
             { 
                 path: 'solicitudes/nueva', 

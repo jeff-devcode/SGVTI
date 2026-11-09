@@ -42,6 +42,7 @@ public class JwtTokenService : ITokenService
             { "sub", funcionario.IdFuncionario.ToString() },
             { "name", funcionario.NombreCompleto },
             { "cedula", funcionario.CedulaCompleta },
+            { "cedula_ident", funcionario.NcedulaIdent },
             { "rol", funcionario.Rol?.Sdescripcion ?? string.Empty },
             { "rol_id", funcionario.RolId },
             { "sala_id", funcionario.SalaId },
@@ -105,6 +106,9 @@ public class JwtTokenService : ITokenService
 
             if (root.TryGetProperty("cedula", out var cedula))
                 claims.Add(new Claim("cedula", cedula.GetString() ?? ""));
+
+            if (root.TryGetProperty("cedula_ident", out var cedulaIdent))
+                claims.Add(new Claim("cedula_ident", cedulaIdent.GetInt32().ToString()));
 
             if (root.TryGetProperty("rol", out var rol))
                 claims.Add(new Claim(ClaimTypes.Role, rol.GetString() ?? ""));

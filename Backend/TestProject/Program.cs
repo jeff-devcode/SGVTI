@@ -13,8 +13,10 @@ using SGVTI.Application.UseCases.Visitantes;
 using SGVTI.Application.UseCases.Visitas;
 using SGVTI.Data.Persistence;
 using SGVTI.Data.Repositories;
+using SGVTI.Domain.Abstractions;
 using SGVTI.WebApi;
 using SGVTI.WebApi.Middleware;
+using SGVTI.WebApi.Services;
 
 // Soporte para timestamp without time zone en PostgreSQL con Npgsql
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -32,9 +34,11 @@ builder.Services.AddControllers()
     });
 
 // =========================================================================
-// 2. Persistencia con EF Core — Capa Data Agnóstica (ApplicationDbContext)
-// Mapeo 1:1 estricto sobre esquema 'sgvti' existente (SIN migraciones destructivas)
+// 2. Contexto HTTP, Usuario Actual y Persistencia con EF Core
 // =========================================================================
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? builder.Configuration.GetConnectionString("PostgresConnection");
 

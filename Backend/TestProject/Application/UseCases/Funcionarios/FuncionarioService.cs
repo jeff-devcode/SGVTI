@@ -64,9 +64,7 @@ public class FuncionarioService : IFuncionarioService
             SsegundoApellido = string.IsNullOrWhiteSpace(dto.SsegundoApellido) ? null : dto.SsegundoApellido.Trim(),
             RolId = dto.RolId,
             SalaId = dto.SalaId,
-            Benabled = true,
-            NusuarioCreacion = 1,
-            DfechaCreacion = DateTime.UtcNow
+            Benabled = true
         };
 
         entity.SpasswordHash = _passwordHashService.HashPassword(entity, dto.SpasswordHash);
@@ -92,8 +90,6 @@ public class FuncionarioService : IFuncionarioService
         entity.RolId = dto.RolId;
         entity.SalaId = dto.SalaId;
         entity.Benabled = dto.Benabled;
-        entity.NusuarioActualizacion = 1;
-        entity.DfechaActualizacion = DateTime.UtcNow;
 
         await _db.SaveChangesAsync();
         await _db.Entry(entity).Reference(e => e.Rol).LoadAsync();

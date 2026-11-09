@@ -106,6 +106,11 @@ export class AppMenu implements OnInit {
             label: 'Cuenta & Sesión',
             items: [
                 {
+                    label: 'Cambiar contraseña',
+                    icon: 'pi pi-fw pi-key',
+                    routerLink: ['/sgvti/cambiar-contrasena']
+                },
+                {
                     label: 'Cerrar Sesión',
                     icon: 'pi pi-fw pi-sign-out',
                     command: () => this.authService.logout()

@@ -15,7 +15,7 @@ import { FuncionariosService } from '../../../core/services/funcionarios.service
 import { RolesService } from '../../../core/services/roles.service';
 import { SalasService } from '../../../core/services/salas.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { PgFuncionarioResponseDto } from '../../../core/models/funcionario.model';
+import { PgFuncionarioResponseDto, PgFuncionarioUpdateDto } from '../../../core/models/funcionario.model';
 import { PgRolResponseDto } from '../../../core/models/rol.model';
 import { PgSalaResponseDto } from '../../../core/models/sala.model';
 import { SesionesBuscarCedulaComponent } from '../sesion-buscar-cedula/sesion-buscar-cedula.component';
@@ -83,7 +83,8 @@ import { getApiErrorMessage } from '../../../utils/error.util';
                             <input
                                 pInputText
                                 type="text"
-                                [(ngModel)]="filtroTexto"
+                                [ngModel]="filtroTexto()"
+                                (ngModelChange)="filtroTexto.set($event)"
                                 placeholder="Buscar por cédula, nombre o apellido..."
                                 class="w-full" />
                         </p-iconfield>
@@ -95,7 +96,8 @@ import { getApiErrorMessage } from '../../../utils/error.util';
                             [options]="opcionesFiltroRol()"
                             optionLabel="label"
                             optionValue="value"
-                            [(ngModel)]="filtroRolId"
+                            [ngModel]="filtroRolId()"
+                            (ngModelChange)="filtroRolId.set($event)"
                             placeholder="Todos los roles"
                             class="w-full"
                             [style]="{ width: '100%' }" />
@@ -107,7 +109,8 @@ import { getApiErrorMessage } from '../../../utils/error.util';
                             [options]="opcionesFiltroSala()"
                             optionLabel="label"
                             optionValue="value"
-                            [(ngModel)]="filtroSalaId"
+                            [ngModel]="filtroSalaId()"
+                            (ngModelChange)="filtroSalaId.set($event)"
                             placeholder="Todas las salas"
                             class="w-full"
                             [style]="{ width: '100%' }" />
@@ -158,7 +161,7 @@ import { getApiErrorMessage } from '../../../utils/error.util';
                         <th pSortableColumn="dfechaCreacion" style="min-width: 140px">
                             Registro <p-sortIcon field="dfechaCreacion" />
                         </th>
-                        <th style="min-width: 140px" class="text-center">Acciones</th>
+                        <th style="min-width: 170px" class="text-center">Acciones</th>
                     </tr>
                 </ng-template>
 
@@ -233,7 +236,15 @@ import { getApiErrorMessage } from '../../../utils/error.util';
                                     [disabled]="esAccionRestringida(funcionario)"
                                     [pTooltip]="obtenerTooltipRestriccion(funcionario, 'Editar')"
                                     (onClick)="abrirModalEdicion(funcionario)" />
-
+                                <p-button
+                                    [icon]="funcionario.benabled ? 'pi pi-ban' : 'pi pi-check-circle'"
+                                    [severity]="funcionario.benabled ? 'danger' : 'success'"
+                                    [text]="true"
+                                    [rounded]="true"
+                                    [disabled]="esAccionRestringida(funcionario)"
+                                    [pTooltip]="obtenerTooltipRestriccion(funcionario, funcionario.benabled ? 'Inhabilitar usuario' : 'Habilitar usuario')"
+                                    [attr.aria-label]="funcionario.benabled ? 'Inhabilitar usuario' : 'Habilitar usuario'"
+                                    (onClick)="confirmarToggleEstado(funcionario)" />
                             </div>
                         </td>
                     </tr>
@@ -300,9 +311,9 @@ export class SesionesListComponent implements OnInit {
     roles = signal<PgRolResponseDto[]>([]);
     salas = signal<PgSalaResponseDto[]>([]);
 
-    filtroTexto: string = '';
-    filtroRolId: number | null = null;
-    filtroSalaId: number | null = null;
+    filtroTexto = signal('');
+    filtroRolId = signal<number | null>(null);
+    filtroSalaId = signal<number | null>(null);
 
     modalNuevoVisible: boolean = false;
     modalEdicionVisible: boolean = false;
@@ -311,24 +322,34 @@ export class SesionesListComponent implements OnInit {
     // Filtro reactivo en cliente
     funcionariosFiltrados = computed(() => {
         let lista = this.funcionarios();
-        const texto = this.filtroTexto.trim().toLowerCase();
+        const texto = this.normalizarTexto(this.filtroTexto());
 
         if (texto) {
             lista = lista.filter(f => {
-                const cedula = (f.cedulaCompleta || `${f.snacionalidad}-${f.ncedulaIdent}`).toLowerCase();
-                const nombre = (f.nombreCompleto || `${f.sprimerNombre} ${f.sprimerApellido}`).toLowerCase();
-                const rol = (f.nombreRol || '').toLowerCase();
-                const sala = (f.nombreSala || '').toLowerCase();
-                return cedula.includes(texto) || nombre.includes(texto) || rol.includes(texto) || sala.includes(texto);
+                const campos = [
+                    f.cedulaCompleta,
+                    f.snacionalidad,
+                    f.ncedulaIdent,
+                    f.nombreCompleto,
+                    f.sprimerNombre,
+                    f.ssegundoNombre,
+                    f.sprimerApellido,
+                    f.ssegundoApellido,
+                    f.nombreRol,
+                    f.nombreSala
+                ];
+                return campos.some(valor => this.normalizarTexto(String(valor ?? '')).includes(texto));
             });
         }
 
-        if (this.filtroRolId !== null && this.filtroRolId !== undefined) {
-            lista = lista.filter(f => Number(f.rolId) === Number(this.filtroRolId));
+        const rolId = this.filtroRolId();
+        if (rolId !== null) {
+            lista = lista.filter(f => Number(f.rolId) === Number(rolId));
         }
 
-        if (this.filtroSalaId !== null && this.filtroSalaId !== undefined) {
-            lista = lista.filter(f => Number(f.salaId) === Number(this.filtroSalaId));
+        const salaId = this.filtroSalaId();
+        if (salaId !== null) {
+            lista = lista.filter(f => Number(f.salaId) === Number(salaId));
         }
 
         return lista;
@@ -387,9 +408,17 @@ export class SesionesListComponent implements OnInit {
     }
 
     limpiarFiltros(): void {
-        this.filtroTexto = '';
-        this.filtroRolId = null;
-        this.filtroSalaId = null;
+        this.filtroTexto.set('');
+        this.filtroRolId.set(null);
+        this.filtroSalaId.set(null);
+    }
+
+    private normalizarTexto(valor: string): string {
+        return valor
+            .trim()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLocaleLowerCase();
     }
 
     getRolSeverity(nombreRol?: string): 'info' | 'success' | 'warn' | 'danger' | 'secondary' {
@@ -451,6 +480,15 @@ export class SesionesListComponent implements OnInit {
         const nuevoEstado = !f.benabled;
         const accion = nuevoEstado ? 'habilitar' : 'inhabilitar';
         const nombre = f.nombreCompleto || `${f.sprimerNombre} ${f.sprimerApellido}`;
+        const dto: PgFuncionarioUpdateDto = {
+            sprimerNombre: f.sprimerNombre,
+            ssegundoNombre: f.ssegundoNombre ?? null,
+            sprimerApellido: f.sprimerApellido,
+            ssegundoApellido: f.ssegundoApellido ?? null,
+            rolId: f.rolId,
+            salaId: f.salaId,
+            benabled: nuevoEstado
+        };
 
         this.confirmationService.confirm({
             message: `¿Está seguro de que desea ${accion} la cuenta de "${nombre}" (${f.cedulaCompleta})?`,
@@ -461,7 +499,7 @@ export class SesionesListComponent implements OnInit {
             acceptButtonStyleClass: nuevoEstado ? 'p-button-success' : 'p-button-danger',
             rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
             accept: () => {
-                this.funcionariosService.actualizar(f.idFuncionario!, { benabled: nuevoEstado }).subscribe({
+                this.funcionariosService.actualizar(f.idFuncionario!, dto).subscribe({
                     next: (actualizado) => {
                         this.messageService.add({
                             severity: 'success',

@@ -235,6 +235,22 @@ export interface OpcionNacionalidad {
                                     class="w-full" />
                             </div>
 
+                            <div class="col-span-12">
+                                <label for="telefono" class="block text-sm font-medium mb-1">Número telefónico <span class="text-muted-color font-normal">(opcional)</span></label>
+                                <input
+                                    id="telefono"
+                                    pInputText
+                                    type="tel"
+                                    formControlName="telefono"
+                                    (input)="onTelefonoInput($event)"
+                                    maxlength="11"
+                                    inputmode="numeric"
+                                    pattern="[0-9]*"
+                                    placeholder="Ej: 04121234567"
+                                    class="w-full" />
+                                <small class="text-muted-color block mt-1">Ingrese solo dígitos, hasta 11 caracteres.</small>
+                            </div>
+
                         </div>
                     </div>
 
@@ -250,9 +266,6 @@ export interface OpcionNacionalidad {
                                 </span>
                             </div>
                         </div>
-                        <span class="text-xs font-mono bg-white dark:bg-surface-800 text-emerald-700 dark:text-emerald-300 px-2 py-1 rounded border border-emerald-200">
-                            ID: {{ visitanteEncontrado.idVisitante }}
-                        </span>
                     </div>
                 </div>
             </div>
@@ -427,7 +440,7 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
         ssegundoNombre: new FormControl(''),
         sprimerApellido: new FormControl('', [Validators.required]),
         ssegundoApellido: new FormControl(''),
-        telefono: new FormControl(''),
+        telefono: new FormControl('', [Validators.pattern(/^\d{0,11}$/)]),
         salaId: new FormControl<number | null>(null, [Validators.required]),
         tipoAtencionId: new FormControl<number | null>(null, [Validators.required]),
         prioridad: new FormControl(false),
@@ -495,6 +508,13 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
         this.solicitudForm.get('ncedulaIdent')?.setValue(valorLimpio, { emitEvent: true });
     }
 
+    onTelefonoInput(event: Event): void {
+        const input = event.target as HTMLInputElement;
+        const valorLimpio = input.value.replace(/\D/g, '').slice(0, 11);
+        input.value = valorLimpio;
+        this.solicitudForm.get('telefono')?.setValue(valorLimpio, { emitEvent: true });
+    }
+
     /**
      * Bloquea en tiempo real teclas no numéricas
      */
@@ -553,7 +573,12 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
                     this.establecerDatosVisitanteBloqueados(false);
                     this.solicitudForm.patchValue({
                         snacionalidad: this.busquedaNacionalidad,
-                        ncedulaIdent: String(cedulaNum)
+                        ncedulaIdent: String(cedulaNum),
+                        sprimerNombre: '',
+                        ssegundoNombre: '',
+                        sprimerApellido: '',
+                        ssegundoApellido: '',
+                        telefono: ''
                     });
                     this.messageService.add({
                         severity: 'info',
@@ -677,7 +702,7 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
                 ssegundoNombre: raw.ssegundoNombre ? raw.ssegundoNombre.trim() : null,
                 sprimerApellido: raw.sprimerApellido!.trim(),
                 ssegundoApellido: raw.ssegundoApellido ? raw.ssegundoApellido.trim() : null,
-                nnumeroTelfmovil: null
+                nnumeroTelfmovil: raw.telefono?.trim() || null
             });
 
         asegurarVisitante$.pipe(
