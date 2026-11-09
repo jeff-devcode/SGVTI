@@ -167,7 +167,19 @@ public class ApplicationDbContext : DbContext
         });
     }
 
+    public override int SaveChanges()
+    {
+        ApplyAuditInformation();
+        return base.SaveChanges();
+    }
+
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        ApplyAuditInformation();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void ApplyAuditInformation()
     {
         var usuarioAuditoria = _currentUserService?.Cedula ?? 1;
 
@@ -189,10 +201,12 @@ public class ApplicationDbContext : DbContext
             {
                 entry.Entity.DfechaActualizacion = DateTime.UtcNow;
                 entry.Entity.NusuarioActualizacion = usuarioAuditoria;
+
+                // Blindaje: Evitar que una actualización sobreescriba los valores originales de creación
+                entry.Property(x => x.NusuarioCreacion).IsModified = false;
+                entry.Property(x => x.DfechaCreacion).IsModified = false;
             }
         }
-
-        return base.SaveChangesAsync(cancellationToken);
     }
 }
 

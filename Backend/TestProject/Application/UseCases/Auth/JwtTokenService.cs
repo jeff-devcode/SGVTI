@@ -108,16 +108,31 @@ public class JwtTokenService : ITokenService
                 claims.Add(new Claim("cedula", cedula.GetString() ?? ""));
 
             if (root.TryGetProperty("cedula_ident", out var cedulaIdent))
-                claims.Add(new Claim("cedula_ident", cedulaIdent.GetInt32().ToString()));
+            {
+                var val = cedulaIdent.ValueKind == JsonValueKind.Number 
+                    ? cedulaIdent.GetInt32().ToString() 
+                    : cedulaIdent.GetString();
+                if (!string.IsNullOrWhiteSpace(val)) claims.Add(new Claim("cedula_ident", val));
+            }
 
             if (root.TryGetProperty("rol", out var rol))
                 claims.Add(new Claim(ClaimTypes.Role, rol.GetString() ?? ""));
 
             if (root.TryGetProperty("rol_id", out var rolId))
-                claims.Add(new Claim("rol_id", rolId.GetInt32().ToString()));
+            {
+                var val = rolId.ValueKind == JsonValueKind.Number 
+                    ? rolId.GetInt32().ToString() 
+                    : rolId.GetString();
+                if (!string.IsNullOrWhiteSpace(val)) claims.Add(new Claim("rol_id", val));
+            }
 
             if (root.TryGetProperty("sala_id", out var salaId))
-                claims.Add(new Claim("sala_id", salaId.GetInt32().ToString()));
+            {
+                var val = salaId.ValueKind == JsonValueKind.Number 
+                    ? salaId.GetInt32().ToString() 
+                    : salaId.GetString();
+                if (!string.IsNullOrWhiteSpace(val)) claims.Add(new Claim("sala_id", val));
+            }
 
             var identity = new ClaimsIdentity(claims, "Bearer");
             return new ClaimsPrincipal(identity);
