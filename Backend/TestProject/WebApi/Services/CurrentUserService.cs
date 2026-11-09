@@ -25,6 +25,46 @@ public class CurrentUserService : ICurrentUserService
         _httpContextAccessor.HttpContext?.User?.Identity?.IsAuthenticated ?? false;
 
     /// <summary>
+    /// Retorna la descripción del rol del usuario autenticado, o null si no hay sesión activa.
+    /// </summary>
+    public string? Rol =>
+        _httpContextAccessor.HttpContext?.User?.FindFirst(ClaimTypes.Role)?.Value
+        ?? _httpContextAccessor.HttpContext?.User?.FindFirst("rol")?.Value;
+
+    /// <summary>
+    /// Determina si el usuario autenticado posee el rol de Administrador.
+    /// Valida contra los nombres usuales de rol y rol_id == 1 de forma insensible a mayúsculas/minúsculas.
+    /// </summary>
+    public bool IsAdmin
+    {
+        get
+        {
+            var user = _httpContextAccessor.HttpContext?.User;
+            if (user == null || user.Identity?.IsAuthenticated != true)
+            {
+                return false;
+            }
+
+            var rol = Rol;
+            if (!string.IsNullOrWhiteSpace(rol) &&
+                (rol.Equals("Administrador", StringComparison.OrdinalIgnoreCase) ||
+                 rol.Equals("Admin", StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+
+            // Fallback por rol_id == 1 en los claims
+            var claimRolId = user.FindFirst("rol_id")?.Value;
+            if (int.TryParse(claimRolId, out var rolId) && rolId == 1)
+            {
+                return true;
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Retorna la cédula numérica del usuario logueado, o 1 en su defecto.
     /// </summary>
     public int Cedula

@@ -43,3 +43,24 @@ public class FuncionarioUpdateDto
     public bool Benabled { get; set; } = true;
 }
 
+/// <summary>
+/// DTO opcional para suministrar una contraseña personalizada al restablecer.
+/// Si se omite o está vacía, se aplica la contraseña por defecto ("Trabajo*2026").
+/// </summary>
+public class ResetPasswordDto
+{
+    public string? NewPassword { get; set; }
+}
+
+/// <summary>
+/// Resultado del proceso de restablecimiento de contraseña administrativa.
+/// </summary>
+public class ResetPasswordResultDto
+{
+    public bool Success { get; set; } = true;
+    public string Mensaje { get; set; } = string.Empty;
+    public int IdFuncionario { get; set; }
+    public string CedulaCompleta { get; set; } = string.Empty;
+    public string NombreCompleto { get; set; } = string.Empty;
+}
+

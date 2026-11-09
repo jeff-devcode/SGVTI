@@ -1,7 +1,7 @@
 namespace SGVTI.Domain.Abstractions;
 
 /// <summary>
-/// Contrato para obtener la identidad y cédula del usuario autenticado en la sesión actual.
+/// Contrato para obtener la identidad, cédula y perfil del usuario autenticado en la sesión actual.
 /// </summary>
 public interface ICurrentUserService
 {
@@ -14,5 +14,15 @@ public interface ICurrentUserService
     /// Indica si la petición actual proviene de un usuario autenticado.
     /// </summary>
     bool IsAuthenticated { get; }
+
+    /// <summary>
+    /// Nombre o descripción del rol asignado (ej. "Administrador"), o null si no está autenticado.
+    /// </summary>
+    string? Rol { get; }
+
+    /// <summary>
+    /// Indica si el usuario autenticado posee privilegios de Administrador.
+    /// </summary>
+    bool IsAdmin { get; }
 }
 

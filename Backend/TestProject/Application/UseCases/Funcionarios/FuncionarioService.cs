@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using SGVTI.Application.DTOs.Funcionarios;
 using SGVTI.Application.UseCases.Auth;
 using SGVTI.Domain.Abstractions;
@@ -12,17 +13,26 @@ public interface IFuncionarioService
     Task<FuncionarioResponseDto?> GetByCedulaAsync(string nacionalidad, int cedula);
     Task<FuncionarioResponseDto> CreateAsync(FuncionarioCreateDto dto);
     Task<FuncionarioResponseDto?> UpdateAsync(int id, FuncionarioUpdateDto dto);
+    Task<ResetPasswordResultDto> ResetPasswordAsync(int id, string? newPassword = null, CancellationToken cancellationToken = default);
 }
 
 public class FuncionarioService : IFuncionarioService
 {
     private readonly IFuncionarioRepository _repository;
     private readonly IPasswordHashService _passwordHashService;
+    private readonly ICurrentUserService _currentUserService;
+    private readonly IConfiguration _configuration;
 
-    public FuncionarioService(IFuncionarioRepository repository, IPasswordHashService passwordHashService)
+    public FuncionarioService(
+        IFuncionarioRepository repository, 
+        IPasswordHashService passwordHashService,
+        ICurrentUserService currentUserService,
+        IConfiguration configuration)
     {
         _repository = repository;
         _passwordHashService = passwordHashService;
+        _currentUserService = currentUserService;
+        _configuration = configuration;
     }
 
     public async Task<IEnumerable<FuncionarioResponseDto>> GetAllAsync(bool soloActivos = true)
@@ -86,6 +96,42 @@ public class FuncionarioService : IFuncionarioService
 
         var recargado = await _repository.GetByIdWithDetailsAsync(id);
         return MapToDto(recargado ?? entity);
+    }
+
+    public async Task<ResetPasswordResultDto> ResetPasswordAsync(int id, string? newPassword = null, CancellationToken cancellationToken = default)
+    {
+        // 1. Regla de negocio y seguridad: Solo administradores
+        if (!_currentUserService.IsAdmin)
+        {
+            throw new UnauthorizedAccessException("Operación denegada: solo los usuarios administradores pueden restablecer contraseñas.");
+        }
+
+        // 2. Buscar funcionario objetivo
+        var funcionario = await _repository.GetByIdWithDetailsAsync(id, cancellationToken);
+        if (funcionario == null)
+        {
+            throw new KeyNotFoundException($"Funcionario con ID {id} no encontrado.");
+        }
+
+        // 3. Determinar contraseña (por defecto 'Trabajo*2026' configurable)
+        var passwordToSet = string.IsNullOrWhiteSpace(newPassword)
+            ? (_configuration["SecuritySettings:DefaultResetPassword"] ?? "Trabajo*2026")
+            : newPassword.Trim();
+
+        // 4. Hashear y actualizar
+        funcionario.SpasswordHash = _passwordHashService.HashPassword(funcionario, passwordToSet);
+
+        await _repository.UpdateAsync(funcionario, cancellationToken);
+        await _repository.SaveChangesAsync(cancellationToken);
+
+        return new ResetPasswordResultDto
+        {
+            Success = true,
+            Mensaje = $"Contraseña restablecida exitosamente para {funcionario.NombreCompleto}.",
+            IdFuncionario = funcionario.IdFuncionario,
+            CedulaCompleta = funcionario.CedulaCompleta,
+            NombreCompleto = funcionario.NombreCompleto
+        };
     }
 
     private static FuncionarioResponseDto MapToDto(Funcionario f) => new()

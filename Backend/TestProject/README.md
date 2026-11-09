@@ -227,6 +227,7 @@ Todas las rutas operan bajo el prefijo base `/sgvti/api`:
 | `GET` | `/funcionarios/cedula/{nacionalidad}/{cedula}` | Consulta funcionario por cédula. |
 | `POST` | `/funcionarios` | Crea un funcionario. |
 | `PUT` | `/funcionarios/{id}` | Actualiza datos de un funcionario. |
+| `POST` / `PUT` | `/funcionarios/{id}/reset-password` | Restablece la contraseña a la clave por defecto (`Trabajo*2026`). Exclusivo para rol **Administrador**. |
 
 ### Visitantes y Visitas
 | Método | Endpoint | Descripción |
