@@ -18,6 +18,21 @@ export const authGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: R
 };
 
 /**
+ * Mientras la sesión use la contraseña temporal, permite únicamente abrir el formulario de cambio.
+ */
+export const passwordChangeGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: RouterStateSnapshot) => {
+    const authService = inject(AuthService);
+    const router = inject(Router);
+
+    if (authService.mustChangePassword() && route.routeConfig?.path !== 'cambiar-contrasena') {
+        router.navigate(['/sgvti/cambiar-contrasena']);
+        return false;
+    }
+
+    return true;
+};
+
+/**
  * Guard de control de acceso por rol: verifica que el rol del usuario esté en la lista permitida de la ruta.
  */
 export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: RouterStateSnapshot) => {

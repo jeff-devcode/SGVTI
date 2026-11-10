@@ -23,6 +23,7 @@
 !.vscode/launch.json
 !.vscode/extensions.json
 .idea/
+.markdown-collab/
 
 # Base de datos SQLite
 *.db

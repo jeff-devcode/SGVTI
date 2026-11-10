@@ -1,29 +1,14 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { SgvtiService } from '../services/sgvti.service';
-import { PgTurnoResponseDto, PgSalaResponseDto } from '../models/sgvti.models';
-
-interface SalaVistaInfo {
-    idSala?: number;
-    nombre: string;
-    piso: string;
-    capacidad: number;
-    responsable: string;
-    descripcion: string;
-}
+import { PgSalaResponseDto, PgTurnoResponseDto } from '../models/sgvti.models';
 
 @Component({
     selector: 'app-sgvti-salas',
     standalone: true,
-    imports: [
-        CommonModule,
-        FormsModule,
-        ButtonModule,
-        TagModule
-    ],
+    imports: [CommonModule, ButtonModule, TagModule],
     template: `
         <div class="card">
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
@@ -33,140 +18,116 @@ interface SalaVistaInfo {
                         <h1 class="text-2xl font-bold text-surface-900 dark:text-surface-0 m-0">Salas y Espacios de Atención</h1>
                     </div>
                     <p class="text-muted-color m-0 text-sm">
-                        Monitoreo de afluencia y atención en tiempo real según los turnos de la API SRCV.
+                        Estado de las salas y turnos asociados, según la información registrada en el sistema.
                     </p>
                 </div>
-                <p-button 
-                    label="Refrescar" 
-                    icon="pi pi-refresh" 
-                    severity="secondary" 
+                <p-button
+                    label="Refrescar"
+                    icon="pi pi-refresh"
+                    severity="secondary"
                     [outlined]="true"
+                    [loading]="cargando"
+                    [disabled]="cargando"
                     (onClick)="refrescar()" />
             </div>
 
-            <!-- Grid de Salas -->
-            <div class="grid grid-cols-12 gap-6">
-                <div *ngFor="let sala of salasVisuales" class="col-span-12 md:col-span-6 xl:col-span-4">
-                    <div class="border border-surface-200 dark:border-surface-700 rounded-2xl p-5 bg-surface-0 dark:bg-surface-900 shadow-sm flex flex-col justify-between h-full hover:border-primary/50 transition-all">
-                        
-                        <div>
-                            <!-- Header de la tarjeta -->
-                            <div class="flex justify-between items-start mb-3">
-                                <div>
-                                    <h3 class="text-lg font-bold text-surface-900 dark:text-surface-0 mb-1">
-                                        {{ sala.nombre }}
-                                    </h3>
-                                    <span class="text-xs text-muted-color flex items-center gap-1">
-                                        <i class="pi pi-map-marker text-[10px]"></i> {{ sala.piso }}
-                                    </span>
-                                </div>
-                                <p-tag 
-                                    [value]="getOcupacion(sala) > 0 ? 'En Atención' : 'Disponible'" 
-                                    [severity]="getOcupacion(sala) > 0 ? 'success' : 'info'" />
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                <div class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 p-4 flex items-center gap-3">
+                    <span class="flex items-center justify-center w-11 h-11 rounded-xl bg-primary/10 text-primary">
+                        <i class="pi pi-building text-xl"></i>
+                    </span>
+                    <div>
+                        <span class="block text-xs text-muted-color">Salas registradas</span>
+                        <strong class="text-xl text-surface-900 dark:text-surface-0">{{ sgvtiService.salas().length }}</strong>
+                    </div>
+                </div>
+                <div class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 p-4 flex items-center gap-3">
+                    <span class="flex items-center justify-center w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
+                        <i class="pi pi-check-circle text-xl"></i>
+                    </span>
+                    <div>
+                        <span class="block text-xs text-muted-color">Salas activas</span>
+                        <strong class="text-xl text-surface-900 dark:text-surface-0">{{ contarSalasActivas() }}</strong>
+                    </div>
+                </div>
+                <div class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 p-4 flex items-center gap-3">
+                    <span class="flex items-center justify-center w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+                        <i class="pi pi-users text-xl"></i>
+                    </span>
+                    <div>
+                        <span class="block text-xs text-muted-color">Turnos en atención</span>
+                        <strong class="text-xl text-surface-900 dark:text-surface-0">{{ contarTurnosEnAtencion() }}</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div *ngIf="sgvtiService.salas().length > 0; else sinSalas" class="grid grid-cols-12 gap-6">
+                <div *ngFor="let sala of sgvtiService.salas()" class="col-span-12 md:col-span-6 xl:col-span-4">
+                    <article class="border border-surface-200 dark:border-surface-700 rounded-2xl p-5 bg-surface-0 dark:bg-surface-900 shadow-sm flex flex-col h-full hover:border-primary/50 transition-colors">
+                        <div class="flex justify-between items-start gap-3 mb-4">
+                            <div class="min-w-0">
+                                <span class="text-xs font-semibold uppercase tracking-wide text-muted-color">
+                                    Sala{{ sala.idSala ? ' #' + sala.idSala : '' }}
+                                </span>
+                                <h2 class="text-lg font-bold text-surface-900 dark:text-surface-0 mt-1 mb-0 break-words">
+                                    {{ sala.snombre || 'Sala sin nombre' }}
+                                </h2>
                             </div>
+                            <p-tag
+                                [value]="getEstadoSala(sala)"
+                                [severity]="getEstadoSeverity(sala)" />
+                        </div>
 
-                            <!-- Descripción -->
-                            <p class="text-xs text-muted-color mb-4 line-clamp-2">
-                                {{ sala.descripcion }}
-                            </p>
-
-                            <!-- Indicador de Turnos Atendidos / En Proceso -->
-                            <div class="bg-surface-50 dark:bg-surface-800 p-3 rounded-xl border border-surface-100 dark:border-surface-700/60 mb-4">
-                                <div class="flex justify-between items-center text-xs font-medium mb-1.5">
-                                    <span class="text-muted-color">Turnos hoy:</span>
-                                    <span class="font-bold text-surface-900 dark:text-surface-0">
-                                        {{ getTotalTurnosSala(sala) }} turnos asignados
-                                    </span>
-                                </div>
-                                <div class="text-xs flex justify-between text-muted-color">
-                                    <span>En atención ahora: <strong class="text-emerald-600">{{ getOcupacion(sala) }}</strong></span>
-                                    <span>En espera: <strong class="text-amber-600">{{ getEnEspera(sala) }}</strong></span>
-                                </div>
+                        <div class="rounded-xl border border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/60 p-3 mb-4">
+                            <div class="flex justify-between items-center text-xs mb-2">
+                                <span class="text-muted-color">Turnos en atención</span>
+                                <strong class="text-emerald-600 dark:text-emerald-400">{{ getOcupacion(sala) }}</strong>
                             </div>
-
-                            <!-- Responsable -->
-                            <div class="text-xs text-surface-700 dark:text-surface-300 flex items-center gap-1.5 mb-3">
-                                <i class="pi pi-user text-muted-color text-[11px]"></i>
-                                <span><strong>Responsable:</strong> {{ sala.responsable }}</span>
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="text-muted-color">Turnos en espera</span>
+                                <strong class="text-amber-600 dark:text-amber-400">{{ getEnEspera(sala) }}</strong>
                             </div>
                         </div>
 
-                        <!-- Turnos actualmente en la sala -->
                         <div class="border-t border-surface-100 dark:border-surface-800 pt-3">
-                            <span class="text-[11px] font-semibold text-muted-color uppercase block mb-1.5">
-                                Turnos en curso en esta sala:
+                            <span class="text-[11px] font-semibold text-muted-color uppercase block mb-2">
+                                Ciudadanos en atención
                             </span>
-                            <div *ngIf="getTurnosEnSala(sala).length > 0; else sinTurnos" class="space-y-1">
-                                <div *ngFor="let t of getTurnosEnSala(sala)" class="text-xs flex justify-between items-center bg-surface-50 dark:bg-surface-800/40 p-1.5 rounded">
+                            <div *ngIf="getTurnosEnSala(sala).length > 0; else sinTurnos" class="flex flex-col gap-2">
+                                <div *ngFor="let turno of getTurnosEnSala(sala)" class="text-xs flex justify-between items-center gap-3 bg-surface-50 dark:bg-surface-800/50 p-2 rounded-lg">
                                     <span class="font-medium text-surface-800 dark:text-surface-200 truncate">
-                                        {{ t.nombreVisitante }}
+                                        {{ turno.nombreVisitante || 'Ciudadano' }}
                                     </span>
-                                    <span class="font-mono text-xs text-primary font-bold">
-                                        {{ t.scodigo || ('#' + t.idTurno) }}
+                                    <span class="font-mono text-primary font-bold shrink-0">
+                                        {{ turno.scodigo || (turno.idTurno ? '#' + turno.idTurno : 'Turno') }}
                                     </span>
                                 </div>
                             </div>
                             <ng-template #sinTurnos>
-                                <span class="text-xs text-muted-color italic">No hay ciudadanos en atención actualmente.</span>
+                                <span class="text-xs text-muted-color italic">No hay turnos en atención en esta sala.</span>
                             </ng-template>
                         </div>
-                    </div>
+
+                        <div *ngIf="sala.dfechaCreacion" class="mt-4 text-[11px] text-muted-color flex items-center gap-1.5">
+                            <i class="pi pi-calendar"></i>
+                            <span>Registrada el {{ sala.dfechaCreacion | date:'dd/MM/yyyy' }}</span>
+                        </div>
+                    </article>
                 </div>
             </div>
+
+            <ng-template #sinSalas>
+                <div class="rounded-2xl border border-dashed border-surface-300 dark:border-surface-600 py-12 px-6 text-center">
+                    <i class="pi pi-building text-4xl text-muted-color/60 mb-3"></i>
+                    <h2 class="text-lg font-semibold text-surface-800 dark:text-surface-200 m-0">No hay salas registradas</h2>
+                    <p class="text-sm text-muted-color mt-2 mb-0">Cuando existan salas en el sistema, aparecerán aquí.</p>
+                </div>
+            </ng-template>
         </div>
     `
 })
 export class SgvtiSalasComponent implements OnInit {
-    salasVisuales: SalaVistaInfo[] = [
-        {
-            idSala: 1,
-            nombre: 'Sala 01 - Asuntos Individuales',
-            piso: 'Piso 1 - Módulo A',
-            capacidad: 8,
-            responsable: 'Lic. Andrea Gutiérrez',
-            descripcion: 'Atención individual para reclamos laborales, asesorías de contratos y liquidaciones.'
-        },
-        {
-            idSala: 2,
-            nombre: 'Sala 02 - Reclamos',
-            piso: 'Piso 1 - Módulo B',
-            capacidad: 10,
-            responsable: 'Abg. Roberto Carrillo',
-            descripcion: 'Recepción formal de reclamos, citaciones y expedientes de mediación laboral.'
-        },
-        {
-            idSala: 3,
-            nombre: 'Sala 03 - Asesoría Colectiva',
-            piso: 'Piso 2 - Ala Norte',
-            capacidad: 15,
-            responsable: 'Dr. Fernando Medina',
-            descripcion: 'Reuniones sindicales, asesoría a comités de trabajadores y convenios colectivos.'
-        },
-        {
-            idSala: 4,
-            nombre: 'Sala TI - Servidores & Infraestructura',
-            piso: 'Piso 2 - Ala Sur',
-            capacidad: 6,
-            responsable: 'Ing. Carlos Mendoza (Gerente TI)',
-            descripcion: 'Soporte técnico, acceso a servidores y mantenimiento perimetral.'
-        },
-        {
-            idSala: 5,
-            nombre: 'Oficina de Recursos Humanos',
-            piso: 'Piso 3 - Edificio Central',
-            capacidad: 5,
-            responsable: 'Dra. Andrea Morales',
-            descripcion: 'Atención a aspirantes, reclutamiento y gestión de personal.'
-        },
-        {
-            idSala: 6,
-            nombre: 'Auditorio Central',
-            piso: 'Planta Baja',
-            capacidad: 60,
-            responsable: 'Coordinación General',
-            descripcion: 'Capacitaciones públicas, foros laborales y asambleas generales.'
-        }
-    ];
+    cargando = false;
 
     constructor(public sgvtiService: SgvtiService) {}
 
@@ -176,44 +137,69 @@ export class SgvtiSalasComponent implements OnInit {
 
     refrescar(): void {
         this.sgvtiService.cargarTurnos();
-        this.sgvtiService.cargarSalas(true).subscribe(salasApi => {
-            if (salasApi && salasApi.length > 0) {
-                // Combinar con las salas de la API
-                const mapeadas: SalaVistaInfo[] = salasApi.map((s, idx) => {
-                    const existente = this.salasVisuales.find(sv => sv.idSala === s.idSala || sv.nombre === s.snombre);
-                    return {
-                        idSala: s.idSala,
-                        nombre: s.snombre || `Sala #${s.idSala}`,
-                        piso: existente?.piso || `Piso ${(idx % 3) + 1}`,
-                        capacidad: existente?.capacidad || 10,
-                        responsable: existente?.responsable || 'Funcionario Asignado',
-                        descripcion: s.sdescripcion || existente?.descripcion || 'Sala de atención al ciudadano.'
-                    };
-                });
-                this.salasVisuales = mapeadas;
+        this.cargando = true;
+        this.sgvtiService.cargarSalas(false).subscribe({
+            next: () => (this.cargando = false),
+            error: (error: unknown) => {
+                this.cargando = false;
+                console.error('Error al actualizar salas:', error);
             }
         });
     }
 
-    private coincideSala(t: PgTurnoResponseDto, sala: SalaVistaInfo): boolean {
-        if (sala.idSala && t.salaId === sala.idSala) return true;
-        if (sala.nombre && t.nombreSala === sala.nombre) return true;
-        return false;
+    contarSalasActivas(): number {
+        return this.sgvtiService.salas().filter(sala => sala.benabled === true).length;
     }
 
-    getOcupacion(sala: SalaVistaInfo): number {
-        return this.sgvtiService.turnos().filter(t => this.coincideSala(t, sala) && t.estado === 'EnAtencion').length;
+    contarTurnosEnAtencion(): number {
+        return this.sgvtiService.turnos().filter(turno => this.estaEnAtencion(turno)).length;
     }
 
-    getEnEspera(sala: SalaVistaInfo): number {
-        return this.sgvtiService.turnos().filter(t => this.coincideSala(t, sala) && t.estado === 'EnEspera').length;
+    private coincideSala(turno: PgTurnoResponseDto, sala: PgSalaResponseDto): boolean {
+        if (turno.salaId !== undefined && sala.idSala !== undefined) {
+            return Number(turno.salaId) === Number(sala.idSala);
+        }
+
+        return this.normalizar(turno.nombreSala ?? '') === this.normalizar(sala.snombre ?? '');
     }
 
-    getTotalTurnosSala(sala: SalaVistaInfo): number {
-        return this.sgvtiService.turnos().filter(t => this.coincideSala(t, sala)).length;
+    private estaEnAtencion(turno: PgTurnoResponseDto): boolean {
+        return this.normalizar(turno.estado ?? '') === 'enatencion';
     }
 
-    getTurnosEnSala(sala: SalaVistaInfo): PgTurnoResponseDto[] {
-        return this.sgvtiService.turnos().filter(t => this.coincideSala(t, sala) && t.estado === 'EnAtencion');
+    private estaEnEspera(turno: PgTurnoResponseDto): boolean {
+        return this.normalizar(turno.estado ?? '') === 'enespera';
     }
+
+    private normalizar(valor: string): string {
+        return valor
+            .trim()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/\s+/g, '')
+            .toLowerCase();
+    }
+
+    getEstadoSala(sala: PgSalaResponseDto): string {
+        if (sala.benabled === false) return 'Inactiva';
+        return this.getOcupacion(sala) > 0 ? 'En atención' : 'Disponible';
+    }
+
+    getEstadoSeverity(sala: PgSalaResponseDto): 'success' | 'info' | 'danger' {
+        if (sala.benabled === false) return 'danger';
+        return this.getOcupacion(sala) > 0 ? 'success' : 'info';
+    }
+
+    getOcupacion(sala: PgSalaResponseDto): number {
+        return this.sgvtiService.turnos().filter(turno => this.coincideSala(turno, sala) && this.estaEnAtencion(turno)).length;
+    }
+
+    getEnEspera(sala: PgSalaResponseDto): number {
+        return this.sgvtiService.turnos().filter(turno => this.coincideSala(turno, sala) && this.estaEnEspera(turno)).length;
+    }
+
+    getTurnosEnSala(sala: PgSalaResponseDto): PgTurnoResponseDto[] {
+        return this.sgvtiService.turnos().filter(turno => this.coincideSala(turno, sala) && this.estaEnAtencion(turno));
+    }
+
 }

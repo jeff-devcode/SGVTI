@@ -93,10 +93,13 @@ const STORAGE_KEY_CATALOGO = 'sgvti_funcionarios_catalogo';
     providedIn: 'root'
 })
 export class AuthService {
+    static readonly DEFAULT_RESET_PASSWORD = 'Trabajo*2026';
     private readonly baseUrl = environment.apiUrl;
+    private readonly STORAGE_KEY_PASSWORD_CHANGE_REQUIRED = 'sgvti_cambio_contrasena_requerido';
 
     // Token JWT
     token = signal<string | null>(this.cargarTokenInicial());
+    mustChangePassword = signal<boolean>(this.cargarCambioContrasenaRequerido());
 
     // Funcionario autenticado en sesión actual (PgFuncionarioResponseDto)
     currentUser = signal<PgFuncionarioResponseDto | null>(this.cargarSesionInicial());
@@ -138,6 +141,23 @@ export class AuthService {
             return localStorage.getItem(STORAGE_KEY_TOKEN);
         }
         return null;
+    }
+
+    private cargarCambioContrasenaRequerido(): boolean {
+        return typeof window !== 'undefined' && window.localStorage
+            ? localStorage.getItem(this.STORAGE_KEY_PASSWORD_CHANGE_REQUIRED) === 'true'
+            : false;
+    }
+
+    private establecerCambioContrasenaRequerido(requerido: boolean): void {
+        this.mustChangePassword.set(requerido);
+        if (typeof window !== 'undefined' && window.localStorage) {
+            if (requerido) {
+                localStorage.setItem(this.STORAGE_KEY_PASSWORD_CHANGE_REQUIRED, 'true');
+            } else {
+                localStorage.removeItem(this.STORAGE_KEY_PASSWORD_CHANGE_REQUIRED);
+            }
+        }
     }
 
     private cargarSesionInicial(): PgFuncionarioResponseDto | null {
@@ -185,6 +205,7 @@ export class AuthService {
             tap(res => {
                 if (res && res.token) {
                     this.establecerSesion(res.token, res.funcionario || null);
+                    this.establecerCambioContrasenaRequerido(dto.password === AuthService.DEFAULT_RESET_PASSWORD);
                 }
             })
         );
@@ -208,7 +229,9 @@ export class AuthService {
      * Cambia la contraseña del funcionario autenticado: PUT /Profile/change-password
      */
     changePassword(dto: ChangePasswordDto): Observable<void> {
-        return this.http.put<void>(`${this.baseUrl}/Profile/change-password`, dto);
+        return this.http.put<void>(`${this.baseUrl}/Profile/change-password`, dto).pipe(
+            tap(() => this.establecerCambioContrasenaRequerido(false))
+        );
     }
 
     /**
@@ -239,6 +262,7 @@ export class AuthService {
             localStorage.removeItem(STORAGE_KEY_TOKEN);
             localStorage.removeItem(STORAGE_KEY_SESION);
         }
+        this.establecerCambioContrasenaRequerido(false);
 
         this.router.navigate(['/sgvti/login']);
     }

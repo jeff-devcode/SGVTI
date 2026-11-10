@@ -6,7 +6,9 @@ import { environment } from '../../../environments/environment';
 import {
     PgFuncionarioResponseDto,
     PgFuncionarioCreateDto,
-    PgFuncionarioUpdateDto
+    PgFuncionarioUpdateDto,
+    ResetPasswordDto,
+    ResetPasswordResultDto
 } from '../models/funcionario.model';
 
 @Injectable({
@@ -99,5 +101,12 @@ export class FuncionariosService {
             catchError(err => throwError(() => err))
         );
     }
-}
 
+    /**
+     * POST /Funcionarios/{id}/reset-password
+     * Restablece la contraseña usando la clave predeterminada cuando el DTO está vacío.
+     */
+    restablecerContrasena(id: number, dto: ResetPasswordDto = {}): Observable<ResetPasswordResultDto> {
+        return this.http.post<ResetPasswordResultDto>(`${this.baseUrl}/Funcionarios/${id}/reset-password`, dto);
+    }
+}

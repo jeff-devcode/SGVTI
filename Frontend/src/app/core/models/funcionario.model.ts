@@ -44,6 +44,18 @@ export interface PgFuncionarioUpdateDto {
     benabled?: boolean;
 }
 
+export interface ResetPasswordDto {
+    newPassword?: string | null;
+}
+
+export interface ResetPasswordResultDto {
+    success?: boolean;
+    mensaje?: string;
+    idFuncionario?: number | string;
+    cedulaCompleta?: string;
+    nombreCompleto?: string;
+}
+
 export interface PgFuncionarioCreateDto {
     snacionalidad?: string;
     ncedulaIdent?: number;
@@ -55,4 +67,3 @@ export interface PgFuncionarioCreateDto {
     rolId?: number;
     salaId?: number;
 }
-

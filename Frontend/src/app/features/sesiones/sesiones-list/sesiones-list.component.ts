@@ -245,6 +245,15 @@ import { getApiErrorMessage } from '../../../utils/error.util';
                                     [pTooltip]="obtenerTooltipRestriccion(funcionario, funcionario.benabled ? 'Inhabilitar usuario' : 'Habilitar usuario')"
                                     [attr.aria-label]="funcionario.benabled ? 'Inhabilitar usuario' : 'Habilitar usuario'"
                                     (onClick)="confirmarToggleEstado(funcionario)" />
+                                <p-button
+                                    *ngIf="puedeRestablecerContrasena()"
+                                    icon="pi pi-key"
+                                    severity="warn"
+                                    [text]="true"
+                                    [rounded]="true"
+                                    pTooltip="Restablecer contraseña"
+                                    aria-label="Restablecer contraseña"
+                                    (onClick)="confirmarRestablecerContrasena(funcionario)" />
                             </div>
                         </td>
                     </tr>
@@ -296,6 +305,34 @@ import { getApiErrorMessage } from '../../../utils/error.util';
                 (cancelar)="modalEdicionVisible = false" />
         </p-dialog>
 
+        <p-dialog
+            header="Contraseña restablecida"
+            [(visible)]="modalRestablecimientoVisible"
+            [modal]="true"
+            [closable]="true"
+            [draggable]="false"
+            [resizable]="false"
+            [style]="{ width: '90vw', maxWidth: '480px' }">
+            <div class="flex flex-col items-center text-center gap-4 py-2">
+                <span class="flex h-14 w-14 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400">
+                    <i class="pi pi-check text-2xl"></i>
+                </span>
+                <div>
+                    <h2 class="text-lg font-bold text-surface-900 dark:text-surface-0 mb-1">Restablecimiento completado</h2>
+                    <p class="text-sm text-muted-color m-0">
+                        La contraseña de <strong>{{ funcionarioRestablecido }}</strong> ahora es:
+                    </p>
+                </div>
+                <div class="w-full rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 px-4 py-3">
+                    <code class="text-lg font-bold tracking-wide text-primary">{{ contrasenaTemporal }}</code>
+                </div>
+                <p class="text-xs text-amber-700 dark:text-amber-300 m-0">
+                    Comparta esta clave de forma segura. El usuario deberá cambiarla al iniciar sesión.
+                </p>
+                <p-button label="Entendido" icon="pi pi-check" (onClick)="modalRestablecimientoVisible = false" />
+            </div>
+        </p-dialog>
+
     `
 })
 export class SesionesListComponent implements OnInit {
@@ -317,6 +354,9 @@ export class SesionesListComponent implements OnInit {
 
     modalNuevoVisible: boolean = false;
     modalEdicionVisible: boolean = false;
+    modalRestablecimientoVisible = false;
+    funcionarioRestablecido = '';
+    readonly contrasenaTemporal = AuthService.DEFAULT_RESET_PASSWORD;
     funcionarioSeleccionado: PgFuncionarioResponseDto | null = null;
 
     // Filtro reactivo en cliente
@@ -461,6 +501,10 @@ export class SesionesListComponent implements OnInit {
         return accion;
     }
 
+    puedeRestablecerContrasena(): boolean {
+        return this.authService.isAdmin();
+    }
+
     abrirModalNuevo(): void {
         this.modalNuevoVisible = true;
     }
@@ -514,6 +558,50 @@ export class SesionesListComponent implements OnInit {
                             severity: 'error',
                             summary: 'Error',
                             detail: detalle
+                        });
+                    }
+                });
+            }
+        });
+    }
+
+    confirmarRestablecerContrasena(f: PgFuncionarioResponseDto): void {
+        if (!this.authService.isAdmin() || !f.idFuncionario) return;
+
+        const nombre = f.nombreCompleto || `${f.sprimerNombre ?? ''} ${f.sprimerApellido ?? ''}`.trim();
+        this.confirmationService.confirm({
+            message: `Se restablecerá la contraseña de "${nombre}" (${f.cedulaCompleta || 'sin cédula'}). El sistema te asignará la contraseña predeterminada. ¿Deseas continuar?`,
+            header: 'Confirmar restablecimiento de contraseña',
+            icon: 'pi pi-exclamation-triangle text-amber-500',
+            acceptLabel: 'Sí, restablecer',
+            rejectLabel: 'Cancelar',
+            acceptButtonStyleClass: 'p-button-warn',
+            rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
+            accept: () => {
+                this.funcionariosService.restablecerContrasena(f.idFuncionario!).subscribe({
+                    next: resultado => {
+                        if (!resultado.success) {
+                            this.messageService.add({
+                                severity: 'error',
+                                summary: 'No se pudo restablecer',
+                                detail: resultado.mensaje || 'El sistema no pudo restablecer la contraseña.'
+                            });
+                            return;
+                        }
+
+                        this.messageService.add({
+                            severity: 'success',
+                            summary: 'Contraseña restablecida',
+                            detail: resultado.mensaje || `Se restableció la contraseña de ${resultado.nombreCompleto || nombre}.`
+                        });
+                        this.funcionarioRestablecido = resultado.nombreCompleto || nombre;
+                        this.modalRestablecimientoVisible = true;
+                    },
+                    error: err => {
+                        this.messageService.add({
+                            severity: 'error',
+                            summary: 'Error al restablecer',
+                            detail: getApiErrorMessage(err, 'No se pudo restablecer la contraseña.')
                         });
                     }
                 });

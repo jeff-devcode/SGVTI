@@ -8,7 +8,7 @@ import { SgvtiSalasComponent } from './app/pages/sgvti/salas/salas.component';
 import { SgvtiCambiarContrasenaComponent } from './app/pages/sgvti/auth/cambiar-contrasena.component';
 import { AppLayout } from './app/layout/component/app.layout';
 import { Notfound } from './app/pages/notfound/notfound';
-import { authGuard, roleGuard } from './app/guards/role.guard';
+import { authGuard, passwordChangeGuard, roleGuard } from './app/guards/role.guard';
 
 export const appRoutes: Routes = [
     { path: '', redirectTo: 'sgvti/login', pathMatch: 'full' },
@@ -17,6 +17,7 @@ export const appRoutes: Routes = [
         path: 'sgvti', 
         component: AppLayout,
         canActivate: [authGuard],
+        canActivateChild: [passwordChangeGuard],
         children: [
             { 
                 path: 'dashboard', 
