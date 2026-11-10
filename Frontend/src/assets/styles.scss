@@ -2,10 +2,10 @@
 @use './tailwind.css';
 @use './layout/layout.scss';
 @use 'primeicons/primeicons.css';
-@use './demo/demo.scss';
 
 /* Sakai Blue Theme Variables (SGVTI) */
 :root {
+    color-scheme: light;
     --sgvti-primary: #3B82F6;
     --sgvti-primary-hover: #2563EB;
     --sgvti-primary-light: #EFF6FF;
@@ -14,15 +14,34 @@
     --primary-color-text: #ffffff;
 }
 
+.app-dark {
+    color-scheme: dark;
+}
+
+/* Scrollbars adaptados al tema */
+* {
+    scrollbar-color: var(--p-surface-400) transparent;
+}
+
+.app-dark * {
+    scrollbar-color: var(--p-surface-600) transparent;
+}
+
 /* Estilos de Ticket SGVTI y Optimización para Impresión Térmica / Estándar */
 .ticket-container {
-    background: #ffffff;
-    color: #1f2937;
+    background: var(--p-surface-0);
+    color: var(--p-surface-900);
     border-radius: 12px;
-    border: 2px dashed #cbd5e1;
+    border: 2px dashed var(--p-surface-300);
     position: relative;
     padding: 1.5rem;
     box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08);
+}
+
+.app-dark .ticket-container {
+    background: var(--p-surface-900);
+    color: var(--p-surface-0);
+    border-color: var(--p-surface-700);
 }
 
 .ticket-number-badge {

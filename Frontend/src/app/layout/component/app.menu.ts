@@ -1,9 +1,9 @@
-import { Component, OnInit, effect } from '@angular/core';
+import { Component, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { AppMenuitem } from './app.menuitem';
-import { AuthService } from '../../services/auth.service';
+import { AuthService } from '@/core/auth/auth.service';
 
 @Component({
     selector: 'app-menu',
@@ -16,20 +16,15 @@ import { AuthService } from '../../services/auth.service';
         </ng-container>
     </ul> `
 })
-export class AppMenu implements OnInit {
+export class AppMenu {
     model: MenuItem[] = [];
 
     constructor(public authService: AuthService) {
-        // Reaccionar ante cambios en la sesión de usuario
+        // El menú se reconstruye únicamente cuando cambia la sesión.
         effect(() => {
-            // Se suscribe a los cambios del usuario actual
             this.authService.currentUser();
             this.construirMenu();
         });
-    }
-
-    ngOnInit() {
-        this.construirMenu();
     }
 
     construirMenu() {
@@ -70,10 +65,10 @@ export class AppMenu implements OnInit {
 
         const gestionItems: MenuItem[] = [];
 
-        // Administración de Sesiones de Usuario: visible para Administrador y Coordinador
+        // Administración de usuarios: visible para Administrador y Coordinador
         if (rol === 'administrador' || rol === 'coordinador') {
             gestionItems.push({
-                label: 'Administración de Sesiones',
+                label: 'Gestión de Usuarios',
                 icon: 'pi pi-fw pi-users',
                 routerLink: ['/sgvti/sesiones']
             });

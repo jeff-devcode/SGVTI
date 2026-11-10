@@ -9,33 +9,46 @@ Este documento describe la arquitectura, integración y flujo operativo del mód
 ```
 Frontend/src/app/
 ├── core/
-│   ├── models/
-│   │   ├── auth.model.ts               # LoginDto, AuthResponseDto, ChangePasswordDto
-│   │   ├── funcionario.model.ts        # PgFuncionarioResponseDto, RegisterFuncionarioDto, PgFuncionarioUpdateDto, PgFuncionarioCreateDto
-│   │   ├── problem-details.model.ts    # ProblemDetails (RFC 7807)
-│   │   ├── rol.model.ts                # PgRolResponseDto, PgRolCreateDto, PgRolUpdateDto
-│   │   ├── sala.model.ts               # PgSalaResponseDto, PgSalaCreateDto, PgSalaUpdateDto
-│   │   └── index.ts                    # Re-exportación centralizada de modelos
-│   ├── services/
-│   │   ├── auth.service.ts             # Re-exportación y métodos de autenticación (/Auth/register, /Auth/login)
-│   │   ├── funcionarios.service.ts     # CRUD y búsqueda por cédula (/Funcionarios)
-│   │   ├── roles.service.ts            # Listado de roles (/Roles)
-│   │   ├── salas.service.ts            # Listado de salas activas (/Salas)
-│   │   └── index.ts                    # Re-exportación centralizada de servicios
-│   └── guards/
-│       ├── role.guard.ts               # authGuard y roleGuard para control por roles
-│       └── index.ts
+│   ├── auth/
+│   │   ├── auth.service.ts             # Sesión, login, cambio de contraseña
+│   │   ├── permission.service.ts       # Reglas de autorización por rol/acción
+│   │   └── role.guard.ts               # authGuard y roleGuard
+│   ├── http/
+│   │   ├── jwt.interceptor.ts          # Inyección de token y manejo de 401
+│   │   └── error.util.ts               # ProblemDetails (RFC 7807)
+│   ├── models/                         # Única fuente de DTOs por dominio
+│   │   ├── auth.model.ts
+│   │   ├── funcionario.model.ts
+│   │   ├── problem-details.model.ts
+│   │   ├── rol.model.ts
+│   │   ├── sala.model.ts
+│   │   ├── turno.model.ts
+│   │   ├── visitante.model.ts
+│   │   └── visita.model.ts
+│   └── services/
+│       ├── funcionarios.service.ts     # CRUD y búsqueda por cédula (/Funcionarios)
+│       ├── roles.service.ts            # Listado de roles (/Roles)
+│       ├── salas.service.ts            # CRUD de salas (/Salas)
+│       ├── turnos.service.ts           # Turnos y resumen diario
+│       ├── visitantes.service.ts       # Visitantes y visitas
+│       └── catalogos.service.ts        # Tipos de atención y estados
+├── shared/
+│   └── components/
+│       ├── page-header/                # Card de título reutilizable
+│       ├── password-change-modal/      # Aviso obligatorio de contraseña
+│       └── ticket-dialog/              # Comprobante de turno
+├── layout/                             # topbar, sidebar, menu, footer
 └── features/
     └── sesiones/
         ├── sesion-form/
-        │   └── sesion-form.component.ts        # Formulario reactivo tipado para Alta y Edición
+        │   └── sesion-form.component.ts
         ├── sesion-detalle-panel/
-        │   └── sesion-detalle-panel.component.ts # Panel de funcionario encontrado (modo lectura + acciones)
+        │   └── sesion-detalle-panel.component.ts
         ├── sesion-buscar-cedula/
-        │   └── sesion-buscar-cedula.component.ts # Flujo A/B de búsqueda y registro condicional
+        │   └── sesion-buscar-cedula.component.ts
         ├── sesiones-list/
-        │   └── sesiones-list.component.ts        # Tabla p-table con filtros, badges y acciones
-        └── sesiones.routes.ts                    # Rutas con lazy loading protegidas por roleGuard
+        │   └── sesiones-list.component.ts
+        └── sesiones.routes.ts
 ```
 
 ---

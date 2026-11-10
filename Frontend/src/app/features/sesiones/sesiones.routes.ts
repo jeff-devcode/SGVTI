@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { SesionesListComponent } from './sesiones-list/sesiones-list.component';
 import { SesionesBuscarCedulaComponent } from './sesion-buscar-cedula/sesion-buscar-cedula.component';
-import { roleGuard } from '../../core/guards/role.guard';
+import { roleGuard } from '@/core/auth/role.guard';
 
 export const SESIONES_ROUTES: Routes = [
     {

@@ -4,9 +4,8 @@
 export interface ProblemDetails {
     type?: string | null;
     title?: string | null;
-    status?: number | null;
+    status?: number | string | null;
     detail?: string | null;
     instance?: string | null;
     errors?: { [key: string]: string[] } | null;
 }
-

@@ -79,6 +79,16 @@ export class LayoutService {
     private initialized = false;
 
     constructor() {
+        const prefersDark =
+            typeof window !== 'undefined' && window.matchMedia
+                ? window.matchMedia('(prefers-color-scheme: dark)').matches
+                : false;
+        const storedTheme = typeof window !== 'undefined' ? localStorage.getItem('sgvti_dark_theme') : null;
+        const initialDark = storedTheme !== null ? storedTheme === 'true' : prefersDark;
+
+        this.layoutConfig.update(config => ({ ...config, darkTheme: initialDark }));
+        this.toggleDarkMode(this.layoutConfig());
+
         effect(() => {
             const config = this.layoutConfig();
             if (config) {
@@ -125,6 +135,11 @@ export class LayoutService {
             document.documentElement.classList.add('app-dark');
         } else {
             document.documentElement.classList.remove('app-dark');
+        }
+        document.documentElement.style.colorScheme = _config.darkTheme ? 'dark' : 'light';
+
+        if (typeof window !== 'undefined') {
+            localStorage.setItem('sgvti_dark_theme', String(!!_config.darkTheme));
         }
     }
 

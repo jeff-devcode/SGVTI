@@ -1,5 +1,4 @@
 export const environment = {
-    production: false,
+    production: true,
     apiUrl: 'http://172.17.1.83/sgvti/api'
 };
-

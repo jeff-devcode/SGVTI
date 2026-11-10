@@ -4,10 +4,10 @@ import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { PgFuncionarioResponseDto } from '../../../core/models/funcionario.model';
-import { FuncionariosService } from '../../../core/services/funcionarios.service';
-import { AuthService } from '../../../core/services/auth.service';
-import { getApiErrorMessage } from '../../../utils/error.util';
+import { PgFuncionarioResponseDto } from '@/core/models/funcionario.model';
+import { FuncionariosService } from '@/core/services/funcionarios.service';
+import { AuthService } from '@/core/auth/auth.service';
+import { getApiErrorMessage } from '@/core/http/error.util';
 
 @Component({
     selector: 'app-sesion-detalle-panel',

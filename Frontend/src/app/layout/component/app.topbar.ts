@@ -3,14 +3,15 @@ import { MenuItem } from 'primeng/api';
 import { RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { StyleClassModule } from 'primeng/styleclass';
-import { AppConfigurator } from './app.configurator';
+import { TooltipModule } from 'primeng/tooltip';
 import { LayoutService } from '../service/layout.service';
-import { AuthService } from '../../services/auth.service';
+import { AuthService } from '@/core/auth/auth.service';
+import { PermissionService } from '@/core/auth/permission.service';
 
 @Component({
     selector: 'app-topbar',
     standalone: true,
-    imports: [RouterModule, CommonModule, StyleClassModule, AppConfigurator],
+    imports: [RouterModule, CommonModule, StyleClassModule, TooltipModule],
     template: ` <div class="layout-topbar">
         <div class="layout-topbar-logo-container">
             <button class="layout-menu-button layout-topbar-action" (click)="layoutService.onMenuToggle()">
@@ -41,12 +42,9 @@ import { AuthService } from '../../services/auth.service';
             </div>
 
             <div class="layout-config-menu">
-                <button type="button" class="layout-topbar-action" (click)="toggleDarkMode()">
+                <button type="button" class="layout-topbar-action" (click)="toggleDarkMode()" [attr.aria-label]="layoutService.isDarkTheme() ? 'Activar modo claro' : 'Activar modo oscuro'" [pTooltip]="layoutService.isDarkTheme() ? 'Modo claro' : 'Modo oscuro'">
                     <i [ngClass]="{ 'pi ': true, 'pi-moon': layoutService.isDarkTheme(), 'pi-sun': !layoutService.isDarkTheme() }"></i>
                 </button>
-                <div class="relative">
-                    <app-configurator />
-                </div>
             </div>
 
             <button class="layout-topbar-menu-button layout-topbar-action" pStyleClass="@next" enterFromClass="hidden" enterActiveClass="animate-scalein" leaveToClass="hidden" leaveActiveClass="animate-fadeout" [hideOnOutsideClick]="true">
@@ -56,7 +54,7 @@ import { AuthService } from '../../services/auth.service';
             <div class="layout-topbar-menu hidden lg:block">
                 <div class="layout-topbar-menu-content">
                     <button 
-                        *ngIf="authService.canCreateSolicitud()"
+                        *ngIf="permissionService.can('create_solicitud')"
                         type="button" 
                         class="layout-topbar-action" 
                         routerLink="/sgvti/solicitudes/nueva" 
@@ -82,7 +80,8 @@ export class AppTopbar {
 
     constructor(
         public layoutService: LayoutService,
-        public authService: AuthService
+        public authService: AuthService,
+        public permissionService: PermissionService
     ) { }
 
     toggleDarkMode() {

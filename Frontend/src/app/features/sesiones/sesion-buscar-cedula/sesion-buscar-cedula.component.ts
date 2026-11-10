@@ -6,11 +6,11 @@ import { SelectModule } from 'primeng/select';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { MessageService } from 'primeng/api';
-import { FuncionariosService } from '../../../core/services/funcionarios.service';
-import { PgFuncionarioResponseDto } from '../../../core/models/funcionario.model';
+import { FuncionariosService } from '@/core/services/funcionarios.service';
+import { PgFuncionarioResponseDto } from '@/core/models/funcionario.model';
 import { SesionDetallePanelComponent } from '../sesion-detalle-panel/sesion-detalle-panel.component';
 import { SesionFormComponent } from '../sesion-form/sesion-form.component';
-import { getApiErrorMessage } from '../../../utils/error.util';
+import { getApiErrorMessage } from '@/core/http/error.util';
 
 export type VistaBuscador = 'busqueda' | 'encontrado' | 'no_encontrado' | 'alta' | 'edicion';
 

@@ -11,16 +11,17 @@ import { SelectModule } from 'primeng/select';
 import { DialogModule } from 'primeng/dialog';
 import { TooltipModule } from 'primeng/tooltip';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { FuncionariosService } from '../../../core/services/funcionarios.service';
-import { RolesService } from '../../../core/services/roles.service';
-import { SalasService } from '../../../core/services/salas.service';
-import { AuthService } from '../../../core/services/auth.service';
-import { PgFuncionarioResponseDto, PgFuncionarioUpdateDto } from '../../../core/models/funcionario.model';
-import { PgRolResponseDto } from '../../../core/models/rol.model';
-import { PgSalaResponseDto } from '../../../core/models/sala.model';
+import { FuncionariosService } from '@/core/services/funcionarios.service';
+import { RolesService } from '@/core/services/roles.service';
+import { SalasService } from '@/core/services/salas.service';
+import { AuthService } from '@/core/auth/auth.service';
+import { PgFuncionarioResponseDto, PgFuncionarioUpdateDto } from '@/core/models/funcionario.model';
+import { PgRolResponseDto } from '@/core/models/rol.model';
+import { PgSalaResponseDto } from '@/core/models/sala.model';
 import { SesionesBuscarCedulaComponent } from '../sesion-buscar-cedula/sesion-buscar-cedula.component';
 import { SesionFormComponent } from '../sesion-form/sesion-form.component';
-import { getApiErrorMessage } from '../../../utils/error.util';
+import { getApiErrorMessage } from '@/core/http/error.util';
+import { PageHeaderComponent } from '@/shared/components/page-header/page-header.component';
 
 @Component({
     selector: 'app-sesiones-list',
@@ -38,40 +39,31 @@ import { getApiErrorMessage } from '../../../utils/error.util';
         DialogModule,
         TooltipModule,
         SesionesBuscarCedulaComponent,
-        SesionFormComponent
+        SesionFormComponent,
+        PageHeaderComponent
     ],
     template: `
-        <div class="card">
-            <!-- Header con Título y Botón Nuevo Funcionario -->
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-                <div>
-                    <div class="flex items-center gap-2 mb-1">
-                        <i class="pi pi-users text-primary text-2xl"></i>
-                        <h1 class="text-2xl font-bold text-surface-900 dark:text-surface-0 m-0">
-                            Administración de Sesiones de Usuario
-                        </h1>
-                    </div>
-                    <p class="text-muted-color m-0 text-sm">
-                        Gestión centralizada de cuentas de funcionarios, asignación institucional de roles y vinculación a salas de atención.
-                    </p>
-                </div>
+        <app-page-header
+            icon="pi pi-users"
+            eyebrow="Administración & Gestión"
+            title="Gestión de Usuarios"
+            subtitle="Gestión centralizada de cuentas de funcionarios, asignación institucional de roles y vinculación a salas de atención.">
+            <p-button
+                label="Refrescar"
+                icon="pi pi-refresh"
+                severity="secondary"
+                [outlined]="true"
+                [loading]="cargando()"
+                (onClick)="cargarDatos()" />
 
-                <div class="flex items-center gap-3">
-                    <p-button
-                        label="Refrescar"
-                        icon="pi pi-refresh"
-                        severity="secondary"
-                        [outlined]="true"
-                        [loading]="cargando()"
-                        (onClick)="cargarDatos()" />
+            <p-button
+                label="Nuevo Funcionario"
+                icon="pi pi-user-plus"
+                severity="primary"
+                (onClick)="abrirModalNuevo()" />
+        </app-page-header>
 
-                    <p-button
-                        label="Nuevo Funcionario"
-                        icon="pi pi-user-plus"
-                        severity="primary"
-                        (onClick)="abrirModalNuevo()" />
-                </div>
-            </div>
+        <div class="card mt-6">
 
             <!-- Barra de Filtros (Búsqueda global en cliente, Filtro Rol, Filtro Sala) -->
             <div class="p-4 bg-surface-50 dark:bg-surface-800/40 rounded-xl border border-surface-200 dark:border-surface-700 mb-5">
@@ -158,9 +150,6 @@ import { getApiErrorMessage } from '../../../utils/error.util';
                         <th pSortableColumn="benabled" style="min-width: 120px" class="text-center">
                             Estado <p-sortIcon field="benabled" />
                         </th>
-                        <th pSortableColumn="dfechaCreacion" style="min-width: 140px">
-                            Registro <p-sortIcon field="dfechaCreacion" />
-                        </th>
                         <th style="min-width: 170px" class="text-center">Acciones</th>
                     </tr>
                 </ng-template>
@@ -215,14 +204,6 @@ import { getApiErrorMessage } from '../../../utils/error.util';
                                 [rounded]="true" />
                         </td>
 
-                        <!-- Fecha de Registro -->
-                        <td>
-                            <span class="p-column-title font-bold md:hidden">Registro: </span>
-                            <span class="text-sm text-surface-700 dark:text-surface-300">
-                                {{ funcionario.dfechaCreacion ? (funcionario.dfechaCreacion | date:'dd/MM/yyyy') : '—' }}
-                            </span>
-                        </td>
-
                         <!-- Acciones -->
                         <td class="text-center">
                             <span class="p-column-title font-bold md:hidden">Acciones: </span>
@@ -261,7 +242,7 @@ import { getApiErrorMessage } from '../../../utils/error.util';
 
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td colspan="7" class="text-center py-8">
+                        <td colspan="6" class="text-center py-8">
                             <div class="flex flex-col items-center justify-center text-muted-color">
                                 <i class="pi pi-users text-4xl mb-3"></i>
                                 <span class="font-medium text-base">No se encontraron funcionarios</span>

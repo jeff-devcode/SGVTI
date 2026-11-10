@@ -6,18 +6,18 @@ import { SelectModule } from 'primeng/select';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { MessageService } from 'primeng/api';
-import { RolesService } from '../../../core/services/roles.service';
-import { SalasService } from '../../../core/services/salas.service';
-import { FuncionariosService } from '../../../core/services/funcionarios.service';
-import { AuthService } from '../../../core/services/auth.service';
+import { RolesService } from '@/core/services/roles.service';
+import { SalasService } from '@/core/services/salas.service';
+import { FuncionariosService } from '@/core/services/funcionarios.service';
+import { AuthService } from '@/core/auth/auth.service';
 import {
     PgFuncionarioResponseDto,
     RegisterFuncionarioDto,
     PgFuncionarioUpdateDto
-} from '../../../core/models/funcionario.model';
-import { PgRolResponseDto } from '../../../core/models/rol.model';
-import { PgSalaResponseDto } from '../../../core/models/sala.model';
-import { getApiErrorMessage } from '../../../utils/error.util';
+} from '@/core/models/funcionario.model';
+import { PgRolResponseDto } from '@/core/models/rol.model';
+import { PgSalaResponseDto } from '@/core/models/sala.model';
+import { getApiErrorMessage } from '@/core/http/error.util';
 
 /**
  * Validador para confirmar que la contraseña y confirmación coincidan
@@ -45,7 +45,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
     template: `
         <form [formGroup]="form" (ngSubmit)="guardar()" class="flex flex-col gap-5">
             <!-- Alerta informativa si un Coordinador intenta editar a un Administrador o a sí mismo -->
-            <div *ngIf="edicionBloqueada()" class="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center gap-2">
+            <div *ngIf="edicionBloqueada()" class="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-lg text-red-700 dark:text-red-300 text-sm flex items-center gap-2">
                 <i class="pi pi-lock text-red-600"></i>
                 <span>{{ motivoBloqueo() }}</span>
             </div>
