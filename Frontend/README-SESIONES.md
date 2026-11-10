@@ -1,6 +1,6 @@
-# Módulo de Administración de Sesiones — SGVTI
+# Módulo de Gestión de Usuarios (Administración de Sesiones) — SGVTI
 
-Este documento describe la arquitectura, integración y flujo operativo del módulo **Administración de Sesiones** (Gestión de Funcionarios/Usuarios) en el frontend Angular del sistema **SGVTI** (Sistema de Registro y Control de Visitantes y Turnos), alineado al contrato OpenAPI 3.1.0 (`http://172.17.1.83/sgvti/api`).
+Este documento describe la arquitectura, integración y flujo operativo del módulo **Administración de Sesiones** (Gestión de Funcionarios/Usuarios) en el frontend Angular del sistema **SGVTI** (Sistema de Registro y Control de Visitantes y Turnos), alineado al contrato OpenAPI 3.1.0. La URL base se configura en los archivos de entorno de Angular (`environment.ts` y `environment.development.ts`; ver `README.md`).
 
 ---
 
@@ -41,13 +41,17 @@ Frontend/src/app/
 └── features/
     └── sesiones/
         ├── sesion-form/
-        │   └── sesion-form.component.ts
+        │   ├── sesion-form.component.ts
+        │   └── sesion-form.component.html
         ├── sesion-detalle-panel/
-        │   └── sesion-detalle-panel.component.ts
+        │   ├── sesion-detalle-panel.component.ts
+        │   └── sesion-detalle-panel.component.html
         ├── sesion-buscar-cedula/
-        │   └── sesion-buscar-cedula.component.ts
+        │   ├── sesion-buscar-cedula.component.ts
+        │   └── sesion-buscar-cedula.component.html
         ├── sesiones-list/
-        │   └── sesiones-list.component.ts
+        │   ├── sesiones-list.component.ts
+        │   └── sesiones-list.component.html
         └── sesiones.routes.ts
 ```
 

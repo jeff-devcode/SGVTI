@@ -79,12 +79,10 @@ export class LayoutService {
     private initialized = false;
 
     constructor() {
-        const prefersDark =
-            typeof window !== 'undefined' && window.matchMedia
-                ? window.matchMedia('(prefers-color-scheme: dark)').matches
-                : false;
+        // El tema claro es el predeterminado. Solo se activa el modo oscuro
+        // si el usuario lo eligió explícitamente en una sesión anterior.
         const storedTheme = typeof window !== 'undefined' ? localStorage.getItem('sgvti_dark_theme') : null;
-        const initialDark = storedTheme !== null ? storedTheme === 'true' : prefersDark;
+        const initialDark = storedTheme === 'true';
 
         this.layoutConfig.update(config => ({ ...config, darkTheme: initialDark }));
         this.toggleDarkMode(this.layoutConfig());

@@ -10,10 +10,8 @@
         <script>
             (function () {
                 try {
-                    var stored = localStorage.getItem('sgvti_dark_theme');
-                    var dark = stored !== null
-                        ? stored === 'true'
-                        : window.matchMedia('(prefers-color-scheme: dark)').matches;
+                    // Modo claro por defecto; oscuro solo si el usuario lo eligió.
+                    var dark = localStorage.getItem('sgvti_dark_theme') === 'true';
                     if (dark) {
                         document.documentElement.classList.add('app-dark');
                     }

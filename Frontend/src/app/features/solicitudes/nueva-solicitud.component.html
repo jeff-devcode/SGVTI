@@ -1,0 +1,343 @@
+<div class="grid grid-cols-12 gap-6">
+    <!-- Encabezado de la página -->
+    <div class="col-span-12">
+        <app-page-header
+            icon="pi pi-file-edit"
+            eyebrow="Atención & Solicitudes"
+            title="Recepción y Registro de Solicitudes"
+            subtitle="Busque al visitante por cédula o regístrelo para emitir su turno y solicitud de atención.">
+            <p-button
+                *ngIf="!authService.isReceptor()"
+                label="Control de Solicitudes"
+                icon="pi pi-list"
+                severity="secondary"
+                [outlined]="true"
+                routerLink="/sgvti/solicitudes" />
+            <p-button
+                label="Monitor de Salas (TV)"
+                icon="pi pi-desktop"
+                severity="info"
+                [outlined]="true"
+                routerLink="/sgvti/turnos" />
+        </app-page-header>
+    </div>
+
+    <!-- Paso 1: Búsqueda o Registro del Visitante -->
+    <div class="col-span-12 lg:col-span-6">
+        <div class="card h-full flex flex-col justify-between" [formGroup]="solicitudForm">
+            <div>
+                <div class="flex items-center justify-between border-b border-surface-200 dark:border-surface-700 pb-3 mb-4">
+                    <div class="flex items-center gap-2">
+                        <span class="bg-primary/10 text-primary font-bold rounded-full w-8 h-8 flex items-center justify-center text-sm">1</span>
+                        <h2 class="text-lg font-semibold text-surface-900 dark:text-surface-0 m-0">Datos del Solicitante</h2>
+                    </div>
+                    <p-tag *ngIf="visitanteEncontrado" value="Registrado en BD" severity="success" icon="pi pi-check" />
+                    <p-tag *ngIf="busquedaRealizada && !visitanteEncontrado" value="Nuevo Registro" severity="info" icon="pi pi-user-plus" />
+                </div>
+
+                <!-- Barra de Búsqueda de Cédula/Documento por GET /Visitantes/cedula/{nacionalidad}/{cedula} -->
+                <div class="mb-5 bg-surface-50 dark:bg-surface-800/50 p-4 rounded-xl border border-surface-200 dark:border-surface-700">
+                    <label class="block text-sm font-medium text-surface-700 dark:text-surface-300 mb-2">
+                        <i class="pi pi-search mr-1"></i> Buscar por Cédula en el sistema:
+                    </label>
+                    <div class="grid grid-cols-12 gap-2">
+                        <div class="col-span-3 sm:col-span-3">
+                            <p-select
+                                [options]="opcionesNacionalidad"
+                                [(ngModel)]="busquedaNacionalidad"
+                                [ngModelOptions]="{standalone: true}"
+                                optionLabel="label"
+                                optionValue="value"
+                                styleClass="w-full" />
+                        </div>
+                        <div class="col-span-6 sm:col-span-6">
+                            <input
+                                pInputText
+                                type="text"
+                                [(ngModel)]="busquedaCedula"
+                                [ngModelOptions]="{standalone: true}"
+                                (input)="onBusquedaCedulaInput($event)"
+                                (keyup.enter)="buscarVisitante()"
+                                maxlength="9"
+                                inputmode="numeric"
+                                pattern="[0-9]*"
+                                placeholder="Ej: 12345678"
+                                class="w-full" />
+                        </div>
+                        <div class="col-span-3 sm:col-span-3">
+                            <p-button
+                                label="Buscar"
+                                icon="pi pi-search"
+                                severity="primary"
+                                [loading]="buscando"
+                                styleClass="w-full"
+                                (onClick)="buscarVisitante()" />
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-muted-color mt-2">
+                        <span>Acepta de 1 a 9 dígitos numéricos</span>
+                        <button *ngIf="busquedaRealizada" (click)="limpiarFormularioVisitante()" class="text-primary hover:underline cursor-pointer bg-transparent border-none p-0">
+                            Limpiar búsqueda
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Formulario de Datos Personales del Solicitante -->
+                <div class="grid grid-cols-12 gap-3">
+                    <!-- 1.a y 1.b: Nacionalidad y Cédula en el mismo row/grid -->
+                    <div class="col-span-12 sm:col-span-4">
+                        <label class="block text-sm font-medium mb-1">
+                            Nacionalidad <span class="text-red-500 font-bold">*</span>
+                        </label>
+                        <p-select
+                            [options]="opcionesNacionalidad"
+                            optionLabel="label"
+                            optionValue="value"
+                            formControlName="snacionalidad"
+                            placeholder="Nac."
+                            styleClass="w-full" />
+                        <small *ngIf="solicitudForm.get('snacionalidad')?.invalid && (solicitudForm.get('snacionalidad')?.touched || submitted)" class="text-red-500 block mt-1">
+                            Obligatorio.
+                        </small>
+                    </div>
+
+                    <div class="col-span-12 sm:col-span-8">
+                        <label class="block text-sm font-medium mb-1">
+                            Número de Cédula <span class="text-red-500 font-bold">*</span>
+                            <span class="text-[11px] text-muted-color font-normal ml-1">(1 a 9 dígitos)</span>
+                        </label>
+                        <input
+                            pInputText
+                            type="text"
+                            formControlName="ncedulaIdent"
+                            (input)="onNumeroDocumentoInput($event)"
+                            (keydown)="onKeyDownNumero($event)"
+                            maxlength="9"
+                            inputmode="numeric"
+                            pattern="[0-9]*"
+                            placeholder="Ej: 12345678"
+                            class="w-full"
+                            [ngClass]="{'ng-invalid ng-dirty': solicitudForm.get('ncedulaIdent')?.invalid && (solicitudForm.get('ncedulaIdent')?.touched || submitted)}" />
+                        <small *ngIf="solicitudForm.get('ncedulaIdent')?.hasError('required') && (solicitudForm.get('ncedulaIdent')?.touched || submitted)" class="text-red-500 block mt-1">
+                            La cédula es obligatoria.
+                        </small>
+                        <small *ngIf="solicitudForm.get('ncedulaIdent')?.hasError('pattern') && (solicitudForm.get('ncedulaIdent')?.touched || submitted)" class="text-red-500 block mt-1">
+                            Debe contener entre 1 y 9 dígitos numéricos únicamente.
+                        </small>
+                    </div>
+
+                    <div class="col-span-12 sm:col-span-6">
+                        <label class="block text-sm font-medium mb-1">Primer Nombre <span class="text-red-500 font-bold">*</span></label>
+                        <input
+                            pInputText
+                            type="text"
+                            formControlName="sprimerNombre"
+                            placeholder="Primer Nombre"
+                            class="w-full"
+                            [ngClass]="{'ng-invalid ng-dirty': solicitudForm.get('sprimerNombre')?.invalid && (solicitudForm.get('sprimerNombre')?.touched || submitted)}" />
+                        <small *ngIf="solicitudForm.get('sprimerNombre')?.invalid && (solicitudForm.get('sprimerNombre')?.touched || submitted)" class="text-red-500 block mt-1">
+                            Nombre obligatorio.
+                        </small>
+                    </div>
+
+                    <div class="col-span-12 sm:col-span-6">
+                        <label class="block text-sm font-medium mb-1">Segundo Nombre</label>
+                        <input
+                            pInputText
+                            type="text"
+                            formControlName="ssegundoNombre"
+                            placeholder="Segundo Nombre"
+                            class="w-full" />
+                    </div>
+
+                    <div class="col-span-12 sm:col-span-6">
+                        <label class="block text-sm font-medium mb-1">Primer Apellido <span class="text-red-500 font-bold">*</span></label>
+                        <input
+                            pInputText
+                            type="text"
+                            formControlName="sprimerApellido"
+                            placeholder="Primer Apellido"
+                            class="w-full"
+                            [ngClass]="{'ng-invalid ng-dirty': solicitudForm.get('sprimerApellido')?.invalid && (solicitudForm.get('sprimerApellido')?.touched || submitted)}" />
+                        <small *ngIf="solicitudForm.get('sprimerApellido')?.invalid && (solicitudForm.get('sprimerApellido')?.touched || submitted)" class="text-red-500 block mt-1">
+                            Apellido obligatorio.
+                        </small>
+                    </div>
+
+                    <div class="col-span-12 sm:col-span-6">
+                        <label class="block text-sm font-medium mb-1">Segundo Apellido</label>
+                        <input
+                            pInputText
+                            type="text"
+                            formControlName="ssegundoApellido"
+                            placeholder="Segundo Apellido"
+                            class="w-full" />
+                    </div>
+
+                    <div class="col-span-12">
+                        <label for="telefono" class="block text-sm font-medium mb-1">Número telefónico <span class="text-muted-color font-normal">(opcional)</span></label>
+                        <input
+                            id="telefono"
+                            pInputText
+                            type="tel"
+                            formControlName="telefono"
+                            (input)="onTelefonoInput($event)"
+                            maxlength="11"
+                            inputmode="numeric"
+                            pattern="[0-9]*"
+                            placeholder="Ej: 04121234567"
+                            class="w-full" />
+                        <small class="text-muted-color block mt-1">Ingrese solo dígitos, hasta 11 caracteres.</small>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Banner de información de visitante existente -->
+            <div *ngIf="visitanteEncontrado" class="mt-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-lg p-3 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="pi pi-check-circle text-emerald-600 dark:text-emerald-400 text-lg"></i>
+                    <div>
+                        <span class="text-xs font-semibold text-emerald-800 dark:text-emerald-200 block">{{ visitanteEncontrado.nombreCompleto }}</span>
+                        <span class="text-xs text-emerald-700 dark:text-emerald-300">
+                            Cédula: <strong>{{ visitanteEncontrado.documento || (visitanteEncontrado.snacionalidad + '-' + visitanteEncontrado.ncedulaIdent) }}</strong>
+                            · Los datos personales no se pueden modificar mientras este registro esté seleccionado.
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Paso 2: Datos de la Visita, Sala y Emisión del Turno -->
+    <div class="col-span-12 lg:col-span-6">
+        <div class="card h-full flex flex-col justify-between" [formGroup]="solicitudForm">
+            <div>
+                <div class="flex items-center gap-2 border-b border-surface-200 dark:border-surface-700 pb-3 mb-4">
+                    <span class="bg-primary/10 text-primary font-bold rounded-full w-8 h-8 flex items-center justify-center text-sm">2</span>
+                    <h2 class="text-lg font-semibold text-surface-900 dark:text-surface-0 m-0">Destino y Asignación de Solicitud</h2>
+                </div>
+
+                <div class="grid grid-cols-12 gap-4">
+                    <!-- Selección de Sala (GET /Salas) -->
+                    <div class="col-span-12">
+                        <label class="block text-sm font-medium mb-1">
+                            <i class="pi pi-building mr-1 text-primary"></i> Sala de Atención <span class="text-red-500 font-bold">*</span>
+                        </label>
+                        <p-select
+                            [options]="salasDisponibles"
+                            optionLabel="snombre"
+                            optionValue="idSala"
+                            formControlName="salaId"
+                            (onChange)="onSalaCambiada()"
+                            placeholder="Seleccione la sala de atención"
+                            styleClass="w-full" />
+                        <small *ngIf="solicitudForm.get('salaId')?.invalid && (solicitudForm.get('salaId')?.touched || submitted)" class="text-red-500 block mt-1">
+                            Debe seleccionar la sala de atención.
+                        </small>
+                    </div>
+
+                    <!-- Tipo de Atención (GET /TiposAtencion) -->
+                    <div class="col-span-12">
+                        <label class="block text-sm font-medium mb-1">
+                            <i class="pi pi-compass mr-1 text-primary"></i> Motivo / Tipo de Atención <span class="text-red-500 font-bold">*</span>
+                        </label>
+                        <p-select
+                            [options]="tiposAtencionFiltrados"
+                            optionLabel="snombre"
+                            optionValue="idTipoAtencion"
+                            formControlName="tipoAtencionId"
+                            placeholder="Seleccione el tipo de trámite / atención"
+                            styleClass="w-full" />
+                        <small *ngIf="solicitudForm.get('tipoAtencionId')?.invalid && (solicitudForm.get('tipoAtencionId')?.touched || submitted)" class="text-red-500 block mt-1">
+                            Debe seleccionar el tipo de atención.
+                        </small>
+                    </div>
+
+                    <!-- Prioridad / Atención Preferencial -->
+                    <div class="col-span-12">
+                        <div class="flex items-center gap-2 p-3 bg-surface-50 dark:bg-surface-800 rounded-xl border border-surface-200 dark:border-surface-700">
+                            <p-checkbox
+                                formControlName="prioridad"
+                                [binary]="true"
+                                inputId="prioridadCheck" />
+                            <label for="prioridadCheck" class="text-sm font-medium cursor-pointer">
+                                ¿Atención Prioritaria / Preferencial? (Adulto mayor, discapacidad, embarazo)
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- 1.c: Campo existente "si posee algo de valor" -> bingresoEquipo & sserialEquipo en PgVisitaCreateDto -->
+                    <div class="col-span-12">
+                        <div class="flex flex-col gap-3 p-3 bg-surface-50 dark:bg-surface-800 rounded-xl border border-surface-200 dark:border-surface-700">
+                            <div class="flex items-center gap-2">
+                                <p-checkbox
+                                    formControlName="bingresoEquipo"
+                                    [binary]="true"
+                                    inputId="equipoCheck" />
+                                <label for="equipoCheck" class="text-sm font-medium cursor-pointer">
+                                    ¿Ingresa con laptop o equipo de valor?
+                                </label>
+                            </div>
+
+                            <!-- Campo serial del equipo si está marcado -->
+                            <div *ngIf="solicitudForm.get('bingresoEquipo')?.value" class="mt-2 animate-fadein">
+                                <label class="block text-sm font-medium mb-1">
+                                    Serial o Descripción del Equipo / Objeto de Valor <span class="text-red-500 font-bold">*</span>
+                                </label>
+                                <input
+                                    pInputText
+                                    type="text"
+                                    formControlName="sserialEquipo"
+                                    placeholder="Ej: Laptop Dell Serial #CN-0T489-724..."
+                                    class="w-full" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Observaciones de la Visita -->
+                    <div class="col-span-12">
+                        <label class="block text-sm font-medium mb-1">Observaciones / Notas de Recepción</label>
+                        <textarea
+                            pTextarea
+                            rows="3"
+                            formControlName="observaciones"
+                            placeholder="Notas de recepción, número de expediente, recaudos presentados..."
+                            class="w-full"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botón de Envío al Backend SGVTI -->
+            <div class="border-t border-surface-200 dark:border-surface-700 pt-5 mt-5">
+                <div class="flex flex-col sm:flex-row gap-3 justify-end items-center">
+                    <p-button
+                        label="Limpiar"
+                        icon="pi pi-trash"
+                        severity="secondary"
+                        [text]="true"
+                        (onClick)="limpiarTodo()" />
+
+                    <p-button
+                        label="Emitir Solicitud / Turno"
+                        icon="pi pi-check-circle"
+                        severity="primary"
+                        size="large"
+                        [loading]="guardando"
+                        (onClick)="registrarTurno()"
+                        styleClass="w-full sm:w-auto font-bold shadow-md" />
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 
+    Ticket de Comprobante: OCULTO al generar nueva solicitud mediante flag *ngIf="mostrarTicketAlCrear" (false por defecto)
+    El componente y su código se mantienen intactos según las restricciones.
+-->
+<app-sgvti-ticket-dialog
+    *ngIf="mostrarTicketAlCrear"
+    [(visible)]="modalTicketVisible"
+    [turno]="turnoGenerado"
+    (nuevaSolicitud)="onNuevaSolicitudDesdeModal()" />

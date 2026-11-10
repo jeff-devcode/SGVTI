@@ -6,7 +6,7 @@ import { LayoutService } from './layout/service/layout.service';
     selector: 'app-root',
     standalone: true,
     imports: [RouterModule],
-    template: `<router-outlet></router-outlet>`
+    templateUrl: './app.component.html'
 })
 export class AppComponent {
     // Instancia el servicio de layout al arrancar para aplicar el tema

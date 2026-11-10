@@ -14,20 +14,7 @@ import { PasswordChangeModalComponent } from '@/shared/components/password-chang
     selector: 'app-layout',
     standalone: true,
     imports: [CommonModule, AppTopbar, AppSidebar, RouterModule, AppFooter, ToastModule, ConfirmDialogModule, PasswordChangeModalComponent],
-    template: `<div class="layout-wrapper" [ngClass]="containerClass">
-        <app-topbar></app-topbar>
-        <app-sidebar></app-sidebar>
-        <div class="layout-main-container">
-            <div class="layout-main">
-                <router-outlet></router-outlet>
-            </div>
-            <app-footer></app-footer>
-        </div>
-        <div class="layout-mask animate-fadein"></div>
-        <p-toast></p-toast>
-        <p-confirmdialog></p-confirmdialog>
-        <app-password-change-modal></app-password-change-modal>
-    </div> `
+    templateUrl: './app.layout.html'
 })
 export class AppLayout {
     overlayMenuOpenSubscription: Subscription;
