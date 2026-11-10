@@ -19,6 +19,41 @@ using SGVTI.WebApi.Services;
 // Soporte para timestamp without time zone en PostgreSQL con Npgsql
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
+// =========================================================================
+// 0. Carga automática de Variables de Entorno desde archivo .env (si existe)
+// =========================================================================
+var envCandidates = new[]
+{
+    Path.Combine(Directory.GetCurrentDirectory(), ".env"),
+    Path.Combine(AppContext.BaseDirectory, ".env"),
+    Path.Combine(Directory.GetCurrentDirectory(), "Backend", "TestProject", ".env")
+};
+
+foreach (var envFile in envCandidates)
+{
+    if (File.Exists(envFile))
+    {
+        foreach (var line in File.ReadAllLines(envFile))
+        {
+            var trimmed = line.Trim();
+            if (string.IsNullOrWhiteSpace(trimmed) || trimmed.StartsWith("#")) continue;
+            var parts = trimmed.Split('=', 2);
+            if (parts.Length == 2)
+            {
+                var key = parts[0].Trim();
+                var value = parts[1].Trim();
+                if ((value.StartsWith("\"") && value.EndsWith("\"")) ||
+                    (value.StartsWith("'") && value.EndsWith("'")))
+                {
+                    value = value[1..^1];
+                }
+                Environment.SetEnvironmentVariable(key, value);
+            }
+        }
+        break;
+    }
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // =========================================================================

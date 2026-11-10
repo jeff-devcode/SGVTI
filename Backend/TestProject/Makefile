@@ -107,8 +107,8 @@ deploy-remote: publish
 	ssh -t $(SERVER_SSH) "sudo systemctl stop $(SERVICE) && \
 	                      sudo mkdir -p $(REMOTE_DIR)/publish && \
 	                      sudo chown -R \$$(whoami):\$$(whoami) $(REMOTE_DIR)/publish"
-	@echo "$(CYAN)▶ [2/3] Sincronizando binarios vía rsync...$(NC)"
-	rsync -avz --delete $(LOCAL_PUB)/ $(SERVER_SSH):$(REMOTE_DIR)/publish/
+	@echo "$(CYAN)▶ [2/3] Sincronizando binarios vía rsync (preservando .env del servidor)...$(NC)"
+	rsync -avz --delete --exclude '.env' $(LOCAL_PUB)/ $(SERVER_SSH):$(REMOTE_DIR)/publish/
 	@echo "$(CYAN)▶ [3/3] Restaurando permisos a www-data e iniciando servicio...$(NC)"
 	ssh -t $(SERVER_SSH) "sudo chown -R www-data:www-data $(REMOTE_DIR)/publish && \
 	                      sudo chmod -R 755 $(REMOTE_DIR)/publish && \
