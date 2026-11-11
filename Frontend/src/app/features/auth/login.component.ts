@@ -1,6 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { PasswordModule } from 'primeng/password';
@@ -9,7 +9,7 @@ import { SelectModule } from 'primeng/select';
 import { CommonModule } from '@angular/common';
 import { MessageService } from 'primeng/api';
 import { AuthService } from '@/core/auth/auth.service';
-import { LoginDto } from '@/core/models/auth.model';
+import { LoginDto, AuthResponseDto } from '@/core/models/auth.model';
 import { getApiErrorMessage } from '@/core/http/error.util';
 
 @Component({
@@ -27,7 +27,7 @@ import { getApiErrorMessage } from '@/core/http/error.util';
     ],
     templateUrl: './login.component.html'
 })
-export class SgvtiLoginComponent {
+export class SgvtiLoginComponent implements OnInit {
     snacionalidad: string = '';
     ncedulaIdentStr: string = '';
     password: string = '';
@@ -43,9 +43,20 @@ export class SgvtiLoginComponent {
 
     constructor(
         private router: Router,
+        private route: ActivatedRoute,
         private authService: AuthService,
         private messageService: MessageService
     ) {}
+
+    ngOnInit(): void {
+        if (this.route.snapshot.queryParamMap.get('seguridadConfigurada') === 'true') {
+            this.messageService.add({
+                severity: 'success',
+                summary: 'Configuración completada',
+                detail: 'Sus preguntas de seguridad fueron registradas. Inicie sesión nuevamente para habilitar el acceso al sistema.'
+            });
+        }
+    }
 
     onCedulaInput(event: Event): void {
         const input = event.target as HTMLInputElement;
@@ -81,16 +92,11 @@ export class SgvtiLoginComponent {
 
         this.cargando = true;
         this.authService.login(dto).subscribe({
-            next: (res) => {
+            next: res => {
                 this.cargando = false;
-                this.messageService.add({
-                    severity: 'success',
-                    summary: 'Bienvenido',
-                    detail: res.mensaje || 'Autenticación exitosa'
-                });
-                this.navegarSegunRol();
+                this.navegarSegunRol(res);
             },
-            error: (err) => {
+            error: err => {
                 this.cargando = false;
                 // Mostrar "detail" del ProblemDetails si existe
                 this.mensajeError = getApiErrorMessage(err, 'No fue posible iniciar sesión. Verifique sus credenciales.');
@@ -98,7 +104,22 @@ export class SgvtiLoginComponent {
         });
     }
 
-    private navegarSegunRol(): void {
+    private navegarSegunRol(res: AuthResponseDto): void {
+        if (res.requiereConfigurarPreguntasSeguridad) {
+            this.messageService.add({
+                severity: 'warn',
+                summary: 'Configuración de seguridad requerida',
+                detail: res.mensaje || 'Debe configurar sus preguntas de seguridad para habilitar el acceso a los módulos del sistema.'
+            });
+            this.router.navigate(['/sgvti/seguridad'], { queryParams: { requerido: 'true' } });
+            return;
+        }
+
+        this.messageService.add({
+            severity: 'success',
+            summary: 'Bienvenido',
+            detail: res.mensaje || 'Autenticación exitosa'
+        });
         this.router.navigate(['/sgvti/dashboard']);
     }
 }

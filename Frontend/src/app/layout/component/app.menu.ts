@@ -15,9 +15,10 @@ export class AppMenu {
     model: MenuItem[] = [];
 
     constructor(public authService: AuthService) {
-        // El menú se reconstruye únicamente cuando cambia la sesión.
+        // El menú se reconstruye cuando cambia la sesión o la exhortación de seguridad.
         effect(() => {
             this.authService.currentUser();
+            this.authService.mustConfigureSecurityQuestions();
             this.construirMenu();
         });
     }
@@ -78,6 +79,15 @@ export class AppMenu {
             });
         }
 
+        // Catálogo maestro de preguntas de seguridad: exclusivo del Administrador
+        if (rol === 'administrador') {
+            gestionItems.push({
+                label: 'Catálogo de Preguntas',
+                icon: 'pi pi-fw pi-shield',
+                routerLink: ['/sgvti/seguridad/catalogo']
+            });
+        }
+
         const menu: MenuItem[] = [
             {
                 label: 'Atención & Solicitudes',
@@ -95,6 +105,11 @@ export class AppMenu {
         menu.push({
             label: 'Cuenta & Sesión',
             items: [
+                {
+                    label: 'Preguntas de Seguridad',
+                    icon: 'pi pi-fw pi-shield',
+                    routerLink: ['/sgvti/seguridad']
+                },
                 {
                     label: 'Cambiar contraseña',
                     icon: 'pi pi-fw pi-key',

@@ -24,7 +24,11 @@ export class PasswordChangeModalComponent {
     private readonly url = signal(this.router.url);
 
     readonly visible = computed(
-        () => this.authService.mustChangePassword() && !this.url().includes('cambiar-contrasena')
+        () =>
+            this.authService.mustChangePassword() &&
+            !this.authService.mustConfigureSecurityQuestions() &&
+            !this.url().includes('cambiar-contrasena') &&
+            !this.url().includes('seguridad')
     );
 
     constructor() {

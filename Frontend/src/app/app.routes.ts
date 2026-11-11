@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { AppLayout } from './layout/component/app.layout';
 import { authGuard, roleGuard } from './core/auth/role.guard';
+import { preguntasSeguridadGuard } from './core/auth/security-questions.guard';
 
 export const appRoutes: Routes = [
     { path: '', redirectTo: 'sgvti/login', pathMatch: 'full' },
@@ -11,7 +12,7 @@ export const appRoutes: Routes = [
     {
         path: 'sgvti',
         component: AppLayout,
-        canActivate: [authGuard],
+        canActivate: [authGuard, preguntasSeguridadGuard],
         children: [
             {
                 path: 'dashboard',
@@ -22,6 +23,18 @@ export const appRoutes: Routes = [
                 path: 'cambiar-contrasena',
                 loadComponent: () =>
                     import('./features/auth/cambiar-contrasena.component').then(m => m.SgvtiCambiarContrasenaComponent)
+            },
+            {
+                path: 'seguridad/catalogo',
+                loadComponent: () =>
+                    import('./features/seguridad/catalogo-preguntas/catalogo-preguntas.component').then(m => m.SgvtiCatalogoPreguntasComponent),
+                canActivate: [roleGuard],
+                data: { roles: ['Administrador'] }
+            },
+            {
+                path: 'seguridad',
+                loadComponent: () =>
+                    import('./features/seguridad/mis-preguntas-seguridad.component').then(m => m.SgvtiMisPreguntasSeguridadComponent)
             },
             {
                 path: 'solicitudes/nueva',

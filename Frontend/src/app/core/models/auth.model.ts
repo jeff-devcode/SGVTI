@@ -17,6 +17,10 @@ export interface AuthResponseDto {
     tokenType?: string;
     expiresInSeconds?: number | string;
     funcionario?: PgFuncionarioResponseDto;
+    /** Indica que el funcionario debe configurar sus preguntas de seguridad */
+    requiereConfigurarPreguntasSeguridad?: boolean;
+    /** Cantidad de preguntas de seguridad configuradas al momento del login */
+    totalPreguntasSeguridadConfiguradas?: number;
 }
 
 export interface ChangePasswordDto {

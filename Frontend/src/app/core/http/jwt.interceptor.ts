@@ -22,8 +22,33 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
                 // Mantiene sincronizados el storage y los signals de sesión.
                 authService.clearSession();
                 router.navigate(['/sgvti/login'], { queryParams: { expired: 'true' } });
+                return throwError(() => error);
             }
+
+            // El middleware del backend bloquea los módulos operativos hasta que el
+            // funcionario configure sus preguntas de seguridad. Se replica el estado
+            // en el cliente y se redirige a la pantalla de configuración.
+            if (error.status === 403 && esBloqueoPorPreguntasSeguridad(error)) {
+                authService.marcarPreguntasSeguridadPendientes();
+
+                if (!/^\/sgvti\/seguridad(?:\/|\?|$)/.test(router.url)) {
+                    router.navigate(['/sgvti/seguridad'], { queryParams: { requerido: 'true' } });
+                }
+            }
+
             return throwError(() => error);
         })
     );
 };
+
+function esBloqueoPorPreguntasSeguridad(error: HttpErrorResponse): boolean {
+    const cuerpo = error.error;
+    if (!cuerpo || typeof cuerpo !== 'object') {
+        return false;
+    }
+
+    return (
+        cuerpo.codigo === 'PREGUNTAS_SEGURIDAD_REQUERIDAS' ||
+        cuerpo.requiereConfigurarPreguntasSeguridad === true
+    );
+}

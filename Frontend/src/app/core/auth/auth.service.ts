@@ -11,6 +11,7 @@ export type RolUsuario = 'Administrador' | 'Coordinador' | 'Receptor' | 'Funcion
 const STORAGE_KEY_TOKEN = 'sgvti_token';
 const STORAGE_KEY_SESION = 'sgvti_sesion_actual';
 const STORAGE_KEY_PASSWORD_CHANGE_REQUIRED = 'sgvti_cambio_contrasena_requerido';
+const STORAGE_KEY_SECURITY_QUESTIONS_REQUIRED = 'sgvti_preguntas_seguridad_requeridas';
 
 /**
  * Estado de autenticación de la aplicación.
@@ -28,6 +29,7 @@ export class AuthService {
     readonly token = signal<string | null>(this.cargarTokenInicial());
     readonly currentUser = signal<PgFuncionarioResponseDto | null>(this.cargarSesionInicial());
     readonly mustChangePassword = signal<boolean>(this.cargarCambioContrasenaRequerido());
+    readonly mustConfigureSecurityQuestions = signal<boolean>(this.cargarPreguntasSeguridadRequeridas());
 
     readonly isAuthenticated = computed(() => !!this.token() && !!this.currentUser());
     readonly userRole = computed(() => this.currentUser()?.nombreRol || null);
@@ -62,6 +64,7 @@ export class AuthService {
                     this.establecerCambioContrasenaRequerido(
                         dto.password === AuthService.DEFAULT_RESET_PASSWORD
                     );
+                    this.establecerPreguntasSeguridadRequeridas(!!res.requiereConfigurarPreguntasSeguridad);
                 }
             })
         );
@@ -88,6 +91,22 @@ export class AuthService {
         );
     }
 
+    /**
+     * Marca que el funcionario debe configurar sus preguntas de seguridad.
+     * Lo invoca el interceptor cuando el backend bloquea una operación
+     * con el código PREGUNTAS_SEGURIDAD_REQUERIDAS.
+     */
+    marcarPreguntasSeguridadPendientes(): void {
+        this.establecerPreguntasSeguridadRequeridas(true);
+    }
+
+    /**
+     * Marca la configuración de preguntas de seguridad como completada.
+     */
+    marcarPreguntasSeguridadConfiguradas(): void {
+        this.establecerPreguntasSeguridadRequeridas(false);
+    }
+
     establecerSesion(token: string, funcionario: PgFuncionarioResponseDto | null): void {
         this.token.set(token);
         this.currentUser.set(funcionario);
@@ -110,6 +129,7 @@ export class AuthService {
         this.token.set(null);
         this.currentUser.set(null);
         this.establecerCambioContrasenaRequerido(false);
+        this.establecerPreguntasSeguridadRequeridas(false);
 
         if (this.tieneStorage()) {
             localStorage.removeItem(STORAGE_KEY_TOKEN);
@@ -155,6 +175,24 @@ export class AuthService {
             localStorage.setItem(STORAGE_KEY_PASSWORD_CHANGE_REQUIRED, 'true');
         } else {
             localStorage.removeItem(STORAGE_KEY_PASSWORD_CHANGE_REQUIRED);
+        }
+    }
+
+    private cargarPreguntasSeguridadRequeridas(): boolean {
+        return this.tieneStorage()
+            ? localStorage.getItem(STORAGE_KEY_SECURITY_QUESTIONS_REQUIRED) === 'true'
+            : false;
+    }
+
+    private establecerPreguntasSeguridadRequeridas(requerido: boolean): void {
+        this.mustConfigureSecurityQuestions.set(requerido);
+
+        if (!this.tieneStorage()) return;
+
+        if (requerido) {
+            localStorage.setItem(STORAGE_KEY_SECURITY_QUESTIONS_REQUIRED, 'true');
+        } else {
+            localStorage.removeItem(STORAGE_KEY_SECURITY_QUESTIONS_REQUIRED);
         }
     }
 
