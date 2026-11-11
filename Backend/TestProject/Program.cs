@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using SGVTI.Application.UseCases.Auth;
 using SGVTI.Application.UseCases.EstadosTurno;
 using SGVTI.Application.UseCases.Funcionarios;
+using SGVTI.Application.UseCases.PreguntasSeguridad;
 using SGVTI.Application.UseCases.Profile;
 using SGVTI.Application.UseCases.Roles;
 using SGVTI.Application.UseCases.Salas;
@@ -96,6 +97,8 @@ builder.Services.AddSingleton<IPasswordHashService, PasswordHashService>();
 builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
+builder.Services.AddScoped<IPreguntaSeguridadService, PreguntaSeguridadService>();
+builder.Services.AddScoped<IFuncionarioPreguntaSeguridadService, FuncionarioPreguntaSeguridadService>();
 
 // =========================================================================
 // 4. Configuración de CORS
@@ -148,6 +151,7 @@ if (!string.IsNullOrEmpty(pathBase))
 app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
 app.UseCors("AllowAll");
 app.UseMiddleware<JwtAuthenticationMiddleware>();
+app.UseMiddleware<ExhortacionPreguntasSeguridadMiddleware>();
 app.UseAuthorization();
 
 // Documentación interactiva Swagger y Scalar activa en WebApi

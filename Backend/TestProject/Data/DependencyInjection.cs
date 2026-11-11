@@ -25,6 +25,8 @@ public static class DependencyInjection
         services.AddScoped<ITipoAtencionRepository, TipoAtencionRepository>();
         services.AddScoped<IEstadoTurnoRepository, EstadoTurnoRepository>();
         services.AddScoped<IRolRepository, RolRepository>();
+        services.AddScoped<IPreguntaSeguridadRepository, PreguntaSeguridadRepository>();
+        services.AddScoped<IFuncionarioPreguntaSeguridadRepository, FuncionarioPreguntaSeguridadRepository>();
 
         return services;
     }

@@ -241,6 +241,24 @@ Todas las rutas operan bajo el prefijo base `/sgvti/api`:
 | `GET` | `/visitas/visitante/{visitanteId}` | Historial de visitas de un ciudadano. |
 | `POST` | `/visitas` | Registra el ingreso de un visitante con trámite y receptor. |
 
+### Preguntas de Seguridad (Catálogo Maestro)
+| Método | Endpoint | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/preguntasseguridad` | Lista preguntas maestras (filtro opcional por `soloActivas`). |
+| `GET` | `/preguntasseguridad/{id}` | Consulta una pregunta de seguridad por ID. |
+| `POST` | `/preguntasseguridad` | Crea una nueva pregunta maestra (**Solo Administradores**). |
+| `PUT` | `/preguntasseguridad/{id}` | Modifica una pregunta maestra (**Solo Administradores**). |
+| `PATCH` | `/preguntasseguridad/{id}/estado` | Habilita o deshabilita una pregunta maestra (**Solo Administradores**). |
+| `DELETE` | `/preguntasseguridad/{id}` | Desactiva (soft-delete) una pregunta maestra (**Solo Administradores**). |
+
+### Asignación de Seguridad del Funcionario
+| Método | Endpoint | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/seguridad/estado` | Verifica si el funcionario tiene preguntas configuradas o debe configurarlas. |
+| `GET` | `/seguridad/mis-preguntas` | Lista las preguntas configuradas del funcionario logueado (sin exponer respuestas). |
+| `POST` | `/seguridad/mis-preguntas` | Registra/actualiza el lote de preguntas (máx 6, único). |
+| `POST` | `/seguridad/validar-respuesta` | Valida una respuesta de seguridad en flujos de recuperación. |
+
 ### Turnos y Pantalla Pública
 | Método | Endpoint | Descripción |
 | :--- | :--- | :--- |

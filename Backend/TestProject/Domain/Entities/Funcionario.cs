@@ -72,6 +72,7 @@ public class Funcionario : IAuditableEntity
     public virtual ICollection<Turno> Turnos { get; set; } = new List<Turno>();
     public virtual ICollection<Visita> VisitasReceptor { get; set; } = new List<Visita>();
     public virtual ICollection<HistorialTurno> HistorialTurnos { get; set; } = new List<HistorialTurno>();
+    public virtual ICollection<FuncionarioPreguntaSeguridad> PreguntasSeguridad { get; set; } = new List<FuncionarioPreguntaSeguridad>();
 
     // Propiedades calculadas de conveniencia
     [NotMapped]

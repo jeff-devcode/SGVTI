@@ -30,6 +30,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<Visita> Visitas => Set<Visita>();
     public DbSet<Turno> Turnos => Set<Turno>();
     public DbSet<HistorialTurno> HistorialTurnos => Set<HistorialTurno>();
+    public DbSet<PreguntaSeguridad> PreguntasSeguridad => Set<PreguntaSeguridad>();
+    public DbSet<FuncionarioPreguntaSeguridad> FuncionarioPreguntasSeguridad => Set<FuncionarioPreguntaSeguridad>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -163,6 +165,53 @@ public class ApplicationDbContext : DbContext
                   .WithMany(p => p.HistorialTurnos)
                   .HasForeignKey(d => d.FuncionarioId)
                   .HasConstraintName("historial_turnos_funcionarios")
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // 11. preguntas_seg
+        modelBuilder.Entity<PreguntaSeguridad>(entity =>
+        {
+            entity.ToTable("preguntas_seg", SchemaName);
+            entity.HasKey(e => e.IdPreguntaSeg);
+            entity.Property(e => e.IdPreguntaSeg).HasColumnName("id_preguntaseg");
+            entity.Property(e => e.Sdescripcion).HasColumnName("sdescripcion").IsRequired();
+            entity.Property(e => e.Benabled).HasColumnName("benabled").HasDefaultValue(true);
+            entity.Property(e => e.NusuarioCreacion).HasColumnName("nusuario_creacion");
+            entity.Property(e => e.DfechaCreacion).HasColumnName("dfecha_creacion");
+            entity.Property(e => e.NusuarioActualizacion).HasColumnName("nusuario_actualizacion");
+            entity.Property(e => e.DfechaActualizacion).HasColumnName("dfecha_actualizacion");
+        });
+
+        // 12. funcionario_pseguridad
+        modelBuilder.Entity<FuncionarioPreguntaSeguridad>(entity =>
+        {
+            entity.ToTable("funcionario_pseguridad", SchemaName);
+            entity.HasKey(e => e.IdFpseguridad);
+            entity.Property(e => e.IdFpseguridad).HasColumnName("id_fpseguridad");
+            entity.Property(e => e.IdFuncionario).HasColumnName("id_funcionario");
+            entity.Property(e => e.IdPreguntaSeg).HasColumnName("id_preguntaseg");
+            entity.Property(e => e.DfechaReg).HasColumnName("dfecha_reg");
+            entity.Property(e => e.Srespuesta).HasColumnName("srespuesta").IsRequired();
+            entity.Property(e => e.NusuarioCreacion).HasColumnName("nusuario_creacion");
+            entity.Property(e => e.DfechaCreacion).HasColumnName("dfecha_creacion");
+            entity.Property(e => e.NusuarioActualizacion).HasColumnName("nusuario_actualizacion");
+            entity.Property(e => e.DfechaActualizacion).HasColumnName("dfecha_actualizacion");
+
+            // Índice único uq_funcionario_pregunta (id_funcionario, id_preguntaseg)
+            entity.HasIndex(e => new { e.IdFuncionario, e.IdPreguntaSeg })
+                  .IsUnique()
+                  .HasDatabaseName("uq_funcionario_pregunta");
+
+            entity.HasOne(d => d.Funcionario)
+                  .WithMany(p => p.PreguntasSeguridad)
+                  .HasForeignKey(d => d.IdFuncionario)
+                  .HasConstraintName("funcionario_pseguridad_funcionario_fkey")
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(d => d.PreguntaSeguridad)
+                  .WithMany(p => p.FuncionarioPreguntas)
+                  .HasForeignKey(d => d.IdPreguntaSeg)
+                  .HasConstraintName("funcionario_pseguridad_preguntas_seg_fkey")
                   .OnDelete(DeleteBehavior.Restrict);
         });
     }

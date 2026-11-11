@@ -10,5 +10,7 @@ public class AuthResponseDto
     public string TokenType { get; set; } = "Bearer";
     public int ExpiresInSeconds { get; set; }
     public FuncionarioResponseDto Funcionario { get; set; } = null!;
+    public bool RequiereConfigurarPreguntasSeguridad { get; set; }
+    public int TotalPreguntasSeguridadConfiguradas { get; set; }
 }
 

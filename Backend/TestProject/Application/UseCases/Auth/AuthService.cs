@@ -12,19 +12,22 @@ public class AuthService : IAuthService
     private readonly ISalaRepository _salaRepository;
     private readonly IPasswordHashService _passwordHashService;
     private readonly ITokenService _tokenService;
+    private readonly IFuncionarioPreguntaSeguridadRepository _funcionarioPreguntasRepo;
 
     public AuthService(
         IFuncionarioRepository repository,
         IRolRepository rolRepository,
         ISalaRepository salaRepository,
         IPasswordHashService passwordHashService,
-        ITokenService tokenService)
+        ITokenService tokenService,
+        IFuncionarioPreguntaSeguridadRepository funcionarioPreguntasRepo)
     {
         _repository = repository;
         _rolRepository = rolRepository;
         _salaRepository = salaRepository;
         _passwordHashService = passwordHashService;
         _tokenService = tokenService;
+        _funcionarioPreguntasRepo = funcionarioPreguntasRepo;
     }
 
     public async Task<AuthResponseDto> RegisterAsync(RegisterFuncionarioDto dto, CancellationToken cancellationToken = default)
@@ -68,16 +71,18 @@ public class AuthService : IAuthService
         await _repository.SaveChangesAsync(cancellationToken);
 
         var nuevo = await _repository.GetByIdWithDetailsAsync(funcionario.IdFuncionario, cancellationToken);
-        var token = _tokenService.GenerateToken(nuevo ?? funcionario, out var expiresInSeconds);
+        var token = _tokenService.GenerateToken(nuevo ?? funcionario, out var expiresInSeconds, requierePreguntasSeguridad: true);
 
         return new AuthResponseDto
         {
             Success = true,
-            Mensaje = "Funcionario registrado exitosamente.",
+            Mensaje = "Funcionario registrado exitosamente. Debe configurar sus preguntas de seguridad al iniciar sesión.",
             Token = token,
             TokenType = "Bearer",
             ExpiresInSeconds = expiresInSeconds,
-            Funcionario = MapToDto(nuevo ?? funcionario)
+            Funcionario = MapToDto(nuevo ?? funcionario),
+            RequiereConfigurarPreguntasSeguridad = true,
+            TotalPreguntasSeguridadConfiguradas = 0
         };
     }
 
@@ -97,16 +102,24 @@ public class AuthService : IAuthService
             return null;
         }
 
-        var token = _tokenService.GenerateToken(funcionario, out var expiresInSeconds);
+        // Verificación de exhortación de preguntas de seguridad
+        var preguntasCount = await _funcionarioPreguntasRepo.CountByFuncionarioIdAsync(funcionario.IdFuncionario, cancellationToken);
+        var requierePreguntas = preguntasCount == 0;
+
+        var token = _tokenService.GenerateToken(funcionario, out var expiresInSeconds, requierePreguntas);
 
         return new AuthResponseDto
         {
             Success = true,
-            Mensaje = "Autenticación exitosa.",
+            Mensaje = requierePreguntas
+                ? "Autenticación exitosa. Exhortación de seguridad: Debe configurar sus preguntas de seguridad para habilitar el acceso total."
+                : "Autenticación exitosa.",
             Token = token,
             TokenType = "Bearer",
             ExpiresInSeconds = expiresInSeconds,
-            Funcionario = MapToDto(funcionario)
+            Funcionario = MapToDto(funcionario),
+            RequiereConfigurarPreguntasSeguridad = requierePreguntas,
+            TotalPreguntasSeguridadConfiguradas = preguntasCount
         };
     }
 

@@ -25,7 +25,7 @@ public class JwtTokenService : ITokenService
         _keyBytes = Encoding.UTF8.GetBytes(secret);
     }
 
-    public string GenerateToken(Funcionario funcionario, out int expiresInSeconds)
+    public string GenerateToken(Funcionario funcionario, out int expiresInSeconds, bool requierePreguntasSeguridad = false)
     {
         var now = DateTimeOffset.UtcNow;
         var exp = now.AddHours(_expirationHours);
@@ -46,6 +46,7 @@ public class JwtTokenService : ITokenService
             { "rol", funcionario.Rol?.Sdescripcion ?? string.Empty },
             { "rol_id", funcionario.RolId },
             { "sala_id", funcionario.SalaId },
+            { "requiere_preguntas_seg", requierePreguntasSeguridad },
             { "iss", _issuer },
             { "aud", _audience },
             { "iat", now.ToUnixTimeSeconds() },
@@ -132,6 +133,13 @@ public class JwtTokenService : ITokenService
                     ? salaId.GetInt32().ToString() 
                     : salaId.GetString();
                 if (!string.IsNullOrWhiteSpace(val)) claims.Add(new Claim("sala_id", val));
+            }
+
+            if (root.TryGetProperty("requiere_preguntas_seg", out var reqPreg))
+            {
+                var boolVal = reqPreg.ValueKind == JsonValueKind.True ||
+                              (reqPreg.ValueKind == JsonValueKind.String && string.Equals(reqPreg.GetString(), "true", StringComparison.OrdinalIgnoreCase));
+                claims.Add(new Claim("requiere_preguntas_seg", boolVal.ToString().ToLowerInvariant()));
             }
 
             var identity = new ClaimsIdentity(claims, "Bearer");
