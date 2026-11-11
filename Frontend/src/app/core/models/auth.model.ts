@@ -30,3 +30,57 @@ export interface ChangePasswordDto {
     confirmNewPassword: string;
 }
 
+/** Usuario recordado en el navegador para autocompletar el login */
+export interface UsuarioRecordado {
+    snacionalidad: string;
+    ncedulaIdent: number;
+}
+
+// =========================================================================
+// Recuperación de contraseña mediante preguntas de seguridad
+// =========================================================================
+
+export interface SolicitarRecuperacionDto {
+    snacionalidad: string;
+    ncedulaIdent: number;
+}
+
+export interface PreguntaRecuperacionDto {
+    idPreguntaSeg: number;
+    sdescripcion: string;
+}
+
+export interface PreguntasRecuperacionResponseDto {
+    tienePreguntasConfiguradas: boolean;
+    totalPreguntas: number;
+    preguntas: PreguntaRecuperacionDto[];
+    mensaje: string;
+}
+
+export interface RespuestaRecuperacionItemDto {
+    idPreguntaSeg: number;
+    respuesta: string;
+}
+
+export interface ValidarRespuestasRecuperacionDto extends SolicitarRecuperacionDto {
+    respuestas: RespuestaRecuperacionItemDto[];
+}
+
+export interface ValidacionRespuestasResponseDto {
+    success: boolean;
+    mensaje: string;
+    tokenRecuperacion: string;
+    expiraEnSegundos: number;
+}
+
+export interface RestablecerPasswordRecuperacionDto {
+    tokenRecuperacion: string;
+    newPassword: string;
+    confirmNewPassword: string;
+}
+
+export interface RecuperacionPasswordResultDto {
+    success: boolean;
+    mensaje: string;
+}
+

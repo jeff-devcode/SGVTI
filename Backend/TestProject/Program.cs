@@ -93,9 +93,11 @@ builder.Services.AddScoped<IVisitaService, VisitaService>();
 builder.Services.AddScoped<ITurnoService, TurnoService>();
 
 // Servicios de Seguridad, Autenticación y Perfil
+builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<IPasswordHashService, PasswordHashService>();
 builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IPasswordRecoveryService, PasswordRecoveryService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IPreguntaSeguridadService, PreguntaSeguridadService>();
 builder.Services.AddScoped<IFuncionarioPreguntaSeguridadService, FuncionarioPreguntaSeguridadService>();

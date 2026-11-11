@@ -8,9 +8,11 @@ import { CheckboxModule } from 'primeng/checkbox';
 import { SelectModule } from 'primeng/select';
 import { CommonModule } from '@angular/common';
 import { MessageService } from 'primeng/api';
+import { ToastModule } from 'primeng/toast';
 import { AuthService } from '@/core/auth/auth.service';
-import { LoginDto, AuthResponseDto } from '@/core/models/auth.model';
+import { LoginDto, AuthResponseDto, UsuarioRecordado } from '@/core/models/auth.model';
 import { getApiErrorMessage } from '@/core/http/error.util';
+import { RecuperarContrasenaDialogComponent } from './recuperar-contrasena-dialog/recuperar-contrasena-dialog.component';
 
 @Component({
     selector: 'app-sgvti-login',
@@ -23,7 +25,9 @@ import { getApiErrorMessage } from '@/core/http/error.util';
         InputTextModule,
         PasswordModule,
         CheckboxModule,
-        SelectModule
+        SelectModule,
+        ToastModule,
+        RecuperarContrasenaDialogComponent
     ],
     templateUrl: './login.component.html'
 })
@@ -34,6 +38,7 @@ export class SgvtiLoginComponent implements OnInit {
     checked: boolean = false;
     cargando: boolean = false;
     mensajeError: string | null = null;
+    modalRecuperacionVisible: boolean = false;
 
     opcionesNacionalidad = [
         { label: 'V', value: 'V' },
@@ -49,6 +54,13 @@ export class SgvtiLoginComponent implements OnInit {
     ) {}
 
     ngOnInit(): void {
+        const usuarioRecordado = this.authService.rememberedUser();
+        if (usuarioRecordado) {
+            this.snacionalidad = usuarioRecordado.snacionalidad;
+            this.ncedulaIdentStr = String(usuarioRecordado.ncedulaIdent);
+            this.checked = true;
+        }
+
         if (this.route.snapshot.queryParamMap.get('seguridadConfigurada') === 'true') {
             this.messageService.add({
                 severity: 'success',
@@ -56,6 +68,17 @@ export class SgvtiLoginComponent implements OnInit {
                 detail: 'Sus preguntas de seguridad fueron registradas. Inicie sesión nuevamente para habilitar el acceso al sistema.'
             });
         }
+    }
+
+    abrirRecuperacion(): void {
+        this.mensajeError = null;
+        this.modalRecuperacionVisible = true;
+    }
+
+    onPasswordRestablecida(usuario: UsuarioRecordado): void {
+        this.snacionalidad = usuario.snacionalidad;
+        this.ncedulaIdentStr = String(usuario.ncedulaIdent);
+        this.password = '';
     }
 
     onCedulaInput(event: Event): void {
@@ -94,6 +117,11 @@ export class SgvtiLoginComponent implements OnInit {
         this.authService.login(dto).subscribe({
             next: res => {
                 this.cargando = false;
+                if (this.checked) {
+                    this.authService.recordarUsuario(dto);
+                } else {
+                    this.authService.olvidarUsuario();
+                }
                 this.navegarSegunRol(res);
             },
             error: err => {

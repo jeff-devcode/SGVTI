@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AuthResponseDto, ChangePasswordDto, LoginDto } from '../models/auth.model';
+import { AuthResponseDto, ChangePasswordDto, LoginDto, PreguntasRecuperacionResponseDto, RecuperacionPasswordResultDto, RestablecerPasswordRecuperacionDto, SolicitarRecuperacionDto, UsuarioRecordado, ValidacionRespuestasResponseDto, ValidarRespuestasRecuperacionDto } from '../models/auth.model';
 import { PgFuncionarioResponseDto, RegisterFuncionarioDto } from '../models/funcionario.model';
 
 export type RolUsuario = 'Administrador' | 'Coordinador' | 'Receptor' | 'Funcionario' | string;
@@ -12,6 +12,7 @@ const STORAGE_KEY_TOKEN = 'sgvti_token';
 const STORAGE_KEY_SESION = 'sgvti_sesion_actual';
 const STORAGE_KEY_PASSWORD_CHANGE_REQUIRED = 'sgvti_cambio_contrasena_requerido';
 const STORAGE_KEY_SECURITY_QUESTIONS_REQUIRED = 'sgvti_preguntas_seguridad_requeridas';
+const STORAGE_KEY_REMEMBERED_USER = 'sgvti_usuario_recordado';
 
 /**
  * Estado de autenticación de la aplicación.
@@ -30,6 +31,7 @@ export class AuthService {
     readonly currentUser = signal<PgFuncionarioResponseDto | null>(this.cargarSesionInicial());
     readonly mustChangePassword = signal<boolean>(this.cargarCambioContrasenaRequerido());
     readonly mustConfigureSecurityQuestions = signal<boolean>(this.cargarPreguntasSeguridadRequeridas());
+    readonly rememberedUser = signal<UsuarioRecordado | null>(this.cargarUsuarioRecordado());
 
     readonly isAuthenticated = computed(() => !!this.token() && !!this.currentUser());
     readonly userRole = computed(() => this.currentUser()?.nombreRol || null);
@@ -105,6 +107,58 @@ export class AuthService {
      */
     marcarPreguntasSeguridadConfiguradas(): void {
         this.establecerPreguntasSeguridadRequeridas(false);
+    }
+
+    /**
+     * Guarda la cédula del usuario en el navegador para autocompletar el login
+     * cuando el usuario marca "Recordarme".
+     */
+    recordarUsuario(dto: LoginDto): void {
+        const usuario: UsuarioRecordado = {
+            snacionalidad: (dto.snacionalidad || 'V').toUpperCase(),
+            ncedulaIdent: Number(dto.ncedulaIdent)
+        };
+
+        this.rememberedUser.set(usuario);
+
+        if (this.tieneStorage()) {
+            localStorage.setItem(STORAGE_KEY_REMEMBERED_USER, JSON.stringify(usuario));
+        }
+    }
+
+    /**
+     * Elimina la cédula recordada del navegador.
+     */
+    olvidarUsuario(): void {
+        this.rememberedUser.set(null);
+
+        if (this.tieneStorage()) {
+            localStorage.removeItem(STORAGE_KEY_REMEMBERED_USER);
+        }
+    }
+
+    /**
+     * POST /Auth/recuperacion/preguntas
+     * Obtiene las preguntas de seguridad configuradas para iniciar la recuperación.
+     */
+    obtenerPreguntasRecuperacion(dto: SolicitarRecuperacionDto): Observable<PreguntasRecuperacionResponseDto> {
+        return this.http.post<PreguntasRecuperacionResponseDto>(`${this.baseUrl}/Auth/recuperacion/preguntas`, dto);
+    }
+
+    /**
+     * POST /Auth/recuperacion/validar
+     * Valida las respuestas de las 2 preguntas aleatorias y devuelve un token temporal.
+     */
+    validarRespuestasRecuperacion(dto: ValidarRespuestasRecuperacionDto): Observable<ValidacionRespuestasResponseDto> {
+        return this.http.post<ValidacionRespuestasResponseDto>(`${this.baseUrl}/Auth/recuperacion/validar`, dto);
+    }
+
+    /**
+     * POST /Auth/recuperacion/restablecer
+     * Restablece la contraseña usando el token emitido tras validar las respuestas.
+     */
+    restablecerPasswordRecuperacion(dto: RestablecerPasswordRecuperacionDto): Observable<RecuperacionPasswordResultDto> {
+        return this.http.post<RecuperacionPasswordResultDto>(`${this.baseUrl}/Auth/recuperacion/restablecer`, dto);
     }
 
     establecerSesion(token: string, funcionario: PgFuncionarioResponseDto | null): void {
@@ -193,6 +247,25 @@ export class AuthService {
             localStorage.setItem(STORAGE_KEY_SECURITY_QUESTIONS_REQUIRED, 'true');
         } else {
             localStorage.removeItem(STORAGE_KEY_SECURITY_QUESTIONS_REQUIRED);
+        }
+    }
+
+    private cargarUsuarioRecordado(): UsuarioRecordado | null {
+        if (!this.tieneStorage()) return null;
+
+        const raw = localStorage.getItem(STORAGE_KEY_REMEMBERED_USER);
+        if (!raw) return null;
+
+        try {
+            const usuario = JSON.parse(raw) as UsuarioRecordado;
+            if (!usuario?.ncedulaIdent) return null;
+            return {
+                snacionalidad: usuario.snacionalidad || 'V',
+                ncedulaIdent: Number(usuario.ncedulaIdent)
+            };
+        } catch {
+            localStorage.removeItem(STORAGE_KEY_REMEMBERED_USER);
+            return null;
         }
     }
 

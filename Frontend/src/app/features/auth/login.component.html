@@ -1,4 +1,5 @@
 <div class="relative bg-surface-50 dark:bg-surface-950 flex items-center justify-center min-h-screen min-w-[100vw] overflow-hidden p-4" style="background-image: url('/login-background.png'); background-position: center; background-size: cover; background-repeat: no-repeat;">
+    <p-toast position="top-right" />
     <div class="pointer-events-none absolute inset-0 bg-surface-950/0 dark:bg-surface-950/80"></div>
     <img
         src="cintillo-ministerio.png"
@@ -91,7 +92,12 @@
                         <p-checkbox id="rememberme" [(ngModel)]="checked" [binary]="true" name="rememberme"></p-checkbox>
                         <label for="rememberme" class="text-surface-700 dark:text-surface-300 cursor-pointer">Recordarme</label>
                     </div>
-                    <a class="font-medium text-primary hover:underline cursor-pointer">¿Olvidó su contraseña?</a>
+                    <button
+                        type="button"
+                        class="font-medium text-primary hover:underline cursor-pointer bg-transparent border-0 p-0"
+                        (click)="abrirRecuperacion()">
+                        ¿Olvidó su contraseña?
+                    </button>
                 </div>
 
                 <p-button
@@ -109,4 +115,8 @@
            © 2026 Ministerio del Poder Popular para el Proceso Social de Trabajo (MPPPST) | RIF: G-20000012-0 | Oficina de las Tecnologías de la Información y la Comunicación | Todos los derechos reservados.
         </div>
     </div>
+
+    <app-recuperar-contrasena-dialog
+        [(visible)]="modalRecuperacionVisible"
+        (restablecida)="onPasswordRestablecida($event)" />
 </div>

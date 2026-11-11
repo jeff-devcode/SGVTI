@@ -195,6 +195,9 @@ Todas las rutas operan bajo el prefijo base `/sgvti/api`:
 | :--- | :--- | :--- |
 | `POST` | `/auth/register` | Registro de un nuevo funcionario con clave hasheada. |
 | `POST` | `/auth/login` | Inicio de sesión (Cédula + Password) y retorno de Token JWT. |
+| `POST` | `/auth/recuperacion/preguntas` | Devuelve 2 preguntas de seguridad aleatorias para recuperar la contraseña (público). |
+| `POST` | `/auth/recuperacion/validar` | Valida las 2 respuestas y emite un token temporal para el cambio (público, bloqueo tras 5 intentos fallidos). |
+| `POST` | `/auth/recuperacion/restablecer` | Restablece la contraseña usando el token temporal (público). |
 | `GET` | `/profile` | Datos del funcionario autenticado (requiere JWT). |
 | `PUT` | `/profile/change-password` | Cambio de contraseña del funcionario en sesión. |
 
