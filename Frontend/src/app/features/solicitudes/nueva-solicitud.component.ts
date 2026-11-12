@@ -186,8 +186,8 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
         if (!cedulaNum || isNaN(cedulaNum)) {
             this.messageService.add({
                 severity: 'warn',
-                summary: 'Cédula Requerida',
-                detail: 'Ingrese un número de cédula válido (1 a 9 dígitos).'
+                summary: 'Documento Requerido',
+                detail: 'Ingrese un número de documento válido (1 a 9 dígitos).'
             });
             return;
         }
@@ -319,8 +319,8 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
             if (cedulaCtrl?.invalid) {
                 this.messageService.add({
                     severity: 'error',
-                    summary: 'Cédula Inválida',
-                    detail: 'La cédula debe contener entre 1 y 9 dígitos numéricos.'
+                    summary: 'Documento Inválido',
+                    detail: 'El documento debe contener entre 1 y 9 dígitos numéricos.'
                 });
                 return;
             }

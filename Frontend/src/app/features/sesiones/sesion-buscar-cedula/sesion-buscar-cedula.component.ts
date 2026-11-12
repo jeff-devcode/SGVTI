@@ -66,7 +66,7 @@ export class SesionesBuscarCedulaComponent {
     buscar(): void {
         const cedulaNum = Number(this.ncedulaIdentStr);
         if (!cedulaNum || isNaN(cedulaNum)) {
-            this.errorBusqueda.set('Por favor ingrese un número de cédula válido.');
+            this.errorBusqueda.set('Por favor ingrese un número de documento válido.');
             return;
         }
 
@@ -86,7 +86,7 @@ export class SesionesBuscarCedulaComponent {
             },
             error: (err) => {
                 this.buscando.set(false);
-                const mensaje = getApiErrorMessage(err, 'Error al consultar la cédula del funcionario.');
+                const mensaje = getApiErrorMessage(err, 'Error al consultar el documento del funcionario.');
                 this.errorBusqueda.set(mensaje);
             }
         });

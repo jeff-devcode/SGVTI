@@ -333,8 +333,8 @@ export class SesionFormComponent implements OnInit, OnChanges {
                     if (err.status === 409) {
                         this.messageService.add({
                             severity: 'warn',
-                            summary: 'Cédula ya registrada',
-                            detail: 'La cédula ingresada ya pertenece a un funcionario activo en el sistema.'
+                            summary: 'Documento ya registrado',
+                            detail: 'El documento ingresado ya pertenece a un funcionario activo en el sistema.'
                         });
                     } else {
                         this.messageService.add({

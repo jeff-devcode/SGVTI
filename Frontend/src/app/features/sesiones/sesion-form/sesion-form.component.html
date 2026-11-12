@@ -5,7 +5,7 @@
         <span>{{ motivoBloqueo() }}</span>
     </div>
 
-    <!-- Fila Cédula & Nacionalidad (En Alta: prellenada / En Edición: modo lectura) -->
+    <!-- Fila Documento & Nacionalidad (En Alta: prellenada / En Edición: modo lectura) -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
             <label class="block text-sm font-semibold text-surface-700 dark:text-surface-200 mb-1">
@@ -22,7 +22,7 @@
 
         <div class="md:col-span-2">
             <label class="block text-sm font-semibold text-surface-700 dark:text-surface-200 mb-1">
-                Número de Cédula <span class="text-red-500">*</span>
+                Número de Documento <span class="text-red-500">*</span>
             </label>
             <input
                 pInputText
@@ -34,7 +34,7 @@
                 placeholder="Ej. 12345678"
                 (input)="filtrarSoloNumeros($event)" />
             <small *ngIf="form.get('ncedulaIdent')?.invalid && form.get('ncedulaIdent')?.touched" class="text-red-500 block mt-1">
-                Debe ingresar un número de cédula válido (1 a 9 dígitos).
+                Debe ingresar un número de documento válido (1 a 9 dígitos).
             </small>
         </div>
     </div>

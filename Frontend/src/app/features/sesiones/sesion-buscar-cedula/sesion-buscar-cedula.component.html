@@ -1,5 +1,5 @@
 <div class="flex flex-col gap-6">
-    <!-- Barra Superior de Búsqueda por Cédula -->
+    <!-- Barra Superior de Búsqueda por Documento -->
     <div class="p-5 bg-surface-50 dark:bg-surface-800/50 rounded-2xl border border-surface-200 dark:border-surface-700 shadow-sm">
         <div class="flex items-center gap-2 mb-3 text-primary font-semibold text-base">
             <i class="pi pi-search"></i>
@@ -21,10 +21,10 @@
                     [style]="{ width: '100%' }" />
             </div>
 
-            <!-- Número de Cédula -->
+            <!-- Número de Documento -->
             <div class="md:col-span-6">
                 <label class="block text-xs font-semibold text-surface-600 dark:text-surface-300 mb-1">
-                    Número de Cédula (1 a 9 dígitos)
+                    Número de Documento (1 a 9 dígitos)
                 </label>
                 <input
                     pInputText
@@ -123,7 +123,7 @@
                     Alta de Nuevo Funcionario
                 </h2>
                 <span class="text-xs text-muted-color">
-                    Registrando cédula {{ snacionalidad }}-{{ ncedulaIdentStr }} en SRCV
+                    Registrando documento {{ snacionalidad }}-{{ ncedulaIdentStr }} en SRCV
                 </span>
             </div>
             <p-button

@@ -279,7 +279,7 @@ export class SesionesListComponent implements OnInit {
 
         const nombre = f.nombreCompleto || `${f.sprimerNombre ?? ''} ${f.sprimerApellido ?? ''}`.trim();
         this.confirmationService.confirm({
-            message: `Se restablecerá la contraseña de "${nombre}" (${f.cedulaCompleta || 'sin cédula'}). El sistema te asignará la contraseña predeterminada. ¿Deseas continuar?`,
+            message: `Se restablecerá la contraseña de "${nombre}" (${f.cedulaCompleta || 'sin documento'}). El sistema te asignará la contraseña predeterminada. ¿Deseas continuar?`,
             header: 'Confirmar restablecimiento de contraseña',
             icon: 'pi pi-exclamation-triangle text-amber-500',
             acceptLabel: 'Sí, restablecer',

@@ -81,11 +81,11 @@ export class RecuperarContrasenaDialogComponent implements OnChanges {
 
         const cedula = this.cedulaNumerica();
         if (!this.snacionalidad) {
-            this.mensajeError.set('Debe seleccionar la nacionalidad de la cédula.');
+            this.mensajeError.set('Debe seleccionar la nacionalidad del documento.');
             return;
         }
         if (!cedula) {
-            this.mensajeError.set('Debe ingresar un número de cédula válido (1 a 9 dígitos).');
+            this.mensajeError.set('Debe ingresar un número de documento válido (1 a 9 dígitos).');
             return;
         }
 

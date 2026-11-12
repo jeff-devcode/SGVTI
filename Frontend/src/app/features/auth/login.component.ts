@@ -93,12 +93,12 @@ export class SgvtiLoginComponent implements OnInit {
         const cedulaNum = parseInt(this.ncedulaIdentStr.replace(/\D/g, ''), 10);
 
         if (!this.snacionalidad) {
-            this.mensajeError = 'Debe seleccionar la nacionalidad de la cédula.';
+            this.mensajeError = 'Debe seleccionar la nacionalidad del documento.';
             return;
         }
 
         if (!cedulaNum || isNaN(cedulaNum)) {
-            this.mensajeError = 'Debe ingresar un número de cédula válido (1 a 9 dígitos).';
+            this.mensajeError = 'Debe ingresar un número de documento válido (1 a 9 dígitos).';
             return;
         }
 

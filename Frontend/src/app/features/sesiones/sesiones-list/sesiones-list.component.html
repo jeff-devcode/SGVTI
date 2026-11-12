@@ -32,7 +32,7 @@
                         type="text"
                         [ngModel]="filtroTexto()"
                         (ngModelChange)="filtroTexto.set($event)"
-                        placeholder="Buscar por cédula, nombre o apellido..."
+                        placeholder="Buscar por documento, nombre o apellido..."
                         class="w-full" />
                 </p-iconfield>
             </div>
@@ -91,7 +91,7 @@
         <ng-template pTemplate="header">
             <tr>
                 <th pSortableColumn="cedulaCompleta" style="min-width: 140px">
-                    Cédula <p-sortIcon field="cedulaCompleta" />
+                    Documento <p-sortIcon field="cedulaCompleta" />
                 </th>
                 <th pSortableColumn="nombreCompleto" style="min-width: 220px">
                     Funcionario <p-sortIcon field="nombreCompleto" />
@@ -113,7 +113,7 @@
             <tr>
                 <!-- Cédula -->
                 <td>
-                    <span class="p-column-title font-bold md:hidden">Cédula: </span>
+                    <span class="p-column-title font-bold md:hidden">Documento: </span>
                     <span class="font-mono font-semibold text-surface-900 dark:text-surface-0">
                         {{ funcionario.cedulaCompleta || (funcionario.snacionalidad + '-' + funcionario.ncedulaIdent) }}
                     </span>
