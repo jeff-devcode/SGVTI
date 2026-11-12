@@ -48,7 +48,7 @@
                        <i class="pi pi-plus-circle"></i>
                        <span>Nueva Solicitud</span>
                    </button>
-                   <button *ngIf="!authService.isFuncionario()" type="button" class="layout-topbar-action" routerLink="/sgvti/turnos" title="Monitor de Salas">
+                   <button *ngIf="permissionService.can('view_monitors')" type="button" class="layout-topbar-action" routerLink="/sgvti/turnos" title="Monitor de Salas">
                        <i class="pi pi-desktop"></i>
                        <span>Monitor</span>
                    </button>

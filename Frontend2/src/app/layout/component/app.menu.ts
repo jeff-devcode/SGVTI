@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { AppMenuitem } from './app.menuitem';
 import { AuthService } from '@/core/auth/auth.service';
+import { PermissionService } from '@/core/auth/permission.service';
 
 @Component({
     selector: 'app-menu',
@@ -14,7 +15,10 @@ import { AuthService } from '@/core/auth/auth.service';
 export class AppMenu {
     model: MenuItem[] = [];
 
-    constructor(public authService: AuthService) {
+    constructor(
+        public authService: AuthService,
+        public permissionService: PermissionService
+    ) {
         // El menú se reconstruye cuando cambia la sesión o la exhortación de seguridad.
         effect(() => {
             this.authService.currentUser();
@@ -51,7 +55,7 @@ export class AppMenu {
             });
         }
 
-        if (!this.authService.isFuncionario()) {
+        if (this.permissionService.can('view_monitors')) {
             recepcionItems.push({
                 label: 'Monitor de Salas (TV)',
                 icon: 'pi pi-fw pi-desktop',

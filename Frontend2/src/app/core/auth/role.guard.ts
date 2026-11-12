@@ -49,3 +49,19 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: R
     router.navigate([destino]);
     return false;
 };
+
+/**
+ * Restringe el Monitor de Salas (TV) a los roles con permiso view_monitors.
+ * Los usuarios con rol Funcionario (Procurador) no pueden acceder.
+ */
+export const monitorSalasGuard: CanActivateFn = () => {
+    const permissionService = inject(PermissionService);
+    const router = inject(Router);
+
+    if (permissionService.can('view_monitors')) {
+        return true;
+    }
+
+    router.navigate(['/sgvti/solicitudes']);
+    return false;
+};

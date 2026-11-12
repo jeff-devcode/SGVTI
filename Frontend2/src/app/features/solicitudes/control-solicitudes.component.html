@@ -28,7 +28,7 @@
         (onClick)="cargarDatos()" />
 
     <p-button
-        *ngIf="!authService.isFuncionario()"
+        *ngIf="permissionService.can('view_monitors')"
         label="Monitor de Salas"
         icon="pi pi-desktop"
         severity="info"

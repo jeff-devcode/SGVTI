@@ -8,7 +8,7 @@ export type ActionPermiso =
     | 'create_solicitud'    // Registrar visitantes, visitas y turnos (Admin, Receptor)
     | 'control_solicitudes' // Ver tabla de control (Todos los roles autenticados)
     | 'call_turno'          // Llamar, atender y finalizar turnos (Funcionario, Admin)
-    | 'view_monitors';      // Ver monitores públicos de turnos y salas (Todos)
+    | 'view_monitors';      // Ver monitores públicos de turnos y salas (Admin, Coordinador, Receptor)
 
 @Injectable({
     providedIn: 'root'
@@ -91,7 +91,8 @@ export class PermissionService {
                 return this.hasRole(['funcionario', 'administrador']);
 
             case 'view_monitors':
-                return true;
+                // El Monitor de Salas (TV) no está disponible para Funcionario (Procurador).
+                return !this.hasRole('funcionario');
 
             default:
                 return false;

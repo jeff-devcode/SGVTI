@@ -38,7 +38,7 @@ export class AuthService {
     readonly isAdmin = computed(() => this.normalizarRol(this.userRole()) === 'administrador');
     readonly isCoordinador = computed(() => this.normalizarRol(this.userRole()) === 'coordinador');
     readonly isReceptor = computed(() => this.normalizarRol(this.userRole()) === 'receptor');
-    readonly isFuncionario = computed(() => this.normalizarRol(this.userRole()) === 'funcionario');
+    readonly isFuncionario = computed(() => this.normalizarRol(this.userRole()).startsWith('funcionario'));
     readonly assignedSalaId = computed(() => this.currentUser()?.salaId || null);
     readonly assignedSalaNombre = computed(() => this.currentUser()?.nombreSala || null);
     readonly idFuncionario = computed(() => this.currentUser()?.idFuncionario || null);

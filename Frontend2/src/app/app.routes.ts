@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { AppLayout } from './layout/component/app.layout';
-import { authGuard, roleGuard } from './core/auth/role.guard';
+import { authGuard, roleGuard, monitorSalasGuard } from './core/auth/role.guard';
 import { preguntasSeguridadGuard } from './core/auth/security-questions.guard';
 
 export const appRoutes: Routes = [
@@ -54,7 +54,7 @@ export const appRoutes: Routes = [
                 path: 'turnos',
                 loadComponent: () =>
                     import('./features/turnos/pantalla-turnos.component').then(m => m.SgvtiPantallaTurnosComponent),
-                canActivate: [roleGuard],
+                canActivate: [roleGuard, monitorSalasGuard],
                 data: { roles: ['Administrador', 'Coordinador', 'Receptor'] }
             },
             {

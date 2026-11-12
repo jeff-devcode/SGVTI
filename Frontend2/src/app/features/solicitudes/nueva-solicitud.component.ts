@@ -14,6 +14,7 @@ import { VisitantesService } from '@/core/services/visitantes.service';
 import { CatalogosService } from '@/core/services/catalogos.service';
 import { SalasService } from '@/core/services/salas.service';
 import { AuthService } from '@/core/auth/auth.service';
+import { PermissionService } from '@/core/auth/permission.service';
 import { PgVisitanteResponseDto } from '@/core/models/visitante.model';
 import { PgVisitaCreateDto, PgVisitaResponseDto } from '@/core/models/visita.model';
 import { PgTurnoCreateDto, PgTurnoResponseDto } from '@/core/models/turno.model';
@@ -100,6 +101,7 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
         public catalogosService: CatalogosService,
         public salasService: SalasService,
         public authService: AuthService,
+        public permissionService: PermissionService,
         private messageService: MessageService
     ) {}
 

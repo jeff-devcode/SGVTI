@@ -15,7 +15,7 @@
                 routerLink="/sgvti/solicitudes/nueva"
                 styleClass="font-bold shadow" />
             <p-button
-                *ngIf="!authService.isFuncionario()"
+                *ngIf="permissionService.can('view_monitors')"
                 label="Monitor de Salas (TV)"
                 icon="pi pi-desktop"
                 severity="info"
