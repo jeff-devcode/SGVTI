@@ -1,0 +1,150 @@
+import { Injectable, signal, computed } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable, of } from 'rxjs';
+import { catchError, tap } from 'rxjs/operators';
+import { environment } from '../../../environments/environment';
+import {
+    PgTurnoResponseDto,
+    PgTurnoCreateDto,
+    PgTurnoCambioEstadoDto,
+    PgTurnoPublicoDto,
+    PgResumenDiarioDto
+} from '../models/turno.model';
+
+/**
+ * Acceso a datos y estado del dominio de Turnos.
+ *
+ * Los métodos devuelven Observables: es el componente (o un facade) quien
+ * decide cuándo suscribirse. El servicio solo cachea el último resultado.
+ */
+@Injectable({
+    providedIn: 'root'
+})
+export class TurnosService {
+    private readonly baseUrl = environment.apiUrl;
+
+    readonly turnos = signal<PgTurnoResponseDto[]>([]);
+    readonly colaEspera = signal<PgTurnoResponseDto[]>([]);
+    readonly pantallaPublica = signal<PgTurnoPublicoDto[]>([]);
+    readonly resumenDiario = signal<PgResumenDiarioDto | null>(null);
+    readonly loading = signal<boolean>(false);
+
+    readonly turnosEnEspera = computed(() => this.turnos().filter(t => t.estado === 'EnEspera'));
+    readonly turnosLlamados = computed(() => this.turnos().filter(t => t.estado === 'Llamado'));
+    readonly turnosEnAtencion = computed(() => this.turnos().filter(t => t.estado === 'EnAtencion'));
+    readonly turnosAtendidos = computed(() => this.turnos().filter(t => t.estado === 'Atendido'));
+
+    constructor(private http: HttpClient) {}
+
+    /**
+     * GET /Turnos?fecha=&salaId=&estado=
+     */
+    listar(fecha?: string, salaId?: number | string, estado?: string): Observable<PgTurnoResponseDto[]> {
+        let params = new HttpParams();
+        if (fecha) params = params.set('fecha', fecha);
+        if (salaId !== undefined && salaId !== null && salaId !== '' && salaId !== 'TODAS') {
+            params = params.set('salaId', salaId.toString());
+        }
+        if (estado && estado !== 'TODOS') params = params.set('estado', estado);
+
+        this.loading.set(true);
+        return this.http.get<PgTurnoResponseDto[]>(`${this.baseUrl}/Turnos`, { params }).pipe(
+            tap(data => {
+                this.turnos.set(data || []);
+                this.loading.set(false);
+            }),
+            catchError(err => {
+                console.error('Error al cargar turnos:', err);
+                this.loading.set(false);
+                return of([]);
+            })
+        );
+    }
+
+    obtenerPorId(id: number): Observable<PgTurnoResponseDto> {
+        return this.http.get<PgTurnoResponseDto>(`${this.baseUrl}/Turnos/${id}`);
+    }
+
+    /**
+     * GET /Turnos/cola-espera?salaId=
+     */
+    listarColaEspera(salaId?: number | string): Observable<PgTurnoResponseDto[]> {
+        let params = new HttpParams();
+        if (salaId !== undefined && salaId !== null && salaId !== '' && salaId !== 'TODAS') {
+            params = params.set('salaId', salaId.toString());
+        }
+        return this.http.get<PgTurnoResponseDto[]>(`${this.baseUrl}/Turnos/cola-espera`, { params }).pipe(
+            tap(data => this.colaEspera.set(data || [])),
+            catchError(err => {
+                console.error('Error al cargar cola de espera:', err);
+                return of([]);
+            })
+        );
+    }
+
+    /**
+     * GET /Turnos/pantalla-publica?limite=
+     */
+    obtenerPantallaPublica(limite = 20): Observable<PgTurnoPublicoDto[]> {
+        const params = new HttpParams().set('limite', limite.toString());
+        return this.http.get<PgTurnoPublicoDto[]>(`${this.baseUrl}/Turnos/pantalla-publica`, { params }).pipe(
+            tap(data => this.pantallaPublica.set(data || [])),
+            catchError(err => {
+                console.error('Error al cargar pantalla pública:', err);
+                return of([]);
+            })
+        );
+    }
+
+    /**
+     * GET /Turnos/resumen-diario?fecha=
+     */
+    obtenerResumenDiario(fecha?: string): Observable<PgResumenDiarioDto | null> {
+        let params = new HttpParams();
+        if (fecha) params = params.set('fecha', fecha);
+        return this.http.get<PgResumenDiarioDto>(`${this.baseUrl}/Turnos/resumen-diario`, { params }).pipe(
+            tap(res => this.resumenDiario.set(res)),
+            catchError(err => {
+                console.error('Error al cargar resumen diario:', err);
+                return of(null);
+            })
+        );
+    }
+
+    /**
+     * POST /Turnos
+     */
+    crear(dto: PgTurnoCreateDto): Observable<PgTurnoResponseDto> {
+        return this.http.post<PgTurnoResponseDto>(`${this.baseUrl}/Turnos`, dto).pipe(
+            tap(nuevo => this.turnos.update(list => [nuevo, ...list]))
+        );
+    }
+
+    llamar(id: number, dto: PgTurnoCambioEstadoDto): Observable<PgTurnoResponseDto> {
+        return this.cambiarEstado(id, 'llamar', dto);
+    }
+
+    iniciarAtencion(id: number, dto: PgTurnoCambioEstadoDto): Observable<PgTurnoResponseDto> {
+        return this.cambiarEstado(id, 'iniciar-atencion', dto);
+    }
+
+    finalizar(id: number, dto: PgTurnoCambioEstadoDto): Observable<PgTurnoResponseDto> {
+        return this.cambiarEstado(id, 'finalizar', dto);
+    }
+
+    marcarNoPresentado(id: number, dto: PgTurnoCambioEstadoDto): Observable<PgTurnoResponseDto> {
+        return this.cambiarEstado(id, 'no-presentado', dto);
+    }
+
+    cancelar(id: number, dto: PgTurnoCambioEstadoDto): Observable<PgTurnoResponseDto> {
+        return this.cambiarEstado(id, 'cancelar', dto);
+    }
+
+    private cambiarEstado(id: number, accion: string, dto: PgTurnoCambioEstadoDto): Observable<PgTurnoResponseDto> {
+        return this.http.put<PgTurnoResponseDto>(`${this.baseUrl}/Turnos/${id}/${accion}`, dto).pipe(
+            tap(actualizado => {
+                this.turnos.update(list => list.map(t => (t.idTurno === id ? actualizado : t)));
+            })
+        );
+    }
+}
