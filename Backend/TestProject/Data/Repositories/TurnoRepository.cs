@@ -45,7 +45,8 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .Include(t => t.Sala)
             .Include(t => t.Visita).ThenInclude(v => v.Visitante)
             .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
-            .Where(t => t.Estado == "EN_ESPERA" || t.Estado == "LLAMADO");
+            .Where(t => t.Estado == "EnEspera" || t.Estado == "EN_ESPERA" ||
+                t.Estado == "Llamado" || t.Estado == "LLAMADO");
 
         if (salaId.HasValue)
             query = query.Where(t => t.SalaId == salaId.Value);
@@ -66,7 +67,8 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .Include(t => t.Sala)
             .Include(t => t.Funcionario)
             .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
-            .Where(t => t.Estado == "LLAMADO" || t.Estado == "EN_ATENCION")
+            .Where(t => t.Estado == "Llamado" || t.Estado == "LLAMADO" ||
+                t.Estado == "EnAtencion" || t.Estado == "EN_ATENCION")
             .OrderByDescending(t => t.DfechaActualizacion ?? t.DfechaCreadoEn)
             .Take(limite)
             .ToListAsync(cancellationToken);
