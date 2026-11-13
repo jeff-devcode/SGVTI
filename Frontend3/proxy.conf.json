@@ -1,0 +1,8 @@
+{
+    "/sgvti/api": {
+        "target": "http://172.17.1.83",
+        "secure": false,
+        "changeOrigin": true,
+        "logLevel": "info"
+    }
+}
