@@ -128,7 +128,7 @@
                     <p-iconfield>
                         <p-inputicon styleClass="pi pi-search" />
                         <input 
-                            pInputText 
+                            pInputText  
                             type="text" 
                             (input)="onGlobalFilter(dt, $event)" 
                             placeholder="Buscar código, documento, nombre..."
@@ -147,7 +147,7 @@
         <ng-template #header>
             <tr>
                 <th>
-                    #
+                    N°
                 </th>
                 <th pSortableColumn="scodigo" style="min-width: 7rem">
                     Código <p-sortIcon field="scodigo" />
@@ -167,13 +167,13 @@
                 <th pSortableColumn="estado" style="min-width: 8rem">
                     Estado <p-sortIcon field="estado" />
                 </th>
-                <th style="min-width: 13rem; text-align: center">Acciones de Flujo</th>
+                <th style="min-width: 13rem; text-align: center">Acciones</th>
             </tr>
         </ng-template>
 
-        <ng-template #body let-t>
+        <ng-template #body let-t let-rowIndex="rowIndex">
             <tr>
-                <td>contador</td>
+                <td>{{ rowIndex + 1 }}</td>
                 <!-- Turno / Código (scodigo) -->
                 <td>
                     <div class="font-mono font-bold text-base text-primary bg-primary/10 px-2.5 py-1 rounded-md inline-block">
@@ -303,10 +303,6 @@
         </ng-template>
     </p-table>
 </div>
-
-@for (item of turnosFiltrados; track $index) {
-    <p>{{item}}</p>
-}
 
 <!-- Diálogo del Comprobante -->
 <app-sgvti-ticket-dialog 
