@@ -40,7 +40,7 @@
                         Documento de Identidad <span class="text-red-500">*</span>
                     </label>
                     <div class="grid grid-cols-12 gap-2">
-                        <div class="col-span-4">
+                        <div class="col-span-2">
                             <p-select
                                 [options]="opcionesNacionalidad"
                                 [(ngModel)]="snacionalidad"
@@ -50,7 +50,7 @@
                                 placeholder="Tipo"
                                 styleClass="w-full" />
                         </div>
-                        <div class="col-span-8">
+                        <div class="col-span-10">
                             <input
                                 id="ncedulaIdent"
                                 type="text"
@@ -61,7 +61,7 @@
                                 maxlength="9"
                                 inputmode="numeric"
                                 pattern="[0-9]*"
-                                placeholder="Ej: 100000001"
+                                placeholder="Ej: 12345678"
                                 class="w-full"
                                 required />
                         </div>
