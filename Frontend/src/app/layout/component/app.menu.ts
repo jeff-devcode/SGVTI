@@ -64,7 +64,7 @@ export class AppMenu {
         // Administración de usuarios: visible para Administrador y Coordinador
         if (rol === 'administrador' || rol === 'coordinador') {
             gestionItems.push({
-                label: 'Gestión de Usuarios',
+                label: 'Administración de Usuarios y Roles',
                 icon: 'pi pi-fw pi-users',
                 routerLink: ['/sgvti/sesiones']
             });

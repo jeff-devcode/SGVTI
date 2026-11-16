@@ -1,7 +1,7 @@
 <app-page-header
     icon="pi pi-users"
     eyebrow="Administración & Gestión"
-    title="Gestión de Usuarios"
+    title="Administración de Usuarios y Roles"
     subtitle="Gestión centralizada de cuentas de funcionarios, asignación institucional de roles y vinculación a salas de atención.">
     <p-button
         label="Refrescar"
@@ -93,8 +93,11 @@
                 <th pSortableColumn="cedulaCompleta" style="min-width: 140px">
                     Documento <p-sortIcon field="cedulaCompleta" />
                 </th>
-                <th pSortableColumn="nombreCompleto" style="min-width: 220px">
-                    Funcionario <p-sortIcon field="nombreCompleto" />
+                <th pSortableColumn="sprimerNombre" style="min-width: 160px">
+                    Nombre(s) <p-sortIcon field="sprimerNombre" />
+                </th>
+                <th pSortableColumn="sprimerApellido" style="min-width: 160px">
+                    Apellido(s) <p-sortIcon field="sprimerApellido" />
                 </th>
                 <th pSortableColumn="nombreRol" style="min-width: 150px">
                     Rol <p-sortIcon field="nombreRol" />
@@ -119,15 +122,21 @@
                     </span>
                 </td>
 
-                <!-- Funcionario -->
+                <!-- Nombre(s) -->
                 <td>
-                    <span class="p-column-title font-bold md:hidden">Funcionario: </span>
-                    <div>
-                        <span class="font-semibold text-surface-900 dark:text-surface-0 block">
-                            {{ funcionario.nombreCompleto || (funcionario.sprimerNombre + ' ' + funcionario.sprimerApellido) }}
-                        </span>
-                        <span class="text-xs text-muted-color">ID: #{{ funcionario.idFuncionario }}</span>
-                    </div>
+                    <span class="p-column-title font-bold md:hidden">Nombre(s): </span>
+                    <span class="font-semibold text-surface-900 dark:text-surface-0">
+                        {{ funcionario.sprimerNombre }} {{ funcionario.ssegundoNombre || '' }}
+                    </span>
+                </td>
+
+                <!-- Apellido(s) -->
+                <td>
+                    <span class="p-column-title font-bold md:hidden">Apellido(s): </span>
+                    <span class="font-semibold text-surface-900 dark:text-surface-0">
+                        {{ funcionario.sprimerApellido }} {{ funcionario.ssegundoApellido || '' }}
+                    </span>
+                    <span class="text-xs text-muted-color block">ID: #{{ funcionario.idFuncionario }}</span>
                 </td>
 
                 <!-- Rol -->
@@ -197,7 +206,7 @@
 
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td colspan="6" class="text-center py-8">
+                <td colspan="7" class="text-center py-8">
                     <div class="flex flex-col items-center justify-center text-muted-color">
                         <i class="pi pi-users text-4xl mb-3"></i>
                         <span class="font-medium text-base">No se encontraron funcionarios</span>

@@ -87,7 +87,7 @@
             (estadoCambiado)="onEstadoCambiado($event)" />
     </div>
 
-    <!-- PASO B: NO ENCONTRADO -> PANEL 'AÚN ASÍ REGISTRAR AL USUARIO' -->
+    <!-- PASO B: NO ENCONTRADO -> PANEL 'AÚN ASÍ REGISTRAR AL FUNCIONARIO' -->
     <div *ngIf="vista() === 'no_encontrado'" class="p-6 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-2xl flex flex-col items-center text-center gap-4">
         <div class="w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-300 flex items-center justify-center text-3xl font-bold">
             <i class="pi pi-user-minus"></i>
@@ -102,7 +102,7 @@
         </div>
         <div class="flex flex-wrap gap-3">
             <p-button
-                label="Aún así registrar al usuario"
+                label="Aún así registrar al funcionario"
                 icon="pi pi-user-plus"
                 severity="primary"
                 (onClick)="iniciarAltaDirecta()" />
