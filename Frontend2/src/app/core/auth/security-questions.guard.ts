@@ -28,6 +28,6 @@ export const preguntasSeguridadGuard: CanActivateFn = (_route, state) => {
         return true;
     }
 
-    router.navigate(['/sgvti/seguridad'], { queryParams: { requerido: 'true' } });
+    router.navigate(['/sgvti2/seguridad'], { queryParams: { requerido: 'true' } });
     return false;
 };

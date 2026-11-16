@@ -4,13 +4,13 @@ import { authGuard, roleGuard, monitorSalasGuard } from './core/auth/role.guard'
 import { preguntasSeguridadGuard } from './core/auth/security-questions.guard';
 
 export const appRoutes: Routes = [
-    { path: '', redirectTo: 'sgvti/login', pathMatch: 'full' },
+    { path: '', redirectTo: 'sgvti2/login', pathMatch: 'full' },
     {
-        path: 'sgvti/login',
+        path: 'sgvti2/login',
         loadComponent: () => import('./features/auth/login.component').then(m => m.SgvtiLoginComponent)
     },
     {
-        path: 'sgvti',
+        path: 'sgvti2',
         component: AppLayout,
         canActivate: [authGuard, preguntasSeguridadGuard],
         children: [

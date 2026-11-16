@@ -193,7 +193,7 @@ export class AuthService {
 
     logout(): void {
         this.clearSession();
-        this.router.navigate(['/sgvti/login']);
+        this.router.navigate(['/sgvti2/login']);
     }
 
     private cargarTokenInicial(): string | null {

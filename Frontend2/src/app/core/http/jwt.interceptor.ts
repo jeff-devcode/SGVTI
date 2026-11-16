@@ -21,7 +21,7 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
             if (error.status === 401) {
                 // Mantiene sincronizados el storage y los signals de sesión.
                 authService.clearSession();
-                router.navigate(['/sgvti/login'], { queryParams: { expired: 'true' } });
+                router.navigate(['/sgvti2/login'], { queryParams: { expired: 'true' } });
                 return throwError(() => error);
             }
 
@@ -32,7 +32,7 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
                 authService.marcarPreguntasSeguridadPendientes();
 
                 if (!/^\/sgvti\/seguridad(?:\/|\?|$)/.test(router.url)) {
-                    router.navigate(['/sgvti/seguridad'], { queryParams: { requerido: 'true' } });
+                    router.navigate(['/sgvti2/seguridad'], { queryParams: { requerido: 'true' } });
                 }
             }
 

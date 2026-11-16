@@ -11,7 +11,7 @@ export const authGuard: CanActivateFn = () => {
     const router = inject(Router);
 
     if (!authService.isAuthenticated()) {
-        router.navigate(['/sgvti/login']);
+        router.navigate(['/sgvti2/login']);
         return false;
     }
     return true;
@@ -26,7 +26,7 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: R
     const router = inject(Router);
 
     if (!authService.isAuthenticated()) {
-        router.navigate(['/sgvti/login']);
+        router.navigate(['/sgvti2/login']);
         return false;
     }
 
@@ -42,10 +42,10 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: R
     const rolActual = authService.userRole();
     console.warn(`Acceso denegado a ${state.url} para el rol "${rolActual}". Roles permitidos:`, rolesPermitidos);
     const destino = permissionService.can('control_solicitudes')
-        ? '/sgvti/solicitudes'
+        ? '/sgvti2/solicitudes'
         : permissionService.can('create_solicitud')
-            ? '/sgvti/solicitudes/nueva'
-            : '/sgvti/login';
+            ? '/sgvti2/solicitudes/nueva'
+            : '/sgvti2/login';
     router.navigate([destino]);
     return false;
 };
@@ -62,6 +62,6 @@ export const monitorSalasGuard: CanActivateFn = () => {
         return true;
     }
 
-    router.navigate(['/sgvti/solicitudes']);
+    router.navigate(['/sgvti2/solicitudes']);
     return false;
 };

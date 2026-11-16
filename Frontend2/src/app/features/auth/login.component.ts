@@ -139,7 +139,7 @@ export class SgvtiLoginComponent implements OnInit {
                 summary: 'Configuración de seguridad requerida',
                 detail: res.mensaje || 'Debe configurar sus preguntas de seguridad para habilitar el acceso a los módulos del sistema.'
             });
-            this.router.navigate(['/sgvti/seguridad'], { queryParams: { requerido: 'true' } });
+            this.router.navigate(['/sgvti2/seguridad'], { queryParams: { requerido: 'true' } });
             return;
         }
 
@@ -148,6 +148,6 @@ export class SgvtiLoginComponent implements OnInit {
             summary: 'Bienvenido',
             detail: res.mensaje || 'Autenticación exitosa'
         });
-        this.router.navigate(['/sgvti/dashboard']);
+        this.router.navigate(['/sgvti2/dashboard']);
     }
 }
