@@ -146,10 +146,13 @@
 
         <ng-template #header>
             <tr>
+                <th>
+                    #
+                </th>
                 <th pSortableColumn="scodigo" style="min-width: 7rem">
                     Código <p-sortIcon field="scodigo" />
                 </th>
-                <th pSortableColumn="nombreVisitante" style="min-width: 14rem">
+                <th *ngIf="!authService.isFuncionario()" pSortableColumn="nombreVisitante" style="min-width: 14rem">
                     Visitante <p-sortIcon field="nombreVisitante" />
                 </th>
                 <th *ngIf="!authService.isFuncionario()" pSortableColumn="nombreSala" style="min-width: 12rem">
@@ -170,6 +173,7 @@
 
         <ng-template #body let-t>
             <tr>
+                <td>contador</td>
                 <!-- Turno / Código (scodigo) -->
                 <td>
                     <div class="font-mono font-bold text-base text-primary bg-primary/10 px-2.5 py-1 rounded-md inline-block">
@@ -181,8 +185,8 @@
                 </td>
 
                 <!-- Visitante (nombreVisitante & documentoVisitante) -->
-                <td>
-                    <div class="font-semibold text-surface-900 dark:text-surface-0">
+                <td *ngIf="!authService.isFuncionario()">
+                    <div  class="font-semibold text-surface-900 dark:text-surface-0">
                         {{ t.nombreVisitante }}
                     </div>
                     <div class="text-xs text-muted-color flex items-center gap-1">
@@ -276,6 +280,7 @@
 
                         <!-- Ver Comprobante -->
                         <p-button 
+                            *ngIf="!authService.isFuncionario()"
                             icon="pi pi-file" 
                             severity="secondary" 
                             size="small" 
@@ -298,6 +303,10 @@
         </ng-template>
     </p-table>
 </div>
+
+@for (item of turnosFiltrados; track $index) {
+    <p>{{item}}</p>
+}
 
 <!-- Diálogo del Comprobante -->
 <app-sgvti-ticket-dialog 
