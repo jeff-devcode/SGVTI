@@ -57,7 +57,7 @@ public class TurnoService : ITurnoService
     public async Task<ResumenDiarioDto> GetResumenDiarioAsync(DateTime? fecha)
     {
         var dia = (fecha ?? DateTime.UtcNow).Date;
-        var (total, enEspera, atendidos, porSala) = await _repository.GetResumenDiarioAsync(fecha);
+        var (total, enEspera, atendidos, enAtencion, porSala) = await _repository.GetResumenDiarioAsync(fecha);
 
         return new ResumenDiarioDto
         {
@@ -65,6 +65,7 @@ public class TurnoService : ITurnoService
             TotalTurnos = total,
             EnEspera = enEspera,
             Atendidos = atendidos,
+            EnAtencion = enAtencion,
             TurnosPorSala = porSala
         };
     }

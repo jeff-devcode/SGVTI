@@ -74,7 +74,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<(int Total, int EnEspera, int Atendidos, Dictionary<string, int> PorSala)> GetResumenDiarioAsync(DateTime? fecha, CancellationToken cancellationToken = default)
+    public async Task<(int Total, int EnEspera, int Atendidos, int EnAtencion, Dictionary<string, int> PorSala)> GetResumenDiarioAsync(DateTime? fecha, CancellationToken cancellationToken = default)
     {
         var dia = (fecha ?? DateTime.UtcNow).Date;
         var inicioDia = dia;
@@ -86,14 +86,15 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .ToListAsync(cancellationToken);
 
         var total = turnos.Count;
-        var enEspera = turnos.Count(t => t.Estado == "EN_ESPERA");
-        var atendidos = turnos.Count(t => t.Estado == "ATENDIDO");
+        var enEspera = turnos.Count(t => t.Estado == "EN_ESPERA" || t.Estado == "EnEspera");
+        var atendidos = turnos.Count(t => t.Estado == "ATENDIDO" || t.Estado == "Atendido");
+        var enAtencion = turnos.Count(t => t.Estado == "EN_ATENCION" || t.Estado == "EnAtencion");
 
         var porSala = turnos
             .GroupBy(t => t.Sala.Snombre)
             .ToDictionary(g => g.Key, g => g.Count());
 
-        return (total, enEspera, atendidos, porSala);
+        return (total, enEspera, atendidos, enAtencion, porSala);
     }
 
     public async Task<Turno?> GetByIdWithDetailsAsync(int id, CancellationToken cancellationToken = default)

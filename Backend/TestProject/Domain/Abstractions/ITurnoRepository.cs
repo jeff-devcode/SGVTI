@@ -10,7 +10,7 @@ public interface ITurnoRepository : IRepository<Turno, int>
     Task<IEnumerable<Turno>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado, CancellationToken cancellationToken = default);
     Task<IEnumerable<Turno>> GetColaEsperaAsync(int? salaId, CancellationToken cancellationToken = default);
     Task<IEnumerable<Turno>> GetPantallaPublicaAsync(int limite = 20, CancellationToken cancellationToken = default);
-    Task<(int Total, int EnEspera, int Atendidos, Dictionary<string, int> PorSala)> GetResumenDiarioAsync(DateTime? fecha, CancellationToken cancellationToken = default);
+    Task<(int Total, int EnEspera, int Atendidos, int EnAtencion, Dictionary<string, int> PorSala)> GetResumenDiarioAsync(DateTime? fecha, CancellationToken cancellationToken = default);
     Task<Turno?> GetByIdWithDetailsAsync(int id, CancellationToken cancellationToken = default);
     Task<int> GetSiguienteNumeroAsync(int salaId, DateTime fecha, CancellationToken cancellationToken = default);
     Task AddHistorialAsync(HistorialTurno historial, CancellationToken cancellationToken = default);
