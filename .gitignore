@@ -84,4 +84,4 @@ ehthumbs.db
 *.crt
 .env
 .env.*
-!.env.example
+!.env.exampleBackend/publish/
