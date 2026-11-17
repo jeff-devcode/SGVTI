@@ -200,11 +200,11 @@ export class SgvtiMisPreguntasSeguridadComponent implements OnInit {
 
     reiniciarSesion(): void {
         this.authService.clearSession();
-        this.router.navigate(['/sgvti/login'], { queryParams: { seguridadConfigurada: 'true' } });
+        this.router.navigate(['/sgvti2/login'], { queryParams: { seguridadConfigurada: 'true' } });
     }
 
     volverAlPanel(): void {
-        this.router.navigate(['/sgvti/dashboard']);
+        this.router.navigate(['/sgvti2/dashboard']);
     }
 
     private refrescarMisPreguntas(): void {

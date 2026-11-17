@@ -31,7 +31,7 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
             if (error.status === 403 && esBloqueoPorPreguntasSeguridad(error)) {
                 authService.marcarPreguntasSeguridadPendientes();
 
-                if (!/^\/sgvti\/seguridad(?:\/|\?|$)/.test(router.url)) {
+                if (!/^\/sgvti2\/seguridad(?:\/|\?|$)/.test(router.url)) {
                     router.navigate(['/sgvti2/seguridad'], { queryParams: { requerido: 'true' } });
                 }
             }

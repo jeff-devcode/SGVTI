@@ -24,7 +24,7 @@ export const preguntasSeguridadGuard: CanActivateFn = (_route, state) => {
     }
 
     // La propia pantalla de configuración y sus rutas auxiliares siempre son accesibles.
-    if (/^\/sgvti\/seguridad(?:\/|\?|$)/.test(state.url)) {
+    if (/^\/sgvti2\/seguridad(?:\/|\?|$)/.test(state.url)) {
         return true;
     }
 

@@ -38,6 +38,6 @@ export class PasswordChangeModalComponent {
     }
 
     irACambiarContrasena(): void {
-        this.router.navigate(['/sgvti/cambiar-contrasena']);
+        this.router.navigate(['/sgvti2/cambiar-contrasena']);
     }
 }
