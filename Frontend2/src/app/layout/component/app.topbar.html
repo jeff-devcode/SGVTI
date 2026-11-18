@@ -3,7 +3,7 @@
            <button class="layout-menu-button layout-topbar-action" (click)="layoutService.onMenuToggle()">
                <i class="pi pi-bars"></i>
            </button>
-           <a class="layout-topbar-logo" routerLink="/sgvti/dashboard">
+           <a class="layout-topbar-logo" routerLink="/sgvti2/dashboard">
                <i class="pi pi-shield text-primary text-3xl mr-2"></i>
                <span class="font-extrabold tracking-wider">SRCV</span>
            </a>
@@ -43,12 +43,12 @@
                        *ngIf="permissionService.can('create_solicitud')"
                        type="button" 
                        class="layout-topbar-action" 
-                       routerLink="/sgvti/solicitudes/nueva" 
+                       routerLink="/sgvti2/solicitudes/nueva" 
                        title="Nueva Solicitud">
                        <i class="pi pi-plus-circle"></i>
                        <span>Nueva Solicitud</span>
                    </button>
-                   <button *ngIf="permissionService.can('view_monitors')" type="button" class="layout-topbar-action" routerLink="/sgvti/turnos" title="Monitor de Salas">
+                   <button *ngIf="permissionService.can('view_monitors')" type="button" class="layout-topbar-action" routerLink="/sgvti2/turnos" title="Monitor de Salas">
                        <i class="pi pi-desktop"></i>
                        <span>Monitor</span>
                    </button>
