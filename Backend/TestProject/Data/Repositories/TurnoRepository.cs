@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SGVTI.Data.Persistence;
 using SGVTI.Domain.Abstractions;
+using SGVTI.Domain.Common;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Data.Repositories;
@@ -16,7 +17,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
 
     public async Task<IEnumerable<Turno>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado, CancellationToken cancellationToken = default)
     {
-        var dia = (fecha ?? DateTime.UtcNow).Date;
+        var dia = (fecha ?? CaracasTime.Hoy).Date;
         var inicioDia = dia;
         var finDia = dia.AddDays(1);
 
@@ -37,7 +38,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
 
     public async Task<IEnumerable<Turno>> GetColaEsperaAsync(int? salaId, CancellationToken cancellationToken = default)
     {
-        var dia = DateTime.UtcNow.Date;
+        var dia = CaracasTime.Hoy;
         var inicioDia = dia;
         var finDia = dia.AddDays(1);
 
@@ -59,7 +60,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
 
     public async Task<IEnumerable<Turno>> GetPantallaPublicaAsync(int limite = 20, CancellationToken cancellationToken = default)
     {
-        var dia = DateTime.UtcNow.Date;
+        var dia = CaracasTime.Hoy;
         var inicioDia = dia;
         var finDia = dia.AddDays(1);
 
@@ -76,7 +77,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
 
     public async Task<(int Total, int EnEspera, int Llamados, int Atendidos, int EnAtencion, int NoPresentados, Dictionary<string, int> PorSala)> GetResumenDiarioAsync(DateTime? fecha, CancellationToken cancellationToken = default)
     {
-        var dia = (fecha ?? DateTime.UtcNow).Date;
+        var dia = (fecha ?? CaracasTime.Hoy).Date;
         var inicioDia = dia;
         var finDia = dia.AddDays(1);
 

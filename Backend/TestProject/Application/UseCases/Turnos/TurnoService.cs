@@ -1,5 +1,6 @@
 using SGVTI.Application.DTOs.Turnos;
 using SGVTI.Domain.Abstractions;
+using SGVTI.Domain.Common;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.Turnos;
@@ -56,7 +57,7 @@ public class TurnoService : ITurnoService
 
     public async Task<ResumenDiarioDto> GetResumenDiarioAsync(DateTime? fecha)
     {
-        var dia = (fecha ?? DateTime.UtcNow).Date;
+        var dia = (fecha ?? CaracasTime.Hoy).Date;
         var (total, enEspera, llamados, atendidos, enAtencion, noPresentados, porSala) = await _repository.GetResumenDiarioAsync(fecha);
 
         return new ResumenDiarioDto
@@ -80,7 +81,7 @@ public class TurnoService : ITurnoService
 
     public async Task<TurnoResponseDto> RegistrarTurnoAsync(TurnoCreateDto dto)
     {
-        var hoy = DateTime.UtcNow.Date;
+        var hoy = CaracasTime.Hoy;
         var nuevoNumero = await _repository.GetSiguienteNumeroAsync(dto.SalaId, hoy);
         var codigo = $"T-{nuevoNumero:D3}";
         var ahora = DateTime.UtcNow;

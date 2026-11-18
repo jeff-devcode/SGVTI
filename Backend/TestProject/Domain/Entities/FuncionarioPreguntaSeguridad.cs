@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using SGVTI.Domain.Abstractions;
+using SGVTI.Domain.Common;
 
 namespace SGVTI.Domain.Entities;
 
@@ -22,7 +23,7 @@ public class FuncionarioPreguntaSeguridad : IAuditableEntity
     public int IdPreguntaSeg { get; set; }
 
     [Column("dfecha_reg")]
-    public DateTime? DfechaReg { get; set; } = DateTime.UtcNow.Date;
+    public DateTime? DfechaReg { get; set; } = CaracasTime.Hoy;
 
     [Required]
     [Column("srespuesta")]

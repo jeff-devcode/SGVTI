@@ -1,6 +1,7 @@
 using SGVTI.Application.DTOs.PreguntasSeguridad;
 using SGVTI.Application.UseCases.Auth;
 using SGVTI.Domain.Abstractions;
+using SGVTI.Domain.Common;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.PreguntasSeguridad;
@@ -70,7 +71,7 @@ public class FuncionarioPreguntaSeguridadService : IFuncionarioPreguntaSeguridad
 
         // 5. Validar que cada pregunta exista y esté activa en el catálogo
         var nuevasEntidades = new List<FuncionarioPreguntaSeguridad>();
-        var fechaHoy = DateTime.UtcNow.Date;
+        var fechaHoy = CaracasTime.Hoy;
 
         foreach (var item in dto.Preguntas)
         {

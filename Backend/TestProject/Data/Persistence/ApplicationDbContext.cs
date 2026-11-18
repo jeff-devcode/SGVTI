@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SGVTI.Domain.Abstractions;
 using SGVTI.Domain.Entities;
+using SGVTI.Domain.Common;
 
 namespace SGVTI.Data.Persistence;
 
@@ -219,12 +220,14 @@ public class ApplicationDbContext : DbContext
     public override int SaveChanges()
     {
         ApplyAuditInformation();
+        ConvertirMarcasUtcAHoraCaracas();   // nuevo
         return base.SaveChanges();
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         ApplyAuditInformation();
+        ConvertirMarcasUtcAHoraCaracas();   // nuevo
         return base.SaveChangesAsync(cancellationToken);
     }
 
@@ -254,6 +257,34 @@ public class ApplicationDbContext : DbContext
                 // Blindaje: Evitar que una actualización sobreescriba los valores originales de creación
                 entry.Property(x => x.NusuarioCreacion).IsModified = false;
                 entry.Property(x => x.DfechaCreacion).IsModified = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Traduce a hora local de Caracas solo las marcas que el dominio generó en UTC.
+    /// No toca filas históricas ni valores ya locales (Kind = Unspecified).
+    /// </summary>
+    private void ConvertirMarcasUtcAHoraCaracas()
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            if(entry.State is not (EntityState.Added or EntityState.Modified))
+                continue;
+
+            foreach (var property in entry.Properties)
+            {
+                var tipo = property.Metadata.ClrType;
+                if(tipo != typeof(DateTime) && tipo != typeof(DateTime?))
+                    continue;
+
+                if(property.CurrentValue is not DateTime valor)
+                    continue;
+
+                if(valor.Kind != DateTimeKind.Utc)
+                    continue;
+
+                property.CurrentValue = CaracasTime.ACaracas(valor);
             }
         }
     }
