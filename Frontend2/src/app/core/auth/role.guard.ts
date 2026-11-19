@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { AuthService } from './auth.service';
 import { PermissionService } from './permission.service';
+import { APP_ROUTES } from '../routing/route-paths';
 
 /**
  * Guard de autenticación general: asegura que el usuario tenga una sesión activa con token.
@@ -11,7 +12,7 @@ export const authGuard: CanActivateFn = () => {
     const router = inject(Router);
 
     if (!authService.isAuthenticated()) {
-        router.navigate(['/sgvti2/login']);
+        router.navigate([APP_ROUTES.login]);
         return false;
     }
     return true;
@@ -26,7 +27,7 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: R
     const router = inject(Router);
 
     if (!authService.isAuthenticated()) {
-        router.navigate(['/sgvti2/login']);
+        router.navigate([APP_ROUTES.login]);
         return false;
     }
 
@@ -42,10 +43,10 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: R
     const rolActual = authService.userRole();
     console.warn(`Acceso denegado a ${state.url} para el rol "${rolActual}". Roles permitidos:`, rolesPermitidos);
     const destino = permissionService.can('control_solicitudes')
-        ? '/sgvti2/solicitudes'
+        ? APP_ROUTES.solicitudes
         : permissionService.can('create_solicitud')
-            ? '/sgvti2/solicitudes/nueva'
-            : '/sgvti2/login';
+            ? APP_ROUTES.nuevaSolicitud
+            : APP_ROUTES.login;
     router.navigate([destino]);
     return false;
 };
@@ -62,6 +63,6 @@ export const monitorSalasGuard: CanActivateFn = () => {
         return true;
     }
 
-    router.navigate(['/sgvti2/solicitudes']);
+    router.navigate([APP_ROUTES.solicitudes]);
     return false;
 };

@@ -23,6 +23,7 @@ import { PgTipoAtencionResponseDto } from '@/core/models/tipo-atencion.model';
 import { SgvtiTicketDialogComponent } from '@/shared/components/ticket-dialog/ticket-dialog.component';
 import { PageHeaderComponent } from '@/shared/components/page-header/page-header.component';
 import { getApiErrorMessage } from '@/core/http/error.util';
+import { AppRoutePipe } from '@/core/routing/app-route.pipe';
 import { of, Observable } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 
@@ -46,7 +47,8 @@ export interface OpcionNacionalidad {
         CheckboxModule,
         TagModule,
         SgvtiTicketDialogComponent,
-        PageHeaderComponent
+        PageHeaderComponent,
+        AppRoutePipe
     ],
     templateUrl: './nueva-solicitud.component.html'
 })

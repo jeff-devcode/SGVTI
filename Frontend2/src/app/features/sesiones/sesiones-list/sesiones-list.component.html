@@ -181,15 +181,6 @@
                             [pTooltip]="obtenerTooltipRestriccion(funcionario, funcionario.benabled ? 'Inhabilitar usuario' : 'Habilitar usuario')"
                             [attr.aria-label]="funcionario.benabled ? 'Inhabilitar usuario' : 'Habilitar usuario'"
                             (onClick)="confirmarToggleEstado(funcionario)" />
-                        <p-button
-                            *ngIf="puedeRestablecerContrasena()"
-                            icon="pi pi-key"
-                            severity="warn"
-                            [text]="true"
-                            [rounded]="true"
-                            pTooltip="Restablecer contraseña"
-                            aria-label="Restablecer contraseña"
-                            (onClick)="confirmarRestablecerContrasena(funcionario)" />
                     </div>
                 </td>
             </tr>

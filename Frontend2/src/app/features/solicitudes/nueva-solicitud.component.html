@@ -12,14 +12,14 @@
                 icon="pi pi-list"
                 severity="secondary"
                 [outlined]="true"
-                routerLink="/sgvti2/solicitudes" />
+                [routerLink]="'solicitudes' | appRoute" />
             <p-button
                 *ngIf="permissionService.can('view_monitors')"
                 label="Monitor de Salas (TV)"
                 icon="pi pi-desktop"
                 severity="info"
                 [outlined]="true"
-                routerLink="/sgvti2/turnos" />
+                [routerLink]="'turnos' | appRoute" />
         </app-page-header>
     </div>
 

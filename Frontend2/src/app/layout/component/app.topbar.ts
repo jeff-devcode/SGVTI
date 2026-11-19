@@ -7,11 +7,12 @@ import { TooltipModule } from 'primeng/tooltip';
 import { LayoutService } from '../service/layout.service';
 import { AuthService } from '@/core/auth/auth.service';
 import { PermissionService } from '@/core/auth/permission.service';
+import { AppRoutePipe } from '@/core/routing/app-route.pipe';
 
 @Component({
     selector: 'app-topbar',
     standalone: true,
-    imports: [RouterModule, CommonModule, StyleClassModule, TooltipModule],
+    imports: [RouterModule, CommonModule, StyleClassModule, TooltipModule, AppRoutePipe],
     templateUrl: './app.topbar.html'
 })
 export class AppTopbar {

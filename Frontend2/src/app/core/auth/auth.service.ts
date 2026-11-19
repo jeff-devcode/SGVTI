@@ -5,6 +5,7 @@ import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthResponseDto, ChangePasswordDto, LoginDto, PreguntasRecuperacionResponseDto, RecuperacionPasswordResultDto, RestablecerPasswordRecuperacionDto, SolicitarRecuperacionDto, UsuarioRecordado, ValidacionRespuestasResponseDto, ValidarRespuestasRecuperacionDto } from '../models/auth.model';
 import { PgFuncionarioResponseDto, RegisterFuncionarioDto } from '../models/funcionario.model';
+import { APP_ROUTES } from '../routing/route-paths';
 
 export type RolUsuario = 'Administrador' | 'Coordinador' | 'Receptor' | 'Funcionario' | string;
 
@@ -193,7 +194,7 @@ export class AuthService {
 
     logout(): void {
         this.clearSession();
-        this.router.navigate(['/sgvti2/login']);
+        this.router.navigate([APP_ROUTES.login]);
     }
 
     private cargarTokenInicial(): string | null {

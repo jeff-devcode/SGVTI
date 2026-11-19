@@ -14,6 +14,7 @@ import { PreguntasSeguridadService } from '@/core/services/preguntas-seguridad.s
 import { getApiErrorMessage } from '@/core/http/error.util';
 import { PgEstadoPreguntasSeguridadDto, PgFuncionarioPreguntaSeguridadResponseDto, PgPreguntaSeguridadResponseDto } from '@/core/models/pregunta-seguridad.model';
 import { PageHeaderComponent } from '@/shared/components/page-header/page-header.component';
+import { APP_ROUTES } from '@/core/routing/route-paths';
 
 /**
  * Pantalla de configuración de preguntas de seguridad del funcionario autenticado.
@@ -200,11 +201,11 @@ export class SgvtiMisPreguntasSeguridadComponent implements OnInit {
 
     reiniciarSesion(): void {
         this.authService.clearSession();
-        this.router.navigate(['/sgvti2/login'], { queryParams: { seguridadConfigurada: 'true' } });
+        this.router.navigate([APP_ROUTES.login], { queryParams: { seguridadConfigurada: 'true' } });
     }
 
     volverAlPanel(): void {
-        this.router.navigate(['/sgvti2/dashboard']);
+        this.router.navigate([APP_ROUTES.dashboard]);
     }
 
     private refrescarMisPreguntas(): void {

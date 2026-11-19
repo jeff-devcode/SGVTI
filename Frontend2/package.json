@@ -8,6 +8,7 @@
         "watch": "ng build --watch --configuration development",
         "format": "prettier --write \"**/*.{js,mjs,ts,mts,d.ts,html}\" --cache",
         "format:check": "prettier --check \"**/*.{js,mjs,ts,mts,d.ts,html}\"",
+        "check:routes": "if grep -rn \"sgvti2\" src --include='*.ts' --include='*.html' | grep -vE 'environments/environment|core/routing/'; then echo 'ERROR: use APP_ROUTES/APP_SEGMENTS en lugar de rutas literales'; exit 1; else echo 'OK: rutas centralizadas'; fi",
         "test": "ng test"
     },
     "private": true,

@@ -5,6 +5,7 @@ import { filter } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { AuthService } from '@/core/auth/auth.service';
+import { APP_ROUTES } from '@/core/routing/route-paths';
 
 /**
  * Aviso obligatorio de cambio de contraseña cuando la cuenta aún usa
@@ -38,6 +39,6 @@ export class PasswordChangeModalComponent {
     }
 
     irACambiarContrasena(): void {
-        this.router.navigate(['/sgvti2/cambiar-contrasena']);
+        this.router.navigate([APP_ROUTES.cambiarContrasena]);
     }
 }

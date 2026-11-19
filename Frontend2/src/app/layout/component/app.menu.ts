@@ -5,6 +5,7 @@ import { MenuItem } from 'primeng/api';
 import { AppMenuitem } from './app.menuitem';
 import { AuthService } from '@/core/auth/auth.service';
 import { PermissionService } from '@/core/auth/permission.service';
+import { APP_ROUTES } from '@/core/routing/route-paths';
 
 @Component({
     selector: 'app-menu',
@@ -35,7 +36,7 @@ export class AppMenu {
         recepcionItems.push({
             label: 'Panel Principal',
             icon: 'pi pi-fw pi-home',
-            routerLink: ['/sgvti2/dashboard']
+            routerLink: [APP_ROUTES.dashboard]
         });
 
         // Nueva Solicitud: permitido para Administrador y Receptor.
@@ -43,7 +44,7 @@ export class AppMenu {
             recepcionItems.push({
                 label: 'Nueva Solicitud',
                 icon: 'pi pi-fw pi-plus-circle',
-                routerLink: ['/sgvti2/solicitudes/nueva']
+                routerLink: [APP_ROUTES.nuevaSolicitud]
             });
         }
 
@@ -51,7 +52,7 @@ export class AppMenu {
             recepcionItems.push({
                 label: this.authService.isFuncionario() ? 'Control de Sala' : 'Control de Solicitudes',
                 icon: 'pi pi-fw pi-list-check',
-                routerLink: ['/sgvti2/solicitudes']
+                routerLink: [APP_ROUTES.solicitudes]
             });
         }
 
@@ -59,7 +60,7 @@ export class AppMenu {
             recepcionItems.push({
                 label: 'Monitor de Salas (TV)',
                 icon: 'pi pi-fw pi-desktop',
-                routerLink: ['/sgvti2/turnos']
+                routerLink: [APP_ROUTES.turnos]
             });
         }
 
@@ -70,7 +71,7 @@ export class AppMenu {
             gestionItems.push({
                 label: 'Gestión de Usuarios',
                 icon: 'pi pi-fw pi-users',
-                routerLink: ['/sgvti2/sesiones']
+                routerLink: [APP_ROUTES.sesiones]
             });
         }
 
@@ -79,7 +80,7 @@ export class AppMenu {
             gestionItems.push({
                 label: 'Salas & Espacios',
                 icon: 'pi pi-fw pi-building',
-                routerLink: ['/sgvti2/salas']
+                routerLink: [APP_ROUTES.salas]
             });
         }
 
@@ -88,7 +89,7 @@ export class AppMenu {
             gestionItems.push({
                 label: 'Catálogo de Preguntas',
                 icon: 'pi pi-fw pi-shield',
-                routerLink: ['/sgvti2/seguridad/catalogo']
+                routerLink: [APP_ROUTES.catalogoSeguridad]
             });
         }
 
@@ -112,12 +113,12 @@ export class AppMenu {
                 {
                     label: 'Preguntas de Seguridad',
                     icon: 'pi pi-fw pi-shield',
-                    routerLink: ['/sgvti2/seguridad']
+                    routerLink: [APP_ROUTES.seguridad]
                 },
                 {
                     label: 'Cambiar contraseña',
                     icon: 'pi pi-fw pi-key',
-                    routerLink: ['/sgvti2/cambiar-contrasena']
+                    routerLink: [APP_ROUTES.cambiarContrasena]
                 },
                 {
                     label: 'Cerrar Sesión',

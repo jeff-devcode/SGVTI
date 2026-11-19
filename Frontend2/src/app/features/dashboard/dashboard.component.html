@@ -12,7 +12,7 @@
                 icon="pi pi-plus-circle"
                 severity="primary"
                 size="large"
-                routerLink="/sgvti2/solicitudes/nueva"
+                [routerLink]="'nuevaSolicitud' | appRoute"
                 styleClass="font-bold shadow" />
             <p-button
                 *ngIf="permissionService.can('view_monitors')"
@@ -20,7 +20,7 @@
                 icon="pi pi-desktop"
                 severity="info"
                 [outlined]="true"
-                routerLink="/sgvti2/turnos" />
+                [routerLink]="'turnos' | appRoute" />
             <p-button
                 *ngIf="puedeVerEstadisticas"
                 icon="pi pi-refresh"
@@ -155,7 +155,7 @@
                     iconPos="right" 
                     severity="secondary" 
                     [text]="true" 
-                    routerLink="/sgvti2/solicitudes" />
+                    [routerLink]="'solicitudes' | appRoute" />
             </div>
 
             <p-table 

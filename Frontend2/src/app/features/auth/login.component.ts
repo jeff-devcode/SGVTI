@@ -12,6 +12,7 @@ import { ToastModule } from 'primeng/toast';
 import { AuthService } from '@/core/auth/auth.service';
 import { LoginDto, AuthResponseDto, UsuarioRecordado } from '@/core/models/auth.model';
 import { getApiErrorMessage } from '@/core/http/error.util';
+import { APP_ROUTES } from '@/core/routing/route-paths';
 import { RecuperarContrasenaDialogComponent } from './recuperar-contrasena-dialog/recuperar-contrasena-dialog.component';
 
 @Component({
@@ -139,7 +140,7 @@ export class SgvtiLoginComponent implements OnInit {
                 summary: 'Configuración de seguridad requerida',
                 detail: res.mensaje || 'Debe configurar sus preguntas de seguridad para habilitar el acceso a los módulos del sistema.'
             });
-            this.router.navigate(['/sgvti2/seguridad'], { queryParams: { requerido: 'true' } });
+            this.router.navigate([APP_ROUTES.seguridad], { queryParams: { requerido: 'true' } });
             return;
         }
 
@@ -148,6 +149,6 @@ export class SgvtiLoginComponent implements OnInit {
             summary: 'Bienvenido',
             detail: res.mensaje || 'Autenticación exitosa'
         });
-        this.router.navigate(['/sgvti2/dashboard']);
+        this.router.navigate([APP_ROUTES.dashboard]);
     }
 }

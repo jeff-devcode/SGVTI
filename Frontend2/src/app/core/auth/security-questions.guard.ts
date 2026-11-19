@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
+import { APP_ROUTES, isRouteWithin } from '../routing/route-paths';
 
 /**
  * Guard de exhortación de seguridad.
@@ -24,10 +25,10 @@ export const preguntasSeguridadGuard: CanActivateFn = (_route, state) => {
     }
 
     // La propia pantalla de configuración y sus rutas auxiliares siempre son accesibles.
-    if (/^\/sgvti2\/seguridad(?:\/|\?|$)/.test(state.url)) {
+    if (isRouteWithin(state.url, APP_ROUTES.seguridad)) {
         return true;
     }
 
-    router.navigate(['/sgvti2/seguridad'], { queryParams: { requerido: 'true' } });
+    router.navigate([APP_ROUTES.seguridad], { queryParams: { requerido: 'true' } });
     return false;
 };

@@ -14,6 +14,7 @@ import { SgvtiTicketDialogComponent } from '@/shared/components/ticket-dialog/ti
 import { AuthService } from '@/core/auth/auth.service';
 import { PermissionService } from '@/core/auth/permission.service';
 import { PageHeaderComponent } from '@/shared/components/page-header/page-header.component';
+import { AppRoutePipe } from '@/core/routing/app-route.pipe';
 
 @Component({
     selector: 'app-sgvti-dashboard',
@@ -27,7 +28,8 @@ import { PageHeaderComponent } from '@/shared/components/page-header/page-header
         ChartModule,
         TooltipModule,
         SgvtiTicketDialogComponent,
-        PageHeaderComponent
+        PageHeaderComponent,
+        AppRoutePipe
     ],
     templateUrl: './dashboard.component.html'
 })

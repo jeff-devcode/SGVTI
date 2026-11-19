@@ -20,6 +20,7 @@ import { PageHeaderComponent } from '@/shared/components/page-header/page-header
 import { AuthService } from '@/core/auth/auth.service';
 import { PermissionService } from '@/core/auth/permission.service';
 import { getApiErrorMessage } from '@/core/http/error.util';
+import { AppRoutePipe } from '@/core/routing/app-route.pipe';
 
 const STORAGE_KEY_CONTADOR = 'sgvti_contador_llamadas';
 
@@ -40,7 +41,8 @@ const STORAGE_KEY_CONTADOR = 'sgvti_contador_llamadas';
         SelectModule,
         TooltipModule,
         SgvtiTicketDialogComponent,
-        PageHeaderComponent
+        PageHeaderComponent,
+        AppRoutePipe
     ],
     templateUrl: './control-solicitudes.component.html'
 })

@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { APP_ROUTES, isRouteWithin } from '../routing/route-paths';
 
 export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
     const router = inject(Router);
@@ -21,7 +22,7 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
             if (error.status === 401) {
                 // Mantiene sincronizados el storage y los signals de sesión.
                 authService.clearSession();
-                router.navigate(['/sgvti2/login'], { queryParams: { expired: 'true' } });
+                router.navigate([APP_ROUTES.login], { queryParams: { expired: 'true' } });
                 return throwError(() => error);
             }
 
@@ -31,8 +32,8 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
             if (error.status === 403 && esBloqueoPorPreguntasSeguridad(error)) {
                 authService.marcarPreguntasSeguridadPendientes();
 
-                if (!/^\/sgvti2\/seguridad(?:\/|\?|$)/.test(router.url)) {
-                    router.navigate(['/sgvti2/seguridad'], { queryParams: { requerido: 'true' } });
+                if (!isRouteWithin(router.url, APP_ROUTES.seguridad)) {
+                    router.navigate([APP_ROUTES.seguridad], { queryParams: { requerido: 'true' } });
                 }
             }
 
