@@ -39,10 +39,13 @@ public class GlobalExceptionHandlerMiddleware
         context.Response.ContentType = "application/json";
         context.Response.StatusCode = statusCode;
 
-        // En errores 4xx el mensaje debe ser el real; en 5xx no se filtra detalle interno.
-        var mensaje = statusCode >= 500
-            ? "Ocurrió un error interno en el servidor."
-            : exception.Message;
+        // Los errores de negocio controlados muestran su mensaje;
+        // los errores no controlados con status >= 500 se ocultan.
+        var mensaje = exception is ReglaNegocioException
+            ? exception.Message
+            : (statusCode >= 500
+                ? "Ocurrió un error interno en el servidor."
+                : exception.Message);
 
         var response = ApiResponse<object>.Fail(
             mensaje,

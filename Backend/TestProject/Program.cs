@@ -1,11 +1,14 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Options;
+using SGVTI.Application.Config;
 using SGVTI.Application.UseCases.Auth;
 using SGVTI.Application.UseCases.EstadosTurno;
 using SGVTI.Application.UseCases.Funcionarios;
 using SGVTI.Application.UseCases.PreguntasSeguridad;
 using SGVTI.Application.UseCases.Profile;
 using SGVTI.Application.UseCases.Roles;
+using SGVTI.Application.UseCases.Saime;
 using SGVTI.Application.UseCases.Salas;
 using SGVTI.Application.UseCases.TiposAtencion;
 using SGVTI.Application.UseCases.Turnos;
@@ -101,6 +104,24 @@ builder.Services.AddScoped<IPasswordRecoveryService, PasswordRecoveryService>();
 builder.Services.AddScoped<IProfileService, ProfileService>();
 builder.Services.AddScoped<IPreguntaSeguridadService, PreguntaSeguridadService>();
 builder.Services.AddScoped<IFuncionarioPreguntaSeguridadService, FuncionarioPreguntaSeguridadService>();
+
+// =========================================================================
+// 3.1 Integración con la API externa SAIME
+// =========================================================================
+builder.Services.Configure<SaimeSettings>(builder.Configuration.GetSection("SaimeSettings"));
+
+builder.Services.AddHttpClient(SaimeService.ClientName, (sp, client) =>
+{
+    var settings = sp.GetRequiredService<IOptions<SaimeSettings>>().Value;
+
+    if (string.IsNullOrWhiteSpace(settings.BaseUrl))
+        throw new InvalidOperationException("Falta configurar SaimeSettings:BaseUrl.");
+
+    client.BaseAddress = new Uri(settings.BaseUrl.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(settings.TimeoutSeconds > 0 ? settings.TimeoutSeconds : 10);
+});
+
+builder.Services.AddScoped<ISaimeService, SaimeService>();
 
 // =========================================================================
 // 4. Configuración de CORS
