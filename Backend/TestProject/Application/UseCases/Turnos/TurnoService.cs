@@ -24,11 +24,16 @@ public class TurnoService : ITurnoService
 {
     private readonly ITurnoRepository _repository;
     private readonly ISalaRepository _salas;
+    private readonly IVisitaRepository _visitas;
 
-    public TurnoService(ITurnoRepository repository, ISalaRepository salas)
+    public TurnoService(
+        ITurnoRepository repository,
+        ISalaRepository salas,
+        IVisitaRepository visitas)
     {
         _repository = repository;
         _salas = salas;
+        _visitas = visitas;
     }
 
     public async Task<IEnumerable<TurnoResponseDto>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado)
@@ -84,6 +89,24 @@ public class TurnoService : ITurnoService
     public async Task<TurnoResponseDto> RegistrarTurnoAsync(TurnoCreateDto dto)
     {
         var hoy = CaracasTime.Hoy;
+
+        // 1) La visita debe existir (evita que una FK inválida llegue como 500)
+        var visita = await _visitas.GetByIdAsync(dto.VisitaId)
+            ?? throw new ReglaNegocioException(
+                $"La visita {dto.VisitaId} no existe.", 400);
+
+        // 2) Un visitante no puede tener dos turnos activos a la vez
+        var turnoActivo = await _repository.GetTurnoActivoPorVisitanteAsync(visita.VisitanteId, hoy);
+
+        if (turnoActivo is not null)
+        {
+            var salaActiva = turnoActivo.Sala?.Snombre ?? "su sala asignada";
+            throw new ReglaNegocioException(
+                $"El visitante ya tiene el turno {turnoActivo.Scodigo} en estado '{turnoActivo.Estado}' " +
+                $"en la sala {salaActiva}. Debe esperar a que sea atendido, marcado como no presentado o cancelado.");
+        }
+
+        // 3) Recién ahora se calcula el número y el código
         var sala = await _salas.GetByIdAsync(dto.SalaId)
             ?? throw new InvalidOperationException($"La Sala {dto.SalaId} no existe.");
         var prefijo = SalaPrefijos.Obtener(sala.Snombre);

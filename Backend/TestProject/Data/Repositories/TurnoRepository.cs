@@ -11,6 +11,17 @@ namespace SGVTI.Data.Repositories;
 /// </summary>
 public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
 {
+    /// <summary>
+    /// Estados que impiden generar un nuevo turno al mismo visitante.
+    /// Se contemplan ambas variantes usadas en los datos históricos.
+    /// </summary>
+    private static readonly string[] EstadosActivos =
+    {
+        "EnEspera", "EN_ESPERA",
+        "Llamado", "LLAMADO",
+        "EnAtencion", "EN_ATENCION"
+    };
+
     public TurnoRepository(ApplicationDbContext context) : base(context)
     {
     }
@@ -120,6 +131,20 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .MaxAsync(t => (int?)t.Nnumero, cancellationToken) ?? 0;
 
         return ultimoNumero + 1;
+    }
+
+    public async Task<Turno?> GetTurnoActivoPorVisitanteAsync(int visitanteId, DateTime fecha, CancellationToken cancellationToken = default)
+    {
+        var inicioDia = fecha.Date;
+        var finDia = inicioDia.AddDays(1);
+
+        return await _dbSet.AsNoTracking()
+            .Include(t => t.Sala)
+            .Where(t => t.Visita.VisitanteId == visitanteId)
+            .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
+            .Where(t => t.Estado != null && EstadosActivos.Contains(t.Estado))
+            .OrderByDescending(t => t.DfechaCreadoEn)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task AddHistorialAsync(HistorialTurno historial, CancellationToken cancellationToken = default)

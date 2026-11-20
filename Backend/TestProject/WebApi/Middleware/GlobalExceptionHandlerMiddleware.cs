@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using SGVTI.Application.DTOs.Common;
+using SGVTI.Domain.Common;
 
 namespace SGVTI.WebApi.Middleware;
 
@@ -21,20 +22,30 @@ public class GlobalExceptionHandlerMiddleware
         {
             await _next(context);
         }
+        catch (ReglaNegocioException ex)
+        {
+            _logger.LogWarning("Regla de negocio: {Message}", ex.Message);
+            await HandleExceptionAsync(context, ex, ex.StatusCode);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error no controlado: {Message}", ex.Message);
-            await HandleExceptionAsync(context, ex);
+            await HandleExceptionAsync(context, ex, (int)HttpStatusCode.InternalServerError);
         }
     }
 
-    private static Task HandleExceptionAsync(HttpContext context, Exception exception)
+    private static Task HandleExceptionAsync(HttpContext context, Exception exception, int statusCode)
     {
         context.Response.ContentType = "application/json";
-        context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
+        context.Response.StatusCode = statusCode;
+
+        // En errores 4xx el mensaje debe ser el real; en 5xx no se filtra detalle interno.
+        var mensaje = statusCode >= 500
+            ? "Ocurrió un error interno en el servidor."
+            : exception.Message;
 
         var response = ApiResponse<object>.Fail(
-            "Ocurrió un error interno en el servidor.",
+            mensaje,
             new List<string> { exception.Message }
         );
 
@@ -46,4 +57,3 @@ public class GlobalExceptionHandlerMiddleware
         return context.Response.WriteAsync(json);
     }
 }
-
