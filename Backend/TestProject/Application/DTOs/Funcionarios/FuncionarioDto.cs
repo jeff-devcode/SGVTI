@@ -17,6 +17,7 @@ public class FuncionarioResponseDto
     public string NombreSala { get; set; } = string.Empty;
     public bool Benabled { get; set; }
     public DateTime DfechaCreacion { get; set; }
+    public string SaliasFuncionario {get; set;} = string.Empty;
 }
 
 public class FuncionarioCreateDto

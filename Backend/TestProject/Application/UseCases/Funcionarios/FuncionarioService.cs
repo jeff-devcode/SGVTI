@@ -150,6 +150,7 @@ public class FuncionarioService : IFuncionarioService
         SalaId = f.SalaId,
         NombreSala = f.Sala?.Snombre ?? string.Empty,
         Benabled = f.Benabled,
-        DfechaCreacion = f.DfechaCreacion
+        DfechaCreacion = f.DfechaCreacion,
+        SaliasFuncionario = f.SaliasFuncionario
     };
 }

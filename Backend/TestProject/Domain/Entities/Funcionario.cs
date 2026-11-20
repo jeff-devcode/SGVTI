@@ -62,6 +62,9 @@ public class Funcionario : IAuditableEntity
     [Column("dfecha_actualizacion")]
     public DateTime? DfechaActualizacion { get; set; }
 
+    [Column("salias_funcionario")]
+    public string SaliasFuncionario {get; set;} = string.Empty;
+
     // Relaciones
     [ForeignKey(nameof(RolId))]
     public virtual Rol Rol { get; set; } = null!;
