@@ -23,10 +23,12 @@ public interface ITurnoService
 public class TurnoService : ITurnoService
 {
     private readonly ITurnoRepository _repository;
+    private readonly ISalaRepository _salas;
 
-    public TurnoService(ITurnoRepository repository)
+    public TurnoService(ITurnoRepository repository, ISalaRepository salas)
     {
         _repository = repository;
+        _salas = salas;
     }
 
     public async Task<IEnumerable<TurnoResponseDto>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado)
@@ -82,8 +84,11 @@ public class TurnoService : ITurnoService
     public async Task<TurnoResponseDto> RegistrarTurnoAsync(TurnoCreateDto dto)
     {
         var hoy = CaracasTime.Hoy;
+        var sala = await _salas.GetByIdAsync(dto.SalaId)
+            ?? throw new InvalidOperationException($"La Sala {dto.SalaId} no existe.");
+        var prefijo = SalaPrefijos.Obtener(sala.Snombre);
         var nuevoNumero = await _repository.GetSiguienteNumeroAsync(dto.SalaId, hoy);
-        var codigo = $"T-{nuevoNumero:D3}";
+        var codigo = $"T{prefijo}-{nuevoNumero:D3}";
         var ahora = DateTime.UtcNow;
 
         var turno = new Turno
