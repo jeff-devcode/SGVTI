@@ -25,15 +25,18 @@ public class TurnoService : ITurnoService
     private readonly ITurnoRepository _repository;
     private readonly ISalaRepository _salas;
     private readonly IVisitaRepository _visitas;
+    private readonly ITurnoNotifier _notifier;
 
     public TurnoService(
         ITurnoRepository repository,
         ISalaRepository salas,
-        IVisitaRepository visitas)
+        IVisitaRepository visitas,
+        ITurnoNotifier notifier)
     {
         _repository = repository;
         _salas = salas;
         _visitas = visitas;
+        _notifier = notifier;
     }
 
     public async Task<IEnumerable<TurnoResponseDto>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado)
@@ -53,11 +56,15 @@ public class TurnoService : ITurnoService
         var turnos = await _repository.GetPantallaPublicaAsync(limite);
         return turnos.Select(t => new TurnoPublicoDto
         {
+            IdTurno = t.IdTurno,
+            SalaId = t.SalaId,
+            Nnumero = t.Nnumero,
             Scodigo = t.Scodigo,
             NombreSala = t.Sala?.Snombre ?? string.Empty,
             Estado = t.Estado,
             Sprioridad = t.Sprioridad,
             NombreVisitante = t.Visita?.Visitante?.NombreCompleto ?? string.Empty,
+            DfechaCreadoEn = t.DfechaCreadoEn,
             DfechaLlamadoEn = t.DfechaLlamadoEn
         });
     }
@@ -147,7 +154,17 @@ public class TurnoService : ITurnoService
         await _repository.AddHistorialAsync(historial);
         await _repository.SaveChangesAsync();
 
-        return (await GetByIdAsync(turno.IdTurno))!;
+        // return (await GetByIdAsync(turno.IdTurno))!;
+
+        var creado = await GetByIdAsync(turno.IdTurno)
+            ?? throw new InvalidOperationException(
+                $"No se pudo recuperar el turno {codigo} recién creado."
+            );
+
+        // Se notifica después de guardar: si la transacción falla, no se difunde nada.
+        await _notifier.NotificarTurnoCreadoAsync(creado);
+
+        return creado;
     }
 
     public async Task<TurnoResponseDto?> LlamarTurnoAsync(int id, TurnoCambioEstadoDto dto)
@@ -209,7 +226,16 @@ public class TurnoService : ITurnoService
         await _repository.AddHistorialAsync(historial);
         await _repository.SaveChangesAsync();
 
-        return await GetByIdAsync(id);
+        // return await GetByIdAsync(id);
+
+        var actualizado = await GetByIdAsync(id);
+
+        if(actualizado is not null)
+        {
+            await _notifier.NotificarTurnoActualizadoAsync(actualizado);
+        }
+
+        return actualizado;
     }
 
     private static TurnoResponseDto MapToDto(Turno t) => new()

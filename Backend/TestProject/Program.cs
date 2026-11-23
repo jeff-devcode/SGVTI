@@ -18,6 +18,7 @@ using SGVTI.Data;
 using SGVTI.Domain.Abstractions;
 using SGVTI.WebApi;
 using SGVTI.WebApi.Middleware;
+using SGVTI.WebApi.Realtime;
 using SGVTI.WebApi.Services;
 
 // Soporte para timestamp without time zone en PostgreSQL con Npgsql
@@ -95,6 +96,8 @@ builder.Services.AddScoped<IVisitanteService, VisitanteService>();
 builder.Services.AddScoped<IVisitaService, VisitaService>();
 builder.Services.AddScoped<ITurnoService, TurnoService>();
 
+
+
 // Servicios de Seguridad, Autenticación y Perfil
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<IPasswordHashService, PasswordHashService>();
@@ -122,6 +125,22 @@ builder.Services.AddHttpClient(SaimeService.ClientName, (sp, client) =>
 });
 
 builder.Services.AddScoped<ISaimeService, SaimeService>();
+
+// =========================================================================
+// 3.2 Tiempo real (SignalR) — incluido en el framework, sin NuGet
+// =========================================================================
+builder.Services.AddSignalR()
+    .AddJsonProtocol(options =>
+    {
+        options.PayloadSerializerOptions.PropertyNamingPolicy = 
+            System.Text.Json.JsonNamingPolicy.CamelCase;
+
+        options.PayloadSerializerOptions.DefaultIgnoreCondition = 
+            JsonIgnoreCondition.WhenWritingNull; 
+    });
+
+builder.Services.AddSingleton<ITurnoNotifier, TurnoNotifier>();
+
 
 // =========================================================================
 // 4. Configuración de CORS
@@ -157,6 +176,7 @@ var pathBase = builder.Configuration["PathBase"] ?? "/sgvti/api";
 if (!string.IsNullOrEmpty(pathBase))
 {
     app.UsePathBase(pathBase);
+    app.UseWebSockets();
 
     // Blindaje: Rechazar peticiones que no pasen por la subruta base configurada
     app.Use(async (context, next) =>
@@ -181,5 +201,6 @@ app.UseAuthorization();
 app.UseDocumentation(pathBase);
 
 app.MapControllers();
+app.MapHub<TurnosHub>("/hubs/turnos");
 
 app.Run();

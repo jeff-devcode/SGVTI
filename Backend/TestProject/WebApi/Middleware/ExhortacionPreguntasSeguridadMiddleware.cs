@@ -19,6 +19,7 @@ public class ExhortacionPreguntasSeguridadMiddleware
         "/preguntasseguridad",
         "/profile/me",
         "/auth",
+        "/hubs",
         "/swagger",
         "/scalar",
         "/openapi"

@@ -39,11 +39,15 @@ public class TurnoCambioEstadoDto
 
 public class TurnoPublicoDto
 {
+    public int IdTurno { get; set; }
+    public int SalaId { get; set; }
+    public int Nnumero {get; set; }
     public string Scodigo { get; set; } = string.Empty;
     public string NombreSala { get; set; } = string.Empty;
     public string? Estado { get; set; }
     public string Sprioridad { get; set; } = string.Empty;
     public string NombreVisitante { get; set; } = string.Empty;
+    public DateTime DfechaCreadoEn { get; set; }
     public DateTime DfechaLlamadoEn { get; set; }
 }
 
