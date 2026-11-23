@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -12,8 +12,10 @@ import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
 import { TooltipModule } from 'primeng/tooltip';
 import { ConfirmationService, MessageService } from 'primeng/api';
+import { Subscription } from 'rxjs';
 import { TurnosService } from '@/core/services/turnos.service';
 import { SalasService } from '@/core/services/salas.service';
+import { RealtimeService } from '@/core/realtime/realtime.service';
 import { PgTurnoResponseDto, PgTurnoCambioEstadoDto } from '@/core/models/turno.model';
 import { SgvtiTicketDialogComponent } from '@/shared/components/ticket-dialog/ticket-dialog.component';
 import { PageHeaderComponent } from '@/shared/components/page-header/page-header.component';
@@ -46,11 +48,14 @@ const STORAGE_KEY_CONTADOR = 'sgvti_contador_llamadas';
     ],
     templateUrl: './control-solicitudes.component.html'
 })
-export class SgvtiControlSolicitudesComponent implements OnInit {
+export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     filtroEstado: string = 'TODOS';
     filtroSalaSeleccionada: string = 'TODAS';
     modalComprobanteVisible: boolean = false;
     turnoSeleccionado: PgTurnoResponseDto | null = null;
+
+    private realtimeSubs: Subscription[] = [];
+    private recargaPendiente?: ReturnType<typeof setTimeout>;
 
     // 2.c: Registro de contador de llamadas por idTurno (máximo 3) persistido localmente
     contadorLlamadas: Record<number, number> = {};
@@ -65,7 +70,8 @@ export class SgvtiControlSolicitudesComponent implements OnInit {
         public authService: AuthService,
         public permissionService: PermissionService,
         private messageService: MessageService,
-        private confirmationService: ConfirmationService
+        private confirmationService: ConfirmationService,
+        public realtime: RealtimeService
     ) {}
 
     get tituloPagina(): string {
@@ -86,6 +92,32 @@ export class SgvtiControlSolicitudesComponent implements OnInit {
         this.cargarContadoresAlmacenados();
         this.cargarSalasDisponibles();
         this.cargarDatos();
+
+        void this.realtime.conectar();
+
+        this.realtimeSubs.push(
+            this.realtime.turnoCreado$.subscribe(() => this.programarRecarga()),
+            this.realtime.turnoActualizado$.subscribe(() => this.programarRecarga()),
+            this.realtime.reconectado$.subscribe(() => this.programarRecarga())
+        );
+    }
+
+    ngOnDestroy(): void {
+        if (this.recargaPendiente) clearTimeout(this.recargaPendiente);
+        this.realtimeSubs.forEach(s => s.unsubscribe());
+    }
+
+    /**
+     * Refresco con debounce: varios eventos seguidos producen una sola consulta.
+     * Se vuelve a consultar para respetar los filtros de rol/sala/estado.
+     */
+    private programarRecarga(): void {
+        if (this.recargaPendiente) clearTimeout(this.recargaPendiente);
+
+        this.recargaPendiente = setTimeout(() => {
+            this.recargaPendiente = undefined;
+            this.cargarDatos();
+        }, 250);
     }
 
     private cargarContadoresAlmacenados(): void {

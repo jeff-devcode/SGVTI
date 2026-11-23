@@ -2,21 +2,23 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
+import { Subscription } from 'rxjs';
 import { TurnosService } from '@/core/services/turnos.service';
-import { PgTurnoResponseDto, PgTurnoPublicoDto } from '@/core/models/turno.model';
+import { RealtimeService } from '@/core/realtime/realtime.service';
+import { PgTurnoPublicoDto } from '@/core/models/turno.model';
 import { PageHeaderComponent } from '@/shared/components/page-header/page-header.component';
 
 interface SalaEsperaGrupo {
     nombreSala: string;
     salaId?: number;
     totalEnEspera: number;
-    turnos: PgTurnoResponseDto[];
+    turnos: PgTurnoPublicoDto[];
 }
 
 interface SalaMonitorGrupo {
     nombreSala: string;
     turnoActual: PgTurnoPublicoDto | null;
-    turnosEnEspera: PgTurnoResponseDto[];
+    turnosEnEspera: PgTurnoPublicoDto[];
 }
 
 @Component({
@@ -34,27 +36,46 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
     turnoDestacado: PgTurnoPublicoDto = {};
     
     // Turnos en cola de espera (GET /Turnos/cola-espera)
-    colaEsperaTurnos: PgTurnoResponseDto[] = [];
+    colaEsperaTurnos: PgTurnoPublicoDto[] = [];
 
     private ultimoCodigoAnunciadoPorSala: Record<string, string> = {};
     private timerInterval: any;
     private pollInterval: any;
+    private realtimeSubs: Subscription[] = [];
+    private recargaPendiente?: ReturnType<typeof setTimeout>;
 
-    constructor(private turnosService: TurnosService) {}
+    constructor(
+        private turnosService: TurnosService,
+        public realtime: RealtimeService
+    ) {}
 
     ngOnInit(): void {
         this.actualizarReloj();
         this.timerInterval = setInterval(() => this.actualizarReloj(), 1000);
 
         this.cargarDatosMonitor();
-        // 3.b: Refresco: polling cada 5s a /cola-espera y /pantalla-publica
-        // TODO: Reemplazar polling periódico por WebSocket (SignalR / Native WebSocket) cuando el backend lo implemente.
-        this.pollInterval = setInterval(() => this.cargarDatosMonitor(), 5000);
+        void this.realtime.conectar();
+
+        this.realtimeSubs.push(
+            this.realtime.pantallaActualizada$.subscribe(turno =>
+                this.aplicarTurnoPantalla(turno)),
+            this.realtime.reconectado$.subscribe(() =>
+                this.programarRecarga(true))
+        );
+
+        // Red de seguridad: si el socket no está disponible, refresca cada 15 s.
+        this.pollInterval = setInterval(() => {
+            if (!this.realtime.conectado) {
+                this.cargarDatosMonitor();
+            }
+        }, 15000);
     }
 
     ngOnDestroy(): void {
         if (this.timerInterval) clearInterval(this.timerInterval);
         if (this.pollInterval) clearInterval(this.pollInterval);
+        if (this.recargaPendiente) clearTimeout(this.recargaPendiente);
+        this.realtimeSubs.forEach(s => s.unsubscribe());
     }
 
     private actualizarReloj(): void {
@@ -74,23 +95,7 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
             next: (turnos) => {
                 this.turnosPublicos = turnos || [];
                 this.turnoDestacado = this.turnosPublicos[0] || {};
-
-                const salasConLlamado = new Set<string>();
-                for (const grupo of this.salasMonitor) {
-                    const turno = grupo.turnoActual;
-                    if (turno?.estado !== 'Llamado' || !turno.scodigo) continue;
-
-                    const claveSala = this.normalizarNombreSala(grupo.nombreSala);
-                    salasConLlamado.add(claveSala);
-                    if (this.ultimoCodigoAnunciadoPorSala[claveSala] !== turno.scodigo) {
-                        this.anunciarVoz(turno, false);
-                        this.ultimoCodigoAnunciadoPorSala[claveSala] = turno.scodigo;
-                    }
-                }
-
-                for (const sala of Object.keys(this.ultimoCodigoAnunciadoPorSala)) {
-                    if (!salasConLlamado.has(sala)) delete this.ultimoCodigoAnunciadoPorSala[sala];
-                }
+                this.procesarAnuncios();
             }
         });
 
@@ -100,6 +105,107 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
                 this.colaEsperaTurnos = cola || [];
             }
         });
+    }
+
+    /**
+     * Aplica un evento `pantalla:actualizada` sin volver a consultar la API.
+     * - Llamado / EnAtencion -> lista pública
+     * - EnEspera / Llamado    -> cola de espera
+     * - Atendido / NoPresentado / Cancelado -> se elimina de ambas listas
+     */
+    private aplicarTurnoPantalla(turno: PgTurnoPublicoDto): void {
+        if (!turno?.idTurno) {
+            this.programarRecarga(true);
+            return;
+        }
+
+        const id = turno.idTurno;
+        const estado = this.normalizarEstado(turno.estado);
+
+        // 1) Lista pública: solo Llamado y EnAtencion
+        const enPantalla = estado === 'llamado' || estado === 'enatencion';
+        const indicePantalla = this.turnosPublicos.findIndex(t => t.idTurno === id);
+
+        if (enPantalla) {
+            if (indicePantalla >= 0) {
+                this.turnosPublicos[indicePantalla] = {
+                    ...this.turnosPublicos[indicePantalla],
+                    ...turno
+                };
+            } else {
+                this.turnosPublicos = [turno, ...this.turnosPublicos];
+            }
+
+            this.turnosPublicos = [...this.turnosPublicos].sort(
+                (a, b) => this.tiempo(b.dfechaLlamadoEn) - this.tiempo(a.dfechaLlamadoEn)
+            );
+            this.turnoDestacado = this.turnosPublicos[0] || {};
+        } else if (indicePantalla >= 0) {
+            this.turnosPublicos = this.turnosPublicos.filter(t => t.idTurno !== id);
+            this.turnoDestacado = this.turnosPublicos[0] || {};
+        }
+
+        // 2) Cola de espera: EnEspera y Llamado
+        const enCola = estado === 'enespera' || estado === 'llamado';
+        const indiceCola = this.colaEsperaTurnos.findIndex(t => t.idTurno === id);
+
+        if (enCola) {
+            if (indiceCola >= 0) {
+                this.colaEsperaTurnos[indiceCola] = {
+                    ...this.colaEsperaTurnos[indiceCola],
+                    ...turno
+                };
+            } else {
+                this.colaEsperaTurnos.push(turno);
+            }
+        } else if (indiceCola >= 0) {
+            this.colaEsperaTurnos = this.colaEsperaTurnos.filter(t => t.idTurno !== id);
+        }
+
+        this.procesarAnuncios();
+    }
+
+    private procesarAnuncios(): void {
+        const salasConLlamado = new Set<string>();
+
+        for (const grupo of this.salasMonitor) {
+            const turno = grupo.turnoActual;
+
+            if (this.normalizarEstado(turno?.estado) !== 'llamado' || !turno?.scodigo) {
+                continue;
+            }
+
+            const claveSala = this.normalizarNombreSala(grupo.nombreSala);
+            salasConLlamado.add(claveSala);
+
+            if (this.ultimoCodigoAnunciadoPorSala[claveSala] !== turno.scodigo) {
+                this.anunciarVoz(turno, false);
+                this.ultimoCodigoAnunciadoPorSala[claveSala] = turno.scodigo;
+            }
+        }
+
+        for (const sala of Object.keys(this.ultimoCodigoAnunciadoPorSala)) {
+            if (!salasConLlamado.has(sala)) {
+                delete this.ultimoCodigoAnunciadoPorSala[sala];
+            }
+        }
+    }
+
+    private programarRecarga(inmediata = false): void {
+        if (this.recargaPendiente) clearTimeout(this.recargaPendiente);
+
+        this.recargaPendiente = setTimeout(() => {
+            this.recargaPendiente = undefined;
+            this.cargarDatosMonitor();
+        }, inmediata ? 0 : 300);
+    }
+
+    private normalizarEstado(estado?: string | null): string {
+        return (estado || '').replace(/[\s_-]/g, '').toLowerCase();
+    }
+
+    private tiempo(valor?: string): number {
+        return valor ? new Date(valor).getTime() : 0;
     }
 
     /**
@@ -188,9 +294,9 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         return Number.isFinite(fechaCandidata) && Number.isFinite(fechaActual) && fechaCandidata > fechaActual;
     }
 
-    private compararPorLlegada(a: PgTurnoResponseDto, b: PgTurnoResponseDto): number {
-        const fechaA = a.dfechaCreadoEn || a.dfechaCreacion;
-        const fechaB = b.dfechaCreadoEn || b.dfechaCreacion;
+    private compararPorLlegada(a: PgTurnoPublicoDto, b: PgTurnoPublicoDto): number {
+        const fechaA = a.dfechaCreadoEn;
+        const fechaB = b.dfechaCreadoEn;
         const tiempoA = fechaA ? new Date(fechaA).getTime() : Number.NaN;
         const tiempoB = fechaB ? new Date(fechaB).getTime() : Number.NaN;
         if (Number.isFinite(tiempoA) && Number.isFinite(tiempoB) && tiempoA !== tiempoB) {

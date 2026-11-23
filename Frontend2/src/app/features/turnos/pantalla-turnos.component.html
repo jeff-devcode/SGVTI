@@ -235,10 +235,15 @@
 
         <div class="pt-3 mt-4 border-t border-surface-200 dark:border-surface-700 flex justify-between items-center text-xs text-muted-color">
             <span class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                Monitor sincronizado
+                <span
+                    class="w-2 h-2 rounded-full"
+                    [class.bg-emerald-500]="realtime.estado() === 'Conectado'"
+                    [class.animate-ping]="realtime.estado() === 'Conectado'"
+                    [class.bg-amber-500]="realtime.estado() === 'Conectando' || realtime.estado() === 'Reconectando'"
+                    [class.bg-red-500]="realtime.estado() === 'Desconectado'"></span>
+                {{ realtime.estado() }}
             </span>
-            <span>Refresco automático cada 5 segundos (Polling)</span>
+            <span>Sincronización en tiempo real</span>
         </div>
     </div>
 
@@ -305,10 +310,15 @@
 
         <div class="pt-3 mt-4 border-t border-surface-200 dark:border-surface-700 flex justify-between items-center text-xs text-muted-color">
             <span class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                Monitor sincronizado
+                <span
+                    class="w-2 h-2 rounded-full"
+                    [class.bg-emerald-500]="realtime.estado() === 'Conectado'"
+                    [class.animate-ping]="realtime.estado() === 'Conectado'"
+                    [class.bg-amber-500]="realtime.estado() === 'Conectando' || realtime.estado() === 'Reconectando'"
+                    [class.bg-red-500]="realtime.estado() === 'Desconectado'"></span>
+                {{ realtime.estado() }}
             </span>
-            <span>Refresco automático cada 5 segundos (Polling)</span>
+            <span>Sincronización en tiempo real</span>
         </div>
     </div>
 </div>
