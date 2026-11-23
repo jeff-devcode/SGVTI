@@ -1,11 +1,17 @@
 {
     "name": "sgvti-frontend",
     "version": "20.0.0",
+    "description": "SRCVI - Control de Solicitudes y Turnos",
+    "author": "Minpptrassi",
+    "main": "electron/main.js",
     "scripts": {
         "ng": "ng",
         "start": "ng serve",
         "build": "ng build",
         "watch": "ng build --watch --configuration development",
+        "desktop:dev": "ng build && electron .",
+        "desktop:kiosk": "ng build && electron . --kiosk",
+        "desktop:build": "ng build && node scripts/patch-electron-builder-nsis.js && electron-builder --win",
         "format": "prettier --write \"**/*.{js,mjs,ts,mts,d.ts,html}\" --cache",
         "format:check": "prettier --check \"**/*.{js,mjs,ts,mts,d.ts,html}\"",
         "test": "ng test"
@@ -36,6 +42,8 @@
         "@angular/cli": "^20",
         "@angular/compiler-cli": "^20",
         "@types/jasmine": "~5.1.0",
+        "electron": "^45.4.1",
+        "electron-builder": "^26.18.0",
         "jasmine-core": "~5.8.0",
         "karma": "~6.4.4",
         "karma-chrome-launcher": "~3.2.0",
@@ -46,5 +54,39 @@
         "prettier": "^3.6.2",
         "tailwindcss": "^4.1.11",
         "typescript": "~5.8.3"
+    },
+    "build": {
+        "appId": "ve.gob.minpptrassi.srcvi",
+        "productName": "SRCVI",
+        "directories": {
+            "output": "release",
+            "buildResources": "build"
+        },
+        "files": [
+            "electron/**/*",
+            "dist/sakai-ng/browser/**/*",
+            "package.json",
+            "!node_modules/**/*"
+        ],
+        "asar": true,
+        "compression": "maximum",
+        "win": {
+            "target": [
+                "nsis",
+                "portable"
+            ],
+            "icon": "build/icon.ico"
+        },
+        "nsis": {
+            "oneClick": false,
+            "allowToChangeInstallationDirectory": true,
+            "createDesktopShortcut": true,
+            "createStartMenuShortcut": true,
+            "shortcutName": "SRCVI",
+            "artifactName": "SRCVI-Instalador-${version}.${ext}"
+        },
+        "portable": {
+            "artifactName": "SRCVI-Portable-${version}.${ext}"
+        }
     }
 }

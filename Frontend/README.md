@@ -123,6 +123,9 @@ private readonly baseUrl = environment.apiUrl;
 | `npm test` | Ejecuta las pruebas unitarias con Karma/Jasmine. |
 | `npm run format` | Formatea el código con Prettier. |
 | `npm run format:check` | Verifica el formato sin modificar archivos. |
+| `npm run desktop:dev` | Compila y abre la app de escritorio (Electron). |
+| `npm run desktop:kiosk` | Abre el monitor de salas a pantalla completa (kiosco). |
+| `npm run desktop:build` | Genera el instalador y el portable de Windows en `release/`. |
 
 Para compilar con la configuración de desarrollo sin levantar el servidor:
 
@@ -376,6 +379,24 @@ Recomendaciones de despliegue de producción:
 5. Mantener el backend fuera del servidor web público cuando sea posible.
 
 El repositorio incluye `vercel.json` con el rewrite SPA por si se despliega en Vercel.
+
+### Ejecutable de Windows (Electron)
+
+El frontend también puede distribuirse como aplicación de escritorio para
+Windows. La app se sirve desde un servidor local (`http://127.0.0.1:45872`), por
+lo que las rutas `/sgvti/...` y SignalR funcionan igual que en el navegador.
+
+```bash
+npm run desktop:build
+```
+
+Artefactos en `release/`:
+
+- `SRCVI-Instalador-<version>.exe` — instalador con accesos directos.
+- `SRCVI-Portable-<version>.exe` — ejecutable único sin instalación.
+
+El detalle (kiosco, impresión, puerto, firma de código) está en
+[`electron/README.md`](electron/README.md).
 
 ---
 

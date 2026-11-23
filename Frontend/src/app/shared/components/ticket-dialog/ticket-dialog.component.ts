@@ -4,6 +4,11 @@ import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { PgTurnoResponseDto } from '@/core/models/turno.model';
 
+interface PuenteEscritorio {
+    esEscritorio?: boolean;
+    imprimir?: () => Promise<boolean>;
+}
+
 @Component({
     selector: 'app-sgvti-ticket-dialog',
     standalone: true,
@@ -52,7 +57,17 @@ export class SgvtiTicketDialogComponent {
         this.nuevaSolicitud.emit();
     }
 
-    imprimirComprobante(): void {
+    async imprimirComprobante(): Promise<void> {
+        // En la app de escritorio (Electron) se imprime directo en la impresora predeterminada.
+        const puente = (window as unknown as { sgvtiDesktop?: PuenteEscritorio }).sgvtiDesktop;
+
+        if (puente?.imprimir) {
+            const impreso = await puente.imprimir();
+            if (impreso) {
+                return;
+            }
+        }
+
         window.print();
     }
 }
