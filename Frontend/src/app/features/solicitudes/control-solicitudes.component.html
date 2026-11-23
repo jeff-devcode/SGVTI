@@ -20,6 +20,15 @@
         severity="secondary"
         routerLink="/sgvti/solicitudes/nueva" />
 
+    <span class="flex items-center gap-1.5 text-xs text-muted-color mr-2">
+        <span
+            class="w-2 h-2 rounded-full"
+            [class.bg-emerald-500]="realtime.estado() === 'Conectado'"
+            [class.bg-amber-500]="realtime.estado() === 'Conectando' || realtime.estado() === 'Reconectando'"
+            [class.bg-red-500]="realtime.estado() === 'Desconectado'"></span>
+        SignalR: {{ realtime.estado() }}
+    </span>
+
     <p-button
         label="Refrescar"
         icon="pi pi-refresh"

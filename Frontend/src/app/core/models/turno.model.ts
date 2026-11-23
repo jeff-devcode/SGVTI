@@ -38,12 +38,16 @@ export interface PgTurnoCambioEstadoDto {
 }
 
 export interface PgTurnoPublicoDto {
+    idTurno?: number;
+    salaId?: number;
+    nnumero?: number;
     scodigo?: string;
     nombreSala?: string;
     estado?: string | null;
     sprioridad?: string;
     nombreVisitante?: string;
     documentoVisitante?: string;
+    dfechaCreadoEn?: string;
     dfechaLlamadoEn?: string;
 }
 
