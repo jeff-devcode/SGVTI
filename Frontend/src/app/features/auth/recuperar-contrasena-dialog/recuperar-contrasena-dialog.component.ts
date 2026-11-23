@@ -39,14 +39,8 @@ export class RecuperarContrasenaDialogComponent implements OnChanges {
     readonly tokenRecuperacion = signal<string | null>(null);
 
     // Paso 1: identificación
-    snacionalidad = '';
+    snacionalidad = 'V';
     ncedulaIdentStr = '';
-
-    readonly opcionesNacionalidad = [
-        { label: 'V', value: 'V' },
-        { label: 'E', value: 'E' },
-        { label: 'J', value: 'J' }
-    ];
 
     // Paso 2: preguntas de seguridad aleatorias
     readonly preguntas = signal<PreguntaRecuperacionDto[]>([]);
@@ -80,10 +74,6 @@ export class RecuperarContrasenaDialogComponent implements OnChanges {
         this.mensajeError.set(null);
 
         const cedula = this.cedulaNumerica();
-        if (!this.snacionalidad) {
-            this.mensajeError.set('Debe seleccionar la nacionalidad del documento.');
-            return;
-        }
         if (!cedula) {
             this.mensajeError.set('Debe ingresar un número de documento válido (1 a 9 dígitos).');
             return;
@@ -292,7 +282,7 @@ export class RecuperarContrasenaDialogComponent implements OnChanges {
         this.intentoEnvio.set(false);
         this.mensajeError.set(null);
         this.tokenRecuperacion.set(null);
-        this.snacionalidad = '';
+        this.snacionalidad = 'V';
         this.ncedulaIdentStr = '';
         this.preguntas.set([]);
         this.respuestas.set({});

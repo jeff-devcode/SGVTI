@@ -16,7 +16,7 @@
                         [rounded]="true" />
                 </div>
                 <span class="text-sm font-semibold text-muted-color">
-                    {{ funcionario.cedulaCompleta || (funcionario.snacionalidad + '-' + funcionario.ncedulaIdent) }}
+                    {{ funcionario.ncedulaIdent || funcionario.cedulaCompleta }}
                 </span>
             </div>
         </div>

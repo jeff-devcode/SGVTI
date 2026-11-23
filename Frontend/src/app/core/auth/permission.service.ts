@@ -1,12 +1,12 @@
 import { Injectable, computed } from '@angular/core';
-import { AuthService } from './auth.service';
+import { AuthService, ROL_IDS } from './auth.service';
 
 export type ActionPermiso =
     | 'manage_users'        // Asignar rol y sala a funcionarios, gestionar roles (Admin)
     | 'manage_salas'        // Crear, editar, desactivar salas (Admin)
     | 'view_all_salas'      // Ver todas las salas (Admin, Coordinador)
     | 'create_solicitud'    // Registrar visitantes, visitas y turnos (Admin, Receptor)
-    | 'control_solicitudes' // Ver tabla de control (Todos los roles autenticados)
+    | 'control_solicitudes' // Ver tabla de control (Administrador, Coordinador y Funcionario)
     | 'call_turno'          // Llamar, atender y finalizar turnos (Funcionario, Admin)
     | 'view_monitors';      // Ver monitores públicos de turnos y salas (Todos)
 
@@ -47,17 +47,12 @@ export class PermissionService {
     /**
      * Verifica si el usuario actual posee uno o varios roles específicos
      */
-    hasRole(roles: string | string[]): boolean {
-        const rolActual = this.getRol();
-        if (!rolActual) return false;
+    hasRole(roles: number | number[]): boolean {
+        const rolActualId = this.authService.assignedRoleId();
+        if (!rolActualId) return false;
 
-        const normalizarRol = (rol: string): string => {
-            const normalizado = rol.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-            return normalizado.startsWith('funcionario') ? 'funcionario' : normalizado;
-        };
-        const rolActualNormalizado = normalizarRol(rolActual);
         const rolesPermitidos = Array.isArray(roles) ? roles : [roles];
-        return rolesPermitidos.some(rol => normalizarRol(rol) === rolActualNormalizado);
+        return rolesPermitidos.includes(rolActualId);
     }
 
     /**
@@ -70,25 +65,29 @@ export class PermissionService {
         switch (action) {
             case 'manage_users':
                 // Administrador: acceso total. Puede gestionar roles (PUT /Funcionarios/{id}, GET/POST /Roles)
-                return this.hasRole('administrador');
+                return this.hasRole(ROL_IDS.administrador);
 
             case 'manage_salas':
                 // Administrador puede gestionar salas (POST/PUT/DELETE)
-                return this.hasRole('administrador');
+                return this.hasRole(ROL_IDS.administrador);
 
             case 'view_all_salas':
                 // Administrador y Coordinador ven todas las salas
-                return this.hasRole(['administrador', 'coordinador']);
+                return this.hasRole([ROL_IDS.administrador, ROL_IDS.coordinador]);
 
             case 'create_solicitud':
-                return this.hasRole(['administrador', 'receptor']);
+                return this.hasRole([ROL_IDS.administrador, ROL_IDS.receptor]);
 
             case 'control_solicitudes':
-                return !!this.authService.currentUser() && !this.hasRole('receptor');
+                return this.hasRole([
+                    ROL_IDS.administrador,
+                    ROL_IDS.coordinador,
+                    ROL_IDS.funcionario
+                ]);
 
             case 'call_turno':
                 // Coordinadores pueden supervisar, pero no operar turnos.
-                return this.hasRole(['funcionario', 'administrador']);
+                return this.hasRole([ROL_IDS.funcionario, ROL_IDS.administrador]);
 
             case 'view_monitors':
                 return true;

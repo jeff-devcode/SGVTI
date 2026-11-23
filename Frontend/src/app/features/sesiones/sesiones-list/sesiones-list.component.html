@@ -105,8 +105,11 @@
                 <th pSortableColumn="nombreSala" style="min-width: 180px">
                     Sala Asignada <p-sortIcon field="nombreSala" />
                 </th>
+                <th pSortableColumn="saliasFuncionario" style="min-width: 180px">
+                    Alias <p-sortIcon field="saliasFuncionario" />
+                </th>
                 <th pSortableColumn="benabled" style="min-width: 120px" class="text-center">
-                    Estado <p-sortIcon field="benabled" />
+                    Estatus <p-sortIcon field="benabled" />
                 </th>
                 <th style="min-width: 170px" class="text-center">Acciones</th>
             </tr>
@@ -118,7 +121,7 @@
                 <td>
                     <span class="p-column-title font-bold md:hidden">Documento: </span>
                     <span class="font-mono font-semibold text-surface-900 dark:text-surface-0">
-                        {{ funcionario.cedulaCompleta || (funcionario.snacionalidad + '-' + funcionario.ncedulaIdent) }}
+                        {{ funcionario.ncedulaIdent || funcionario.cedulaCompleta }}
                     </span>
                 </td>
 
@@ -128,6 +131,7 @@
                     <span class="font-semibold text-surface-900 dark:text-surface-0">
                         {{ funcionario.sprimerNombre }} {{ funcionario.ssegundoNombre || '' }}
                     </span>
+                    <span class="text-xs text-muted-color block">ID: #{{ funcionario.idFuncionario }}</span>
                 </td>
 
                 <!-- Apellido(s) -->
@@ -136,7 +140,6 @@
                     <span class="font-semibold text-surface-900 dark:text-surface-0">
                         {{ funcionario.sprimerApellido }} {{ funcionario.ssegundoApellido || '' }}
                     </span>
-                    <span class="text-xs text-muted-color block">ID: #{{ funcionario.idFuncionario }}</span>
                 </td>
 
                 <!-- Rol -->
@@ -144,7 +147,7 @@
                     <span class="p-column-title font-bold md:hidden">Rol: </span>
                     <p-tag
                         [value]="funcionario.nombreRol || 'Sin rol'"
-                        [severity]="getRolSeverity(funcionario.nombreRol)" />
+                        [severity]="getRolSeverity(funcionario.rolId)" />
                 </td>
 
                 <!-- Sala Asignada -->
@@ -158,10 +161,20 @@
                         N/A (Sin sala)
                     </span>
                 </td>
-
+                <!-- Alias -->
+                <td>
+                    <span class="p-column-title font-bold md:hidden">Alias: </span>
+                    <div *ngIf="funcionario.saliasFuncionario; else sinAlias" class="flex items-center gap-1.5 text-sm text-surface-700 dark:text-surface-300">
+                        <i class="pi pi-user text-primary text-xs"></i>
+                        <span>{{ funcionario.saliasFuncionario }}</span>
+                    </div>
+                    <ng-template #sinAlias>
+                        <span class="text-xs text-muted-color italic">N/A (Sin alias)</span>
+                    </ng-template>
+                </td>
                 <!-- Estado -->
                 <td class="text-center">
-                    <span class="p-column-title font-bold md:hidden">Estado: </span>
+                    <span class="p-column-title font-bold md:hidden">Estatus: </span>
                     <p-tag
                         [value]="funcionario.benabled ? 'Activo' : 'Inactivo'"
                         [severity]="funcionario.benabled ? 'success' : 'danger'"
@@ -206,7 +219,7 @@
 
         <ng-template pTemplate="emptymessage">
             <tr>
-                <td colspan="7" class="text-center py-8">
+                <td colspan="8" class="text-center py-8">
                     <div class="flex flex-col items-center justify-center text-muted-color">
                         <i class="pi pi-users text-4xl mb-3"></i>
                         <span class="font-medium text-base">No se encontraron funcionarios</span>

@@ -14,7 +14,7 @@
                 <i class="pi pi-shield text-3xl"></i>
             </div>
             <div>
-                <span class="text-3xl font-extrabold text-surface-900 dark:text-surface-0 tracking-wider">SRCV</span>
+                <span class="text-3xl font-extrabold text-surface-900 dark:text-surface-0 tracking-wider">SRCVI</span>
                 <span class="block text-xs uppercase tracking-widest text-primary font-bold">Sistema de Registro y Control de Visitantes</span>
             </div>
         </div>
@@ -34,38 +34,24 @@
             </div>
 
             <form (ngSubmit)="onLogin()" class="space-y-4">
-                <!-- Fila de Nacionalidad y Número de Cédula (1 a 9 dígitos numéricos) -->
+                <!-- Número de Documento (1 a 9 dígitos numéricos) -->
                 <div>
                     <label class="block text-surface-900 dark:text-surface-0 font-medium text-sm mb-2">
-                        Documento de Identidad <span class="text-red-500">*</span>
+                        Nro de Documento <span class="text-red-500">*</span>
                     </label>
-                    <div class="grid grid-cols-12 gap-2">
-                        <div class="col-span-4">
-                            <p-select
-                                [options]="opcionesNacionalidad"
-                                [(ngModel)]="snacionalidad"
-                                name="snacionalidad"
-                                optionLabel="label"
-                                optionValue="value"
-                                placeholder="Tipo"
-                                styleClass="w-full" />
-                        </div>
-                        <div class="col-span-8">
-                            <input
-                                id="ncedulaIdent"
-                                type="text"
-                                pInputText
-                                [(ngModel)]="ncedulaIdentStr"
-                                name="ncedulaIdent"
-                                (input)="onCedulaInput($event)"
-                                maxlength="9"
-                                inputmode="numeric"
-                                pattern="[0-9]*"
-                                placeholder="Ej: 100000001"
-                                class="w-full"
-                                required />
-                        </div>
-                    </div>
+                    <input
+                        id="ncedulaIdent"
+                        type="text"
+                        pInputText
+                        [(ngModel)]="ncedulaIdentStr"
+                        name="ncedulaIdent"
+                        (input)="onCedulaInput($event)"
+                        maxlength="9"
+                        inputmode="numeric"
+                        pattern="[0-9]*"
+                        placeholder="Ej: 100000001"
+                        class="w-full"
+                        required />
                     <small class="text-[11px] text-muted-color block mt-1">
                         Solo dígitos numéricos (hasta 9 dígitos).
                     </small>

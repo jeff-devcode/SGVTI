@@ -17,6 +17,7 @@ export interface PgFuncionarioResponseDto {
     nombreRol?: string;
     salaId?: number | null;
     nombreSala?: string | null;
+    saliasFuncionario?: string | null;
     benabled?: boolean;
     dfechaCreacion?: string;
 }

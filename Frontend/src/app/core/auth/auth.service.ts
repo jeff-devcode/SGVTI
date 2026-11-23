@@ -6,7 +6,15 @@ import { environment } from '../../../environments/environment';
 import { AuthResponseDto, ChangePasswordDto, LoginDto, PreguntasRecuperacionResponseDto, RecuperacionPasswordResultDto, RestablecerPasswordRecuperacionDto, SolicitarRecuperacionDto, UsuarioRecordado, ValidacionRespuestasResponseDto, ValidarRespuestasRecuperacionDto } from '../models/auth.model';
 import { PgFuncionarioResponseDto, RegisterFuncionarioDto } from '../models/funcionario.model';
 
-export type RolUsuario = 'Administrador' | 'Coordinador' | 'Receptor' | 'Funcionario' | string;
+export type RolUsuario = string;
+
+// Identificadores estables definidos por el catalogo de roles de la base de datos.
+export const ROL_IDS = {
+    administrador: 1,
+    coordinador: 2,
+    funcionario: 3,
+    receptor: 4
+} as const;
 
 const STORAGE_KEY_TOKEN = 'sgvti_token';
 const STORAGE_KEY_SESION = 'sgvti_sesion_actual';
@@ -35,10 +43,11 @@ export class AuthService {
 
     readonly isAuthenticated = computed(() => !!this.token() && !!this.currentUser());
     readonly userRole = computed(() => this.currentUser()?.nombreRol || null);
-    readonly isAdmin = computed(() => this.normalizarRol(this.userRole()) === 'administrador');
-    readonly isCoordinador = computed(() => this.normalizarRol(this.userRole()) === 'coordinador');
-    readonly isReceptor = computed(() => this.normalizarRol(this.userRole()) === 'receptor');
-    readonly isFuncionario = computed(() => this.normalizarRol(this.userRole()) === 'funcionario');
+    readonly assignedRoleId = computed(() => this.currentUser()?.rolId || null);
+    readonly isAdmin = computed(() => this.assignedRoleId() === ROL_IDS.administrador);
+    readonly isCoordinador = computed(() => this.assignedRoleId() === ROL_IDS.coordinador);
+    readonly isReceptor = computed(() => this.assignedRoleId() === ROL_IDS.receptor);
+    readonly isFuncionario = computed(() => this.assignedRoleId() === ROL_IDS.funcionario);
     readonly assignedSalaId = computed(() => this.currentUser()?.salaId || null);
     readonly assignedSalaNombre = computed(() => this.currentUser()?.nombreSala || null);
     readonly idFuncionario = computed(() => this.currentUser()?.idFuncionario || null);

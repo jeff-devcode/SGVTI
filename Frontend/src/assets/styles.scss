@@ -27,6 +27,26 @@
     scrollbar-color: var(--p-surface-600) transparent;
 }
 
+body.monitor-sala-activo {
+    overflow: hidden;
+}
+
+body.monitor-sala-activo .layout-topbar,
+body.monitor-sala-activo .layout-sidebar,
+body.monitor-sala-activo app-footer,
+body.monitor-sala-activo .layout-mask {
+    display: none !important;
+}
+
+body.monitor-sala-activo .layout-main-container {
+    padding: 0 !important;
+    min-height: 100vh;
+}
+
+body.monitor-sala-activo .layout-main {
+    padding: 0;
+}
+
 /* Estilos de Ticket SGVTI y Optimización para Impresión Térmica / Estándar */
 .ticket-container {
     background: var(--p-surface-0);

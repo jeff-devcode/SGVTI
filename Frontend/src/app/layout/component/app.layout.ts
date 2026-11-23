@@ -1,4 +1,4 @@
-import { Component, Renderer2, ViewChild } from '@angular/core';
+import { Component, OnInit, Renderer2, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
@@ -9,6 +9,7 @@ import { AppSidebar } from './app.sidebar';
 import { AppFooter } from './app.footer';
 import { LayoutService } from '../service/layout.service';
 import { PasswordChangeModalComponent } from '@/shared/components/password-change-modal/password-change-modal.component';
+import { AuthService } from '@/core/auth/auth.service';
 
 @Component({
     selector: 'app-layout',
@@ -16,7 +17,7 @@ import { PasswordChangeModalComponent } from '@/shared/components/password-chang
     imports: [CommonModule, AppTopbar, AppSidebar, RouterModule, AppFooter, ToastModule, ConfirmDialogModule, PasswordChangeModalComponent],
     templateUrl: './app.layout.html'
 })
-export class AppLayout {
+export class AppLayout implements OnInit {
     overlayMenuOpenSubscription: Subscription;
 
     menuOutsideClickListener: any;
@@ -28,7 +29,8 @@ export class AppLayout {
     constructor(
         public layoutService: LayoutService,
         public renderer: Renderer2,
-        public router: Router
+        public router: Router,
+        private authService: AuthService
     ) {
         this.overlayMenuOpenSubscription = this.layoutService.overlayOpen$.subscribe(() => {
             if (!this.menuOutsideClickListener) {
@@ -46,6 +48,14 @@ export class AppLayout {
 
         this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => {
             this.hideMenu();
+        });
+    }
+
+    ngOnInit(): void {
+        if (!this.authService.token()) return;
+
+        this.authService.getProfileMe().subscribe({
+            error: (error: unknown) => console.error('No se pudo actualizar el perfil de la sesión:', error)
         });
     }
 

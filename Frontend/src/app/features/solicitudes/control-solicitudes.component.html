@@ -8,9 +8,9 @@
         [label]="etiquetaAccionFIFO"
         icon="pi pi-volume-up"
         severity="primary"
-        [disabled]="turnosPendientesFIFO.length === 0 || hayAtencionEnCursoEnSala(turnosPendientesFIFO[0])"
+        [disabled]="turnosPendientesFIFO.length === 0 || hayAtencionEnCursoEnSala(turnosPendientesFIFO[0]) || hayOtroTurnoLlamadoEnSala(turnosPendientesFIFO[0])"
         (onClick)="llamarSiguienteFIFO()"
-        [pTooltip]="hayAtencionEnCursoEnSala(turnosPendientesFIFO[0]) ? 'Finalice la atención actual antes de llamar a otro solicitante.' : 'Llama automáticamente al primer visitante en orden de llegada (FIFO)'"
+        [pTooltip]="hayOtroTurnoLlamadoEnSala(turnosPendientesFIFO[0]) ? 'Inicie la atención o marque como no presentado el turno llamado antes de llamar a otro.' : (hayAtencionEnCursoEnSala(turnosPendientesFIFO[0]) ? 'Finalice la atención actual antes de llamar a otro solicitante.' : 'Llama automáticamente al primer visitante en orden de llegada (FIFO)')"
         tooltipPosition="bottom" />
 
     <p-button
@@ -110,7 +110,7 @@
         [paginator]="true" 
         [rows]="10" 
         [rowsPerPageOptions]="[10, 20, 50]"
-        [globalFilterFields]="['scodigo', 'nombreVisitante', 'documentoVisitante', 'nombreSala', 'nombreFuncionario']"
+        [globalFilterFields]="authService.isFuncionario() ? ['scodigo'] : ['scodigo', 'nombreVisitante', 'documentoVisitante', 'nombreSala', 'nombreFuncionario']"
         responsiveLayout="scroll"
         styleClass="p-datatable-striped">
         
@@ -118,10 +118,12 @@
             <div class="flex items-center justify-between flex-wrap gap-3">
                 <div class="flex items-center gap-2">
                     <span class="text-lg font-semibold text-surface-900 dark:text-surface-0">
-                        Listado de Turnos y Solicitudes ({{ turnosFiltrados.length }})
+                        {{ authService.isFuncionario() ? 'Turnos de mi sala' : 'Listado de Turnos y Solicitudes' }} ({{ turnosFiltrados.length }})
                     </span>
                     <span *ngIf="turnosPendientesFIFO.length > 0" class="text-xs bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 px-2.5 py-0.5 rounded-full font-semibold">
-                        Próximo en cola FIFO: <strong>{{ turnosPendientesFIFO[0].scodigo }}</strong> ({{ turnosPendientesFIFO[0].nombreVisitante }})
+                        {{ authService.isFuncionario() ? 'Siguiente turno:' : 'Próximo en cola FIFO:' }}
+                        <strong>{{ turnosPendientesFIFO[0].scodigo }}</strong>
+                        <span *ngIf="!authService.isFuncionario()">({{ turnosPendientesFIFO[0].nombreVisitante }})</span>
                     </span>
                 </div>
                 <div class="flex items-center gap-2">
@@ -131,7 +133,7 @@
                             pInputText 
                             type="text" 
                             (input)="onGlobalFilter(dt, $event)" 
-                            placeholder="Buscar código, documento, nombre..."
+                            [placeholder]="authService.isFuncionario() ? 'Buscar por código...' : 'Buscar código, documento, nombre...'"
                             class="w-64" />
                     </p-iconfield>
                     <p-button 
@@ -149,7 +151,7 @@
                 <th pSortableColumn="scodigo" style="min-width: 7rem">
                     Código <p-sortIcon field="scodigo" />
                 </th>
-                <th pSortableColumn="nombreVisitante" style="min-width: 14rem">
+                <th *ngIf="!authService.isFuncionario()" pSortableColumn="nombreVisitante" style="min-width: 14rem">
                     Visitante <p-sortIcon field="nombreVisitante" />
                 </th>
                 <th *ngIf="!authService.isFuncionario()" pSortableColumn="nombreSala" style="min-width: 12rem">
@@ -162,7 +164,7 @@
                     Llamados
                 </th>
                 <th pSortableColumn="estado" style="min-width: 8rem">
-                    Estado <p-sortIcon field="estado" />
+                    Estatus <p-sortIcon field="estado" />
                 </th>
                 <th style="min-width: 13rem; text-align: center">Acciones de Flujo</th>
             </tr>
@@ -180,8 +182,8 @@
                     </div>
                 </td>
 
-                <!-- Visitante (nombreVisitante & documentoVisitante) -->
-                <td>
+                <!-- La información personal solo se muestra fuera de la vista del Funcionario. -->
+                <td *ngIf="!authService.isFuncionario()">
                     <div class="font-semibold text-surface-900 dark:text-surface-0">
                         {{ t.nombreVisitante }}
                     </div>
@@ -234,6 +236,7 @@
                         <!-- 2.b: Botón Llamar: toma AUTOMÁTICAMENTE el idFuncionario del usuario en sesión (/Profile/me) sin preguntar ni mostrar input -->
                         <p-button 
                             *ngIf="(t.estado === 'EnEspera' || t.estado === 'Llamado') && permissionService.can('call_turno') && puedeLlamarTurno(t)"
+                            [label]="authService.isFuncionario() ? 'Llamar' : ''"
                             icon="pi pi-volume-up" 
                             severity="info" 
                             size="small"
@@ -244,7 +247,8 @@
 
                         <!-- Iniciar Atención: PUT /Turnos/{id}/iniciar-atencion -->
                         <p-button 
-                            *ngIf="t.estado === 'Llamado' && permissionService.can('call_turno') && puedeLlamarTurno(t)"
+                            *ngIf="t.estado === 'Llamado' && permissionService.can('call_turno') && puedeIniciarAtencion(t)"
+                            [label]="authService.isFuncionario() ? 'Iniciar atención' : ''"
                             icon="pi pi-play" 
                             severity="success" 
                             size="small"
@@ -256,6 +260,7 @@
                         <!-- Finalizar Atención: PUT /Turnos/{id}/finalizar -->
                         <p-button 
                             *ngIf="t.estado === 'EnAtencion' && permissionService.can('call_turno')"
+                            [label]="authService.isFuncionario() ? 'Finalizar' : ''"
                             icon="pi pi-check" 
                             severity="warn" 
                             size="small"
@@ -265,7 +270,8 @@
 
                         <!-- Marcar No Presentado: PUT /Turnos/{id}/no-presentado -->
                         <p-button 
-                            *ngIf="t.estado === 'Llamado' && permissionService.can('call_turno') && !authService.isFuncionario()"
+                            *ngIf="t.estado === 'Llamado' && permissionService.can('call_turno')"
+                            [label]="authService.isFuncionario() ? 'No asistió' : ''"
                             icon="pi pi-user-minus" 
                             severity="danger" 
                             size="small" 
@@ -275,14 +281,14 @@
                             tooltipPosition="top" />
 
                         <!-- Ver Comprobante -->
-                        <p-button 
+                        <!-- <p-button 
                             icon="pi pi-file" 
                             severity="secondary" 
                             size="small" 
                             [outlined]="true"
                             (onClick)="abrirComprobante(t)" 
                             pTooltip="Ver Comprobante" 
-                            tooltipPosition="top" />
+                            tooltipPosition="top" /> -->
                     </div>
                 </td>
             </tr>
@@ -290,7 +296,7 @@
 
         <ng-template #emptymessage>
             <tr>
-                <td colspan="8" class="text-center p-6 text-muted-color">
+                <td [attr.colspan]="authService.isFuncionario() ? 5 : 7" class="text-center p-6 text-muted-color">
                     <i class="pi pi-inbox text-4xl mb-2 block"></i>
                     No se encontraron turnos con el filtro seleccionado para esta sala.
                 </td>

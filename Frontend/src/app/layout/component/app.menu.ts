@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { MenuItem } from 'primeng/api';
 import { AppMenuitem } from './app.menuitem';
-import { AuthService } from '@/core/auth/auth.service';
+import { AuthService, ROL_IDS } from '@/core/auth/auth.service';
 
 @Component({
     selector: 'app-menu',
@@ -24,7 +24,7 @@ export class AppMenu {
     }
 
     construirMenu() {
-        const rol = this.authService.userRole()?.trim().toLowerCase();
+        const rolId = this.authService.assignedRoleId();
 
         const recepcionItems: MenuItem[] = [];
 
@@ -35,7 +35,7 @@ export class AppMenu {
         });
 
         // Nueva Solicitud: permitido para Administrador y Receptor.
-        if (rol === 'administrador' || rol === 'receptor') {
+        if (rolId === ROL_IDS.administrador || rolId === ROL_IDS.receptor) {
             recepcionItems.push({
                 label: 'Nueva Solicitud',
                 icon: 'pi pi-fw pi-plus-circle',
@@ -43,7 +43,11 @@ export class AppMenu {
             });
         }
 
-        if (rol !== 'receptor') {
+        if (
+            rolId === ROL_IDS.administrador ||
+            rolId === ROL_IDS.coordinador ||
+            rolId === ROL_IDS.funcionario
+        ) {
             recepcionItems.push({
                 label: this.authService.isFuncionario() ? 'Control de Sala' : 'Control de Solicitudes',
                 icon: 'pi pi-fw pi-list-check',
@@ -60,31 +64,40 @@ export class AppMenu {
         }
 
         const gestionItems: MenuItem[] = [];
+        const catalogoItems: MenuItem[] = [];
 
         // Administración de usuarios: visible para Administrador y Coordinador
-        if (rol === 'administrador' || rol === 'coordinador') {
+        if (rolId === ROL_IDS.administrador || rolId === ROL_IDS.coordinador) {
             gestionItems.push({
-                label: 'Administración de Usuarios y Roles',
+                label: 'Usuarios y Roles',
                 icon: 'pi pi-fw pi-users',
                 routerLink: ['/sgvti/sesiones']
             });
         }
 
-        // Salas & Espacios: visible para Administrador y Coordinador
-        if (rol === 'administrador' || rol === 'coordinador') {
-            gestionItems.push({
-                label: 'Salas & Espacios',
+        // Salas: visible para Administrador y Coordinador
+        if (rolId === ROL_IDS.administrador || rolId === ROL_IDS.coordinador) {
+            catalogoItems.push({
+                label: 'Salas',
                 icon: 'pi pi-fw pi-building',
                 routerLink: ['/sgvti/salas']
             });
         }
 
-        // Catálogo maestro de preguntas de seguridad: exclusivo del Administrador
-        if (rol === 'administrador') {
-            gestionItems.push({
-                label: 'Catálogo de Preguntas',
+        // Preguntas de seguridad: exclusivo del Administrador
+        if (rolId === ROL_IDS.administrador) {
+            catalogoItems.push({
+                label: 'Preguntas',
                 icon: 'pi pi-fw pi-shield',
                 routerLink: ['/sgvti/seguridad/catalogo']
+            });
+        }
+
+        if (catalogoItems.length > 0) {
+            gestionItems.push({
+                label: 'Catálogos',
+                icon: 'pi pi-fw pi-book',
+                items: catalogoItems
             });
         }
 
@@ -106,14 +119,20 @@ export class AppMenu {
             label: 'Cuenta & Sesión',
             items: [
                 {
-                    label: 'Preguntas de Seguridad',
-                    icon: 'pi pi-fw pi-shield',
-                    routerLink: ['/sgvti/seguridad']
-                },
-                {
-                    label: 'Cambiar contraseña',
-                    icon: 'pi pi-fw pi-key',
-                    routerLink: ['/sgvti/cambiar-contrasena']
+                    label: 'Seguridad',
+                    icon: 'pi pi-fw pi-user',
+                    items: [
+                        {
+                            label: 'Preguntas de Seguridad',
+                            icon: 'pi pi-fw pi-shield',
+                            routerLink: ['/sgvti/seguridad']
+                        },
+                        {
+                            label: 'Cambiar contraseña',
+                            icon: 'pi pi-fw pi-key',
+                            routerLink: ['/sgvti/cambiar-contrasena']
+                        }
+                    ]
                 },
                 {
                     label: 'Cerrar Sesión',

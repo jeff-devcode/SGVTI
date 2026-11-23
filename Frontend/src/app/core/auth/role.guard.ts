@@ -30,7 +30,7 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: R
         return false;
     }
 
-    const rolesPermitidos = route.data?.['roles'] as string[] | undefined;
+    const rolesPermitidos = route.data?.['roles'] as number[] | undefined;
     if (!rolesPermitidos || rolesPermitidos.length === 0) {
         return true;
     }

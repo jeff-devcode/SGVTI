@@ -7,24 +7,10 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <!-- Nacionalidad -->
-            <div class="md:col-span-3">
-                <label class="block text-xs font-semibold text-surface-600 dark:text-surface-300 mb-1">
-                    Nacionalidad
-                </label>
-                <p-select
-                    [options]="nacionalidades"
-                    optionLabel="label"
-                    optionValue="value"
-                    [(ngModel)]="snacionalidad"
-                    class="w-full"
-                    [style]="{ width: '100%' }" />
-            </div>
-
             <!-- Número de Documento -->
-            <div class="md:col-span-6">
+            <div class="md:col-span-9">
                 <label class="block text-xs font-semibold text-surface-600 dark:text-surface-300 mb-1">
-                    Número de Documento (1 a 9 dígitos)
+                    Nro de Documento (1 a 9 dígitos)
                 </label>
                 <input
                     pInputText
@@ -87,6 +73,34 @@
             (estadoCambiado)="onEstadoCambiado($event)" />
     </div>
 
+    <!-- PASO B: PERSONA ENCONTRADA EN SAIME -->
+    <div *ngIf="vista() === 'saime_encontrado' && personaSaime()" class="p-6 bg-sky-50/70 dark:bg-sky-950/20 border border-sky-200 dark:border-sky-800 rounded-2xl flex flex-col gap-4">
+        <div class="flex items-start gap-3">
+            <i class="pi pi-id-card text-sky-600 dark:text-sky-300 text-2xl mt-1"></i>
+            <div>
+                <h3 class="text-lg font-bold text-surface-900 dark:text-surface-0 m-0 mb-1">Persona encontrada en SAIME</h3>
+                <p class="text-sm text-muted-color m-0">
+                    {{ nombrePersonaSaime() }}
+                    · {{ personaSaime()?.letra || snacionalidad }}-{{ personaSaime()?.numcedula || ncedulaIdentStr }}
+                </p>
+                <p-message severity="info" text="Los datos se precargarán en el registro y podrás verificarlos antes de guardar." styleClass="mt-3" />
+            </div>
+        </div>
+        <div class="flex flex-wrap gap-3">
+            <p-button
+                label="Registrar funcionario con estos datos"
+                icon="pi pi-user-plus"
+                severity="primary"
+                (onClick)="iniciarAltaDirecta()" />
+            <p-button
+                label="Buscar otro documento"
+                icon="pi pi-refresh"
+                severity="secondary"
+                [outlined]="true"
+                (onClick)="limpiar()" />
+        </div>
+    </div>
+
     <!-- PASO B: NO ENCONTRADO -> PANEL 'AÚN ASÍ REGISTRAR AL FUNCIONARIO' -->
     <div *ngIf="vista() === 'no_encontrado'" class="p-6 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-2xl flex flex-col items-center text-center gap-4">
         <div class="w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-300 flex items-center justify-center text-3xl font-bold">
@@ -96,8 +110,11 @@
             <h3 class="text-lg font-bold text-surface-900 dark:text-surface-0 m-0 mb-1">
                 Funcionario no encontrado
             </h3>
-            <p class="text-muted-color text-sm max-w-md m-0">
-                No se encontró ningún registro para el documento <strong class="text-surface-900 dark:text-surface-0">{{ snacionalidad }}-{{ ncedulaIdentStr }}</strong>.
+            <p *ngIf="!saimeConsultaFallida()" class="text-muted-color text-sm max-w-md m-0">
+                No se encontró ningún registro para el documento <strong class="text-surface-900 dark:text-surface-0">{{ ncedulaIdentStr }}</strong>.
+            </p>
+            <p *ngIf="saimeConsultaFallida()" class="text-muted-color text-sm max-w-md m-0">
+                No se pudo confirmar si existe una persona con el documento <strong class="text-surface-900 dark:text-surface-0">{{ ncedulaIdentStr }}</strong> en SAIME.
             </p>
         </div>
         <div class="flex flex-wrap gap-3">
@@ -123,7 +140,7 @@
                     Alta de Nuevo Funcionario
                 </h2>
                 <span class="text-xs text-muted-color">
-                    Registrando documento {{ snacionalidad }}-{{ ncedulaIdentStr }} en SRCV
+                    Registrando documento {{ ncedulaIdentStr }} en SRCVI
                 </span>
             </div>
             <p-button
@@ -138,6 +155,8 @@
             modo="alta"
             [initialNacionalidad]="snacionalidad"
             [initialCedula]="ncedulaIdentNum()"
+            [initialDatosPersonales]="datosSaimeIniciales()"
+            [bloquearDatosPersonales]="!!personaSaime()"
             (guardado)="onFuncionarioCreado($event)"
             (cancelar)="cancelarFormulario()" />
     </div>

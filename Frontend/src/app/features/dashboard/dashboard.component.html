@@ -4,7 +4,7 @@
         <app-page-header
             eyebrow="Panel de Control Principal"
             icon="pi pi-shield"
-            title="SRCV - Control de Solicitudes y Turnos"
+            title="SRCVI - Control de Solicitudes y Turnos"
             subtitle="Monitoreo en vivo de afluencia, turnos en cola y atención en salas.">
             <p-button
                 *ngIf="permissionService.can('create_solicitud')"
@@ -115,7 +115,7 @@
                 <h3 class="text-lg font-bold text-surface-900 dark:text-surface-0 m-0">
                     Afluencia de Turnos por Sala
                 </h3>
-                <span class="text-xs text-muted-color">Datos reales del servidor (API SRCV)</span>
+                <span class="text-xs text-muted-color">Datos reales del servidor (API SRCVI)</span>
             </div>
             <div class="h-72">
                 <p-chart type="bar" [data]="chartSalasData" [options]="chartBarOptions" class="h-full" />

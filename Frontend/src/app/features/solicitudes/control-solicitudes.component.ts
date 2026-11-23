@@ -75,7 +75,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit {
     get subtituloPagina(): string {
         if (this.authService.isFuncionario()) {
             const sala = this.authService.assignedSalaNombre() || `Sala #${this.authService.assignedSalaId()}`;
-            return `Sesión iniciada como ${this.authService.currentUser()?.nombreCompleto || 'Funcionario'} • Sala asignada: ${sala}`;
+            return `Sala asignada: ${sala}. Llama al siguiente turno, inicia la atención o marca si no asistió.`;
         }
         return 'Gestión del flujo de atención: orden de llegada (FIFO), regla de 3 llamados, atención y finalización de turnos.';
     }
@@ -166,8 +166,45 @@ export class SgvtiControlSolicitudesComponent implements OnInit {
      */
     get turnosFiltrados(): PgTurnoResponseDto[] {
         const base = this.turnosFiltradosPorSala;
-        if (this.filtroEstado === 'TODOS') return base;
-        return base.filter(t => t.estado === this.filtroEstado);
+        const filtrados = this.filtroEstado === 'TODOS'
+            ? base
+            : base.filter(t => t.estado === this.filtroEstado);
+
+        if (!this.authService.isFuncionario()) return filtrados;
+
+        return [...filtrados].sort((a, b) => {
+            const prioridadEstado = this.prioridadEstadoParaFuncionario(a.estado) -
+                this.prioridadEstadoParaFuncionario(b.estado);
+            if (prioridadEstado !== 0) return prioridadEstado;
+
+            const fechaA = a.dfechaCreadoEn || a.dfechaCreacion;
+            const fechaB = b.dfechaCreadoEn || b.dfechaCreacion;
+            const tiempoA = fechaA ? new Date(fechaA).getTime() : Number.NaN;
+            const tiempoB = fechaB ? new Date(fechaB).getTime() : Number.NaN;
+            if (Number.isFinite(tiempoA) && Number.isFinite(tiempoB) && tiempoA !== tiempoB) {
+                return tiempoA - tiempoB;
+            }
+            return (a.nnumero || a.idTurno || 0) - (b.nnumero || b.idTurno || 0);
+        });
+    }
+
+    private prioridadEstadoParaFuncionario(estado?: string | null): number {
+        switch ((estado || '').replace(/[\s_-]/g, '').toLowerCase()) {
+            case 'enatencion':
+                return 0;
+            case 'enespera':
+                return 1;
+            case 'llamado':
+                return 2;
+            case 'atendido':
+                return 3;
+            case 'nopresentado':
+                return 4;
+            case 'cancelado':
+                return 5;
+            default:
+                return 6;
+        }
     }
 
     /**
@@ -197,14 +234,29 @@ export class SgvtiControlSolicitudesComponent implements OnInit {
     get etiquetaAccionFIFO(): string {
         const siguiente = this.turnosPendientesFIFO[0];
         if (siguiente && this.getLlamadas(siguiente.idTurno) >= 3) {
-            return 'Marcar No Asistió (4/4)';
+            return this.authService.isFuncionario() ? 'Marcar No Asistió' : 'Marcar No Asistió (4/4)';
         }
-        return 'Llamar Siguiente (FIFO)';
+        return this.authService.isFuncionario() ? 'Llamar siguiente turno' : 'Llamar Siguiente (FIFO)';
     }
 
     puedeLlamarTurno(turno: PgTurnoResponseDto): boolean {
+        if (this.hayOtroTurnoLlamadoEnSala(turno)) return false;
         if (!this.authService.isFuncionario() || this.esPrioritario(turno)) return true;
         return this.turnosPendientesFIFO[0]?.idTurno === turno.idTurno;
+    }
+
+    puedeIniciarAtencion(turno: PgTurnoResponseDto): boolean {
+        if (!this.authService.isFuncionario() || this.esPrioritario(turno)) return true;
+        return this.turnosPendientesFIFO[0]?.idTurno === turno.idTurno;
+    }
+
+    hayOtroTurnoLlamadoEnSala(turno?: PgTurnoResponseDto): boolean {
+        if (!turno) return false;
+        return this.turnosFiltradosPorSala.some(actual =>
+            actual.estado === 'Llamado' &&
+            actual.idTurno !== turno.idTurno &&
+            this.perteneceAMismaSala(actual, turno)
+        );
     }
 
     hayAtencionEnCursoEnSala(turno?: PgTurnoResponseDto): boolean {
@@ -302,6 +354,15 @@ export class SgvtiControlSolicitudesComponent implements OnInit {
         }
 
         const siguiente = pendientes[0];
+        if (this.hayOtroTurnoLlamadoEnSala(siguiente)) {
+            this.messageService.add({
+                severity: 'warn',
+                summary: 'Ya hay un turno llamado',
+                detail: 'Inicie la atención o marque como no presentado el turno llamado antes de llamar a otro.'
+            });
+            return;
+        }
+
         if (this.hayAtencionEnCursoEnSala(siguiente)) {
             this.messageService.add({
                 severity: 'warn',
@@ -321,6 +382,15 @@ export class SgvtiControlSolicitudesComponent implements OnInit {
      */
     ejecutarLlamadoAutomatico(t: PgTurnoResponseDto): void {
         if (!t.idTurno) return;
+
+        if (this.hayOtroTurnoLlamadoEnSala(t)) {
+            this.messageService.add({
+                severity: 'warn',
+                summary: 'Ya hay un turno llamado',
+                detail: 'Inicie la atención o marque como no presentado el turno llamado antes de llamar a otro.'
+            });
+            return;
+        }
 
         if (this.hayAtencionEnCursoEnSala(t)) {
             this.messageService.add({
@@ -360,7 +430,9 @@ export class SgvtiControlSolicitudesComponent implements OnInit {
                     this.messageService.add({
                         severity: 'warn',
                         summary: 'Visitante No Asistió',
-                        detail: `El solicitante ${t.nombreVisitante} (${t.scodigo}) fue llamado ${maximosLlamados} veces sin presentarse. Se marcó como "No Presentado".`
+                        detail: this.authService.isFuncionario()
+                            ? `El turno ${t.scodigo} fue llamado ${maximosLlamados} veces sin presentarse y se marcó como "No Presentado".`
+                            : `El solicitante ${t.nombreVisitante} (${t.scodigo}) fue llamado ${maximosLlamados} veces sin presentarse. Se marcó como "No Presentado".`
                     });
                     this.cargarDatos();
                 },
@@ -387,7 +459,9 @@ export class SgvtiControlSolicitudesComponent implements OnInit {
                 this.messageService.add({
                     severity: 'success',
                     summary: `Llamado Registrado (${numeroLlamado}/3)`,
-                    detail: `Turno ${actualizado.scodigo || t.scodigo} (${actualizado.nombreVisitante || t.nombreVisitante}) llamado a ${actualizado.nombreSala || t.nombreSala}.`
+                    detail: this.authService.isFuncionario()
+                        ? `Turno ${actualizado.scodigo || t.scodigo} llamado a ${actualizado.nombreSala || t.nombreSala}.`
+                        : `Turno ${actualizado.scodigo || t.scodigo} (${actualizado.nombreVisitante || t.nombreVisitante}) llamado a ${actualizado.nombreSala || t.nombreSala}.`
                 });
                 this.cargarDatos();
             },
@@ -440,7 +514,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit {
             });
             return;
         }
-        if (!this.puedeLlamarTurno(t)) {
+        if (!this.puedeIniciarAtencion(t)) {
             this.messageService.add({
                 severity: 'warn',
                 summary: 'Orden de llegada',
@@ -482,7 +556,9 @@ export class SgvtiControlSolicitudesComponent implements OnInit {
         const funcionarioId = this.authService.idFuncionario() || 1;
 
         this.confirmationService.confirm({
-            message: `¿Desea dar por finalizada la atención del turno ${t.scodigo} (${t.nombreVisitante})?`,
+            message: this.authService.isFuncionario()
+                ? `¿Desea finalizar la atención del turno ${t.scodigo}?`
+                : `¿Desea dar por finalizada la atención del turno ${t.scodigo} (${t.nombreVisitante})?`,
             header: 'Finalizar Trámite',
             icon: 'pi pi-check-circle',
             acceptLabel: 'Sí, Finalizar',
@@ -523,7 +599,9 @@ export class SgvtiControlSolicitudesComponent implements OnInit {
         const funcionarioId = this.authService.idFuncionario() || 1;
 
         this.confirmationService.confirm({
-            message: `¿Confirmar que el visitante del turno ${t.scodigo} (${t.nombreVisitante}) no se presentó?`,
+            message: this.authService.isFuncionario()
+                ? `¿Confirmar que el turno ${t.scodigo} no se presentó?`
+                : `¿Confirmar que el visitante del turno ${t.scodigo} (${t.nombreVisitante}) no se presentó?`,
             header: 'Marcar No Presentado',
             icon: 'pi pi-exclamation-triangle',
             acceptLabel: 'Confirmar No Presentado',

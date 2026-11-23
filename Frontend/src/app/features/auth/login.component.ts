@@ -32,19 +32,13 @@ import { RecuperarContrasenaDialogComponent } from './recuperar-contrasena-dialo
     templateUrl: './login.component.html'
 })
 export class SgvtiLoginComponent implements OnInit {
-    snacionalidad: string = '';
+    snacionalidad: string = 'V';
     ncedulaIdentStr: string = '';
     password: string = '';
     checked: boolean = false;
     cargando: boolean = false;
     mensajeError: string | null = null;
     modalRecuperacionVisible: boolean = false;
-
-    opcionesNacionalidad = [
-        { label: 'V', value: 'V' },
-        { label: 'E', value: 'E' },
-        { label: 'J', value: 'J' }
-    ];
 
     constructor(
         private router: Router,
@@ -91,11 +85,6 @@ export class SgvtiLoginComponent implements OnInit {
     onLogin(): void {
         this.mensajeError = null;
         const cedulaNum = parseInt(this.ncedulaIdentStr.replace(/\D/g, ''), 10);
-
-        if (!this.snacionalidad) {
-            this.mensajeError = 'Debe seleccionar la nacionalidad del documento.';
-            return;
-        }
 
         if (!cedulaNum || isNaN(cedulaNum)) {
             this.mensajeError = 'Debe ingresar un número de documento válido (1 a 9 dígitos).';

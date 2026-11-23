@@ -14,7 +14,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { FuncionariosService } from '@/core/services/funcionarios.service';
 import { RolesService } from '@/core/services/roles.service';
 import { SalasService } from '@/core/services/salas.service';
-import { AuthService } from '@/core/auth/auth.service';
+import { AuthService, ROL_IDS } from '@/core/auth/auth.service';
 import { PgFuncionarioResponseDto, PgFuncionarioUpdateDto } from '@/core/models/funcionario.model';
 import { PgRolResponseDto } from '@/core/models/rol.model';
 import { PgSalaResponseDto } from '@/core/models/sala.model';
@@ -85,7 +85,8 @@ export class SesionesListComponent implements OnInit {
                     f.sprimerApellido,
                     f.ssegundoApellido,
                     f.nombreRol,
-                    f.nombreSala
+                    f.nombreSala,
+                    f.saliasFuncionario
                 ];
                 return campos.some(valor => this.normalizarTexto(String(valor ?? '')).includes(texto));
             });
@@ -170,40 +171,38 @@ export class SesionesListComponent implements OnInit {
             .toLocaleLowerCase();
     }
 
-    getRolSeverity(nombreRol?: string): 'info' | 'success' | 'warn' | 'danger' | 'secondary' {
-        if (!nombreRol) return 'secondary';
-        const r = nombreRol.toLowerCase();
-        if (r.includes('admin')) return 'danger';
-        if (r.includes('coordinador')) return 'warn';
-        if (r.includes('funcionario')) return 'info';
-        if (r.includes('receptor')) return 'success';
+    getRolSeverity(rolId?: number): 'info' | 'success' | 'warn' | 'danger' | 'secondary' {
+        if (rolId === ROL_IDS.administrador) return 'danger';
+        if (rolId === ROL_IDS.coordinador) return 'warn';
+        if (rolId === ROL_IDS.funcionario) return 'info';
+        if (rolId === ROL_IDS.receptor) return 'success';
         return 'secondary';
     }
 
     esAccionRestringida(f: PgFuncionarioResponseDto): boolean {
-        const currentRole = this.authService.userRole()?.toLowerCase();
+        const currentRoleId = this.authService.assignedRoleId();
         const currentUserId = this.authService.currentUser()?.idFuncionario;
 
-        if (currentRole === 'coordinador') {
+        if (currentRoleId === ROL_IDS.coordinador) {
             // No puede modificarse a sí mismo
             if (f.idFuncionario === currentUserId) return true;
             // No puede modificar administradores
-            if (f.nombreRol?.toLowerCase() === 'administrador') return true;
+            if (f.rolId === ROL_IDS.administrador) return true;
         }
 
         return false;
     }
 
     obtenerTooltipRestriccion(f: PgFuncionarioResponseDto, accion: string): string {
-        const currentRole = this.authService.userRole()?.toLowerCase();
+        const currentRoleId = this.authService.assignedRoleId();
         const currentUserId = this.authService.currentUser()?.idFuncionario;
 
-        if (currentRole === 'coordinador') {
+        if (currentRoleId === ROL_IDS.coordinador) {
             if (f.idFuncionario === currentUserId) {
                 return 'No puedes modificar tu propia cuenta';
             }
-            if (f.nombreRol?.toLowerCase() === 'administrador') {
-                return 'No tienes permisos sobre cuentas Administrador';
+            if (f.rolId === ROL_IDS.administrador) {
+                return `No tienes permisos sobre cuentas con rol ${f.nombreRol || 'restringido'}`;
             }
         }
 

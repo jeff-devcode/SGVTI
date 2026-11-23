@@ -44,7 +44,7 @@ export function getApiErrorMessage(err: any, mensajePorDefecto: string = 'Ocurri
         return 'El recurso solicitado no fue encontrado.';
     }
     if (err.status === 0) {
-        return 'No se pudo conectar con el servidor SRCV. Verifique su conexión de red.';
+        return 'No se pudo conectar con el servidor SRCVI. Verifique su conexión de red.';
     }
 
     return err.message || mensajePorDefecto;

@@ -9,7 +9,7 @@ import { MessageService } from 'primeng/api';
 import { RolesService } from '@/core/services/roles.service';
 import { SalasService } from '@/core/services/salas.service';
 import { FuncionariosService } from '@/core/services/funcionarios.service';
-import { AuthService } from '@/core/auth/auth.service';
+import { AuthService, ROL_IDS } from '@/core/auth/auth.service';
 import {
     PgFuncionarioResponseDto,
     RegisterFuncionarioDto,
@@ -49,6 +49,8 @@ export class SesionFormComponent implements OnInit, OnChanges {
     @Input() funcionario?: PgFuncionarioResponseDto;
     @Input() initialNacionalidad: string = 'V';
     @Input() initialCedula?: number;
+    @Input() initialDatosPersonales?: Partial<Pick<PgFuncionarioResponseDto, 'sprimerNombre' | 'ssegundoNombre' | 'sprimerApellido' | 'ssegundoApellido'>> | null;
+    @Input() bloquearDatosPersonales = false;
 
     @Output() guardado = new EventEmitter<PgFuncionarioResponseDto>();
     @Output() cancelar = new EventEmitter<void>();
@@ -68,14 +70,13 @@ export class SesionFormComponent implements OnInit, OnChanges {
     edicionBloqueada = signal<boolean>(false);
     motivoBloqueo = signal<string>('');
 
-    nacionalidades = [
-        { label: 'V - Venezolano', value: 'V' },
-        { label: 'E - Extranjero', value: 'E' },
-        { label: 'J - Jurídico / Especial', value: 'J' }
-    ];
-
     rolesDisponibles = signal<PgRolResponseDto[]>([]);
     salasDisponibles = signal<PgSalaResponseDto[]>([]);
+
+    get nombreRolSala(): string {
+        const rolId = Number(this.form?.get('rolId')?.value);
+        return this.roles().find(rol => Number(rol.idRol) === rolId)?.sdescripcion || 'rol seleccionado';
+    }
 
     ngOnInit(): void {
         this.inicializarFormulario();
@@ -84,7 +85,7 @@ export class SesionFormComponent implements OnInit, OnChanges {
 
     ngOnChanges(changes: SimpleChanges): void {
         if (this.form) {
-            if (changes['funcionario'] || changes['modo']) {
+            if (changes['funcionario'] || changes['modo'] || changes['initialDatosPersonales'] || changes['bloquearDatosPersonales']) {
                 this.aplicarDatos();
             }
         }
@@ -137,6 +138,19 @@ export class SesionFormComponent implements OnInit, OnChanges {
             cedulaCtrl?.enable();
             nacCtrl?.enable();
             datosPersonales.forEach(campo => this.form.get(campo)?.enable());
+            if (this.bloquearDatosPersonales) {
+                cedulaCtrl?.disable();
+                nacCtrl?.disable();
+                const datosSaime = [
+                    { campo: 'sprimerNombre', valor: this.initialDatosPersonales?.sprimerNombre },
+                    { campo: 'ssegundoNombre', valor: this.initialDatosPersonales?.ssegundoNombre },
+                    { campo: 'sprimerApellido', valor: this.initialDatosPersonales?.sprimerApellido },
+                    { campo: 'ssegundoApellido', valor: this.initialDatosPersonales?.ssegundoApellido }
+                ];
+                datosSaime.forEach(({ campo, valor }) => {
+                    if (valor?.trim()) this.form.get(campo)?.disable();
+                });
+            }
         } else {
             passCtrl?.clearValidators();
             passCtrl?.setValue('');
@@ -174,12 +188,12 @@ export class SesionFormComponent implements OnInit, OnChanges {
     }
 
     private filtrarRolesSegunUsuarioActual(): void {
-        const userRole = this.authService.userRole()?.toLowerCase();
+        const userRoleId = this.authService.assignedRoleId();
         let lista = [...this.roles()];
 
         // Regla: El Coordinador NO puede asignar rol "Administrador"
-        if (userRole === 'coordinador') {
-            lista = lista.filter(r => r.sdescripcion?.toLowerCase() !== 'administrador');
+        if (userRoleId === ROL_IDS.coordinador) {
+            lista = lista.filter(r => r.idRol !== ROL_IDS.administrador);
         }
 
         this.rolesDisponibles.set(lista);
@@ -200,12 +214,7 @@ export class SesionFormComponent implements OnInit, OnChanges {
         if (!rolObj) {
             return;
         }
-        const descripcionRol = rolObj?.sdescripcion
-            ?.normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .trim()
-            .toLowerCase();
-        const esFuncionario = descripcionRol?.startsWith('funcionario') ?? false;
+        const esFuncionario = Number(rolObj.idRol) === ROL_IDS.funcionario;
         this.esRolFuncionario.set(esFuncionario);
 
         const salaCtrl = this.form.get('salaId');
@@ -250,26 +259,34 @@ export class SesionFormComponent implements OnInit, OnChanges {
             if (this.initialCedula) {
                 this.form.patchValue({ ncedulaIdent: String(this.initialCedula) });
             }
+            if (this.initialDatosPersonales) {
+                this.form.patchValue({
+                    sprimerNombre: this.initialDatosPersonales.sprimerNombre || '',
+                    ssegundoNombre: this.initialDatosPersonales.ssegundoNombre || '',
+                    sprimerApellido: this.initialDatosPersonales.sprimerApellido || '',
+                    ssegundoApellido: this.initialDatosPersonales.ssegundoApellido || ''
+                });
+            }
         }
     }
 
     private verificarRestriccionesCoordinador(): void {
-        const userRole = this.authService.userRole()?.toLowerCase();
+        const userRoleId = this.authService.assignedRoleId();
         const currentUserId = this.authService.currentUser()?.idFuncionario;
 
-        if (userRole === 'coordinador' && this.funcionario) {
+        if (userRoleId === ROL_IDS.coordinador && this.funcionario) {
             // Regla: No puede modificarse a sí mismo
             if (this.funcionario.idFuncionario === currentUserId) {
                 this.edicionBloqueada.set(true);
-                this.motivoBloqueo.set('Como Coordinador, no tienes permisos para modificar tu propia cuenta institucional.');
+                this.motivoBloqueo.set(`Como ${this.authService.userRole() || 'tu rol'}, no tienes permisos para modificar tu propia cuenta institucional.`);
                 this.form.disable();
                 return;
             }
 
             // Regla: No puede modificar a usuarios con rol Administrador
-            if (this.funcionario.nombreRol?.toLowerCase() === 'administrador') {
+            if (this.funcionario.rolId === ROL_IDS.administrador) {
                 this.edicionBloqueada.set(true);
-                this.motivoBloqueo.set('No tienes permisos para modificar cuentas con rol de Administrador.');
+                this.motivoBloqueo.set(`No tienes permisos para modificar cuentas con rol de ${this.funcionario.nombreRol || 'ese rol'}.`);
                 this.form.disable();
                 return;
             }

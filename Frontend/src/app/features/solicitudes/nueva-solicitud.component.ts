@@ -15,20 +15,17 @@ import { CatalogosService } from '@/core/services/catalogos.service';
 import { SalasService } from '@/core/services/salas.service';
 import { AuthService } from '@/core/auth/auth.service';
 import { PgVisitanteResponseDto } from '@/core/models/visitante.model';
+import { SaimePersonaDto } from '@/core/models/saime.model';
 import { PgVisitaCreateDto, PgVisitaResponseDto } from '@/core/models/visita.model';
 import { PgTurnoCreateDto, PgTurnoResponseDto } from '@/core/models/turno.model';
 import { PgSalaResponseDto } from '@/core/models/sala.model';
 import { PgTipoAtencionResponseDto } from '@/core/models/tipo-atencion.model';
+import { SaimeService } from '@/core/services/saime.service';
 import { SgvtiTicketDialogComponent } from '@/shared/components/ticket-dialog/ticket-dialog.component';
 import { PageHeaderComponent } from '@/shared/components/page-header/page-header.component';
 import { getApiErrorMessage } from '@/core/http/error.util';
 import { of, Observable } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
-
-export interface OpcionNacionalidad {
-    label: string;
-    value: string;
-}
+import { catchError, map, switchMap } from 'rxjs/operators';
 
 @Component({
     selector: 'app-sgvti-nueva-solicitud',
@@ -55,6 +52,7 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
     busquedaRealizada: boolean = false;
     buscando: boolean = false;
     visitanteEncontrado: PgVisitanteResponseDto | null = null;
+    saimeEncontrado: boolean = false;
     submitted: boolean = false;
     guardando: boolean = false;
 
@@ -62,13 +60,6 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
     mostrarTicketAlCrear: boolean = false;
     modalTicketVisible: boolean = false;
     turnoGenerado: PgTurnoResponseDto | null = null;
-
-    // 1.b: Selector de nacionalidad con opciones 'V', 'E', 'J' (conforme al backend SGVTI)
-    opcionesNacionalidad: OpcionNacionalidad[] = [
-        { label: 'V', value: 'V' },
-        { label: 'E', value: 'E' },
-        { label: 'J', value: 'J' }
-    ];
 
     salasDisponibles: PgSalaResponseDto[] = [];
     tiposAtencionDisponibles: PgTipoAtencionResponseDto[] = [];
@@ -100,6 +91,7 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
         public catalogosService: CatalogosService,
         public salasService: SalasService,
         public authService: AuthService,
+        private saimeService: SaimeService,
         private messageService: MessageService
     ) {}
 
@@ -179,7 +171,7 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
     }
 
     /**
-     * Consume GET /Visitantes/cedula/{nacionalidad}/{cedula}
+     * Busca primero en SGVTI y consulta SAIME si el visitante aún no está registrado.
      */
     buscarVisitante(): void {
         const cedulaNum = parseInt(this.busquedaCedula.replace(/\D/g, ''), 10);
@@ -192,14 +184,41 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
             return;
         }
 
+        if (this.buscando) return;
+
+        this.busquedaRealizada = false;
+        this.visitanteEncontrado = null;
+        this.saimeEncontrado = false;
+        this.establecerDatosVisitanteBloqueados(false);
         this.buscando = true;
-        this.visitantesService.buscarPorCedula(this.busquedaNacionalidad, cedulaNum).subscribe({
-            next: (visitante) => {
+        this.visitantesService.buscarPorCedula('V', cedulaNum).pipe(
+            switchMap(visitante => {
+                return visitante ? of(visitante) : this.visitantesService.buscarPorCedula('E', cedulaNum);
+            }),
+            switchMap(visitante => {
+                if (visitante) {
+                    return of({ visitante, personaSaime: null, nacionalidadSaime: null, errorSaime: null });
+                }
+
+                return this.buscarSaimePorCedula(cedulaNum).pipe(
+                    map(resultado => ({
+                        visitante: null,
+                        personaSaime: resultado.persona,
+                        nacionalidadSaime: resultado.nacionalidad,
+                        errorSaime: null
+                    })),
+                    catchError(error => of({ visitante: null, personaSaime: null, nacionalidadSaime: null, errorSaime: error }))
+                );
+            })
+        ).subscribe({
+            next: ({ visitante, personaSaime, nacionalidadSaime, errorSaime }) => {
                 this.buscando = false;
                 this.busquedaRealizada = true;
+                this.saimeEncontrado = false;
 
                 if (visitante) {
                     this.visitanteEncontrado = visitante;
+                    this.busquedaNacionalidad = visitante.snacionalidad || 'V';
                     this.solicitudForm.patchValue({
                         snacionalidad: visitante.snacionalidad || this.busquedaNacionalidad,
                         ncedulaIdent: visitante.ncedulaIdent ? String(visitante.ncedulaIdent) : String(cedulaNum),
@@ -216,8 +235,28 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
                         summary: 'Visitante Encontrado',
                         detail: `${visitante.nombreCompleto || visitante.sprimerNombre} registrado en el sistema.`
                     });
+                } else if (personaSaime) {
+                    this.visitanteEncontrado = null;
+                    this.saimeEncontrado = true;
+                    this.busquedaNacionalidad = nacionalidadSaime || 'V';
+                    this.solicitudForm.patchValue({
+                        snacionalidad: this.busquedaNacionalidad,
+                        ncedulaIdent: String(personaSaime.numcedula || cedulaNum),
+                        sprimerNombre: personaSaime.primerNombre || '',
+                        ssegundoNombre: personaSaime.segundoNombre || '',
+                        sprimerApellido: personaSaime.primerApellido || '',
+                        ssegundoApellido: personaSaime.segundoApellido || '',
+                        telefono: ''
+                    });
+                    this.establecerDatosSaimeBloqueados(personaSaime);
+                    this.messageService.add({
+                        severity: 'success',
+                        summary: 'Datos encontrados en SAIME',
+                        detail: 'Verifique los datos consultados; podrá corregirlos antes de emitir la solicitud.'
+                    });
                 } else {
                     this.visitanteEncontrado = null;
+                    this.saimeEncontrado = false;
                     this.establecerDatosVisitanteBloqueados(false);
                     this.solicitudForm.patchValue({
                         snacionalidad: this.busquedaNacionalidad,
@@ -229,9 +268,11 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
                         telefono: ''
                     });
                     this.messageService.add({
-                        severity: 'info',
-                        summary: 'Nuevo Registro',
-                        detail: 'El solicitante no se encuentra registrado. Complete los datos para emitir la solicitud.'
+                        severity: errorSaime ? 'warn' : 'info',
+                        summary: errorSaime ? 'Consulta SAIME no disponible' : 'Nuevo Registro',
+                        detail: errorSaime
+                            ? `${getApiErrorMessage(errorSaime, 'No fue posible consultar SAIME.')} Puede completar los datos manualmente.`
+                            : 'No se encontró en SGVTI ni en SAIME. Complete los datos manualmente para emitir la solicitud.'
                     });
                 }
             },
@@ -247,10 +288,24 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
         });
     }
 
+    private buscarSaimePorCedula(cedula: number): Observable<{ persona: SaimePersonaDto | null; nacionalidad: string }> {
+        return this.saimeService.buscarPorCedula('V', cedula).pipe(
+            switchMap(persona => {
+                if (persona) {
+                    return of({ persona, nacionalidad: (persona.letra || 'V').toUpperCase() });
+                }
+                return this.saimeService.buscarPorCedula('E', cedula).pipe(
+                    map(personaE => ({ persona: personaE, nacionalidad: (personaE?.letra || 'E').toUpperCase() }))
+                );
+            })
+        );
+    }
+
     limpiarFormularioVisitante(): void {
         this.busquedaCedula = '';
         this.busquedaRealizada = false;
         this.visitanteEncontrado = null;
+        this.saimeEncontrado = false;
         this.establecerDatosVisitanteBloqueados(false);
         this.solicitudForm.patchValue({
             snacionalidad: 'V',
@@ -263,16 +318,16 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
         });
     }
 
-    private establecerDatosVisitanteBloqueados(bloqueados: boolean): void {
+    private establecerDatosVisitanteBloqueados(bloqueados: boolean, bloquearTelefono: boolean = true): void {
         const campos = [
             'snacionalidad',
             'ncedulaIdent',
             'sprimerNombre',
             'ssegundoNombre',
             'sprimerApellido',
-            'ssegundoApellido',
-            'telefono'
+            'ssegundoApellido'
         ];
+        if (bloquearTelefono) campos.push('telefono');
 
         for (const campo of campos) {
             const control = this.solicitudForm.get(campo);
@@ -280,6 +335,26 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
                 control?.disable({ emitEvent: false });
             } else {
                 control?.enable({ emitEvent: false });
+            }
+        }
+    }
+
+    private establecerDatosSaimeBloqueados(persona: SaimePersonaDto): void {
+        this.establecerDatosVisitanteBloqueados(false);
+        this.solicitudForm.get('snacionalidad')?.disable({ emitEvent: false });
+        this.solicitudForm.get('ncedulaIdent')?.disable({ emitEvent: false });
+
+        const datos = [
+            ['sprimerNombre', persona.primerNombre],
+            ['ssegundoNombre', persona.segundoNombre],
+            ['sprimerApellido', persona.primerApellido],
+            ['ssegundoApellido', persona.segundoApellido]
+        ] as const;
+
+        for (const [campo, valor] of datos) {
+            const control = this.solicitudForm.get(campo);
+            if (valor?.trim()) {
+                control?.disable({ emitEvent: false });
             }
         }
     }

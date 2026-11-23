@@ -15,34 +15,20 @@
 
             <div>
                 <label class="mb-2 block text-sm font-medium text-surface-900 dark:text-surface-0">
-                    Documento de Identidad <span class="text-red-500">*</span>
+                    Nro de Documento <span class="text-red-500">*</span>
                 </label>
-                <div class="grid grid-cols-12 gap-2">
-                    <div class="col-span-4">
-                        <p-select
-                            [(ngModel)]="snacionalidad"
-                            name="recuperacionNacionalidad"
-                            [options]="opcionesNacionalidad"
-                            optionLabel="label"
-                            optionValue="value"
-                            placeholder="Tipo"
-                            styleClass="w-full" />
-                    </div>
-                    <div class="col-span-8">
-                        <input
-                            id="recuperacionCedula"
-                            type="text"
-                            pInputText
-                            [(ngModel)]="ncedulaIdentStr"
-                            name="recuperacionCedula"
-                            (input)="onCedulaInput($event)"
-                            maxlength="9"
-                            inputmode="numeric"
-                            pattern="[0-9]*"
-                            placeholder="Ej: 100000001"
-                            class="w-full" />
-                    </div>
-                </div>
+                <input
+                    id="recuperacionCedula"
+                    type="text"
+                    pInputText
+                    [(ngModel)]="ncedulaIdentStr"
+                    name="recuperacionCedula"
+                    (input)="onCedulaInput($event)"
+                    maxlength="9"
+                    inputmode="numeric"
+                    pattern="[0-9]*"
+                    placeholder="Ej: 100000001"
+                    class="w-full" />
                 <small class="mt-1 block text-[11px] text-muted-color">Solo dígitos numéricos (hasta 9 dígitos).</small>
             </div>
 

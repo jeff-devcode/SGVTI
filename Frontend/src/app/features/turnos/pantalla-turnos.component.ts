@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, HostListener, OnInit, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
@@ -23,11 +23,13 @@ interface SalaMonitorGrupo {
     selector: 'app-sgvti-pantalla-turnos',
     standalone: true,
     imports: [CommonModule, ButtonModule, TagModule, PageHeaderComponent],
-    templateUrl: './pantalla-turnos.component.html'
+    templateUrl: './pantalla-turnos.component.html',
+    styleUrl: './pantalla-turnos.component.css'
 })
 export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
     horaActual: string = '';
     fechaActual: string = '';
+    readonly pantallaCompleta = signal(false);
     
     // Turnos de pantalla pública (Llamado / EnAtencion)
     turnosPublicos: PgTurnoPublicoDto[] = [];
@@ -35,6 +37,7 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
     
     // Turnos en cola de espera (GET /Turnos/cola-espera)
     colaEsperaTurnos: PgTurnoResponseDto[] = [];
+    turnosDelDia: PgTurnoResponseDto[] = [];
 
     private ultimoCodigoAnunciadoPorSala: Record<string, string> = {};
     private timerInterval: any;
@@ -55,6 +58,25 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
     ngOnDestroy(): void {
         if (this.timerInterval) clearInterval(this.timerInterval);
         if (this.pollInterval) clearInterval(this.pollInterval);
+        document.body.classList.remove('monitor-sala-activo');
+    }
+
+    @HostListener('document:fullscreenchange')
+    onFullscreenChange(): void {
+        this.pantallaCompleta.set(!!document.fullscreenElement);
+        document.body.classList.toggle('monitor-sala-activo', !!document.fullscreenElement);
+    }
+
+    async alternarPantallaCompleta(): Promise<void> {
+        try {
+            if (document.fullscreenElement) {
+                await document.exitFullscreen();
+            } else {
+                await document.documentElement.requestFullscreen();
+            }
+        } catch (error) {
+            console.error('No fue posible cambiar a pantalla completa:', error);
+        }
     }
 
     private actualizarReloj(): void {
@@ -98,6 +120,14 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         this.turnosService.listarColaEspera().subscribe({
             next: (cola) => {
                 this.colaEsperaTurnos = cola || [];
+            }
+        });
+
+        // Busca el detalle completo del turno como respaldo: el llamado conserva
+        // el documento del visitante aunque el endpoint publico no lo haya enviado.
+        this.turnosService.listar().subscribe({
+            next: (turnos) => {
+                this.turnosDelDia = turnos || [];
             }
         });
     }
@@ -146,10 +176,11 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
 
         for (const turno of this.turnosPublicos) {
             if (turno.estado !== 'Llamado' && turno.estado !== 'EnAtencion') continue;
-            const sala = turno.nombreSala || 'Sala General';
+            const turnoCompleto = this.enriquecerTurnoPublico(turno);
+            const sala = turnoCompleto.nombreSala || 'Sala General';
             const grupo = obtenerGrupo(sala);
-            if (!grupo.turnoActual || this.esTurnoActualMasReciente(turno, grupo.turnoActual)) {
-                grupo.turnoActual = turno;
+            if (!grupo.turnoActual || this.esTurnoActualMasReciente(turnoCompleto, grupo.turnoActual)) {
+                grupo.turnoActual = turnoCompleto;
             }
         }
 
@@ -164,6 +195,22 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
                 turnosEnEspera: [...grupo.turnosEnEspera].sort((a, b) => this.compararPorLlegada(a, b))
             }))
             .sort((a, b) => a.nombreSala.localeCompare(b.nombreSala, 'es'));
+    }
+
+    private enriquecerTurnoPublico(turno: PgTurnoPublicoDto): PgTurnoPublicoDto {
+        if (turno.documentoVisitante && turno.nombreVisitante) return turno;
+
+        const detalle = this.turnosDelDia.find(t =>
+            t.scodigo === turno.scodigo
+        );
+
+        if (!detalle) return turno;
+
+        return {
+            ...turno,
+            documentoVisitante: turno.documentoVisitante || detalle.documentoVisitante,
+            nombreVisitante: turno.nombreVisitante || detalle.nombreVisitante
+        };
     }
 
     private normalizarNombreSala(nombreSala: string): string {

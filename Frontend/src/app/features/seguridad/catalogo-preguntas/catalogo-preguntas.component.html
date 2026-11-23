@@ -28,7 +28,7 @@
             <tr>
                 <th style="min-width: 90px">ID</th>
                 <th style="min-width: 320px">Descripción de la pregunta</th>
-                <th style="min-width: 130px" class="text-center">Estado</th>
+                <th style="min-width: 130px" class="text-center">Estatus</th>
                 <th style="min-width: 160px">Fecha de creación</th>
                 <th style="min-width: 170px" class="text-center">Acciones</th>
             </tr>
@@ -47,7 +47,7 @@
                 </td>
 
                 <td class="text-center">
-                    <span class="p-column-title font-bold md:hidden">Estado: </span>
+                    <span class="p-column-title font-bold md:hidden">Estatus: </span>
                     <p-tag [value]="pregunta.benabled ? 'Habilitada' : 'Deshabilitada'" [severity]="pregunta.benabled ? 'success' : 'danger'" [rounded]="true" />
                 </td>
 
