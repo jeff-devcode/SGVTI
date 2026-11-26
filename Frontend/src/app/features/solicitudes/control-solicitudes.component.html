@@ -1,4 +1,146 @@
+<section *ngIf="authService.isFuncionario()" class="agent-workspace">
+    <div class="agent-room-banner">
+        <div class="agent-room-identity">
+            <div>
+                <span class="agent-room-caption">Sala</span>
+                <strong>{{ authService.assignedSalaNombre() || (authService.assignedSalaId() ? 'Sala #' + authService.assignedSalaId() : 'Mi sala') }}</strong>
+            </div>
+        </div>
+        <div class="agent-room-status">
+            <span class="agent-status-item">
+                <i class="pi pi-chart-bar" aria-hidden="true"></i>
+                {{ turnosEnEsperaCount }} en espera
+            </span>
+            <span class="agent-status-item">
+                <span class="agent-connection-dot"
+                    [class.connected]="realtime.estado() === 'Conectado'"
+                    [class.connecting]="realtime.estado() === 'Conectando' || realtime.estado() === 'Reconectando'"
+                    [class.disconnected]="realtime.estado() === 'Desconectado'"></span>
+                {{ realtime.estado() }}
+            </span>
+            <button type="button" class="agent-refresh-button" (click)="cargarDatos()">
+                <i class="pi pi-refresh" aria-hidden="true"></i>
+                <span>Actualizar</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="agent-overview">
+        <section class="agent-call-card">
+            <button
+                *ngIf="permissionService.can('call_turno')"
+                type="button"
+                class="agent-call-button"
+                [disabled]="colaEsperaFuncionario.length === 0 || !!turnoActualSala"
+                (click)="llamarSiguienteFIFO()">
+                <i class="pi pi-volume-up" aria-hidden="true"></i>
+                <span>{{ turnoActualSala ? 'ATENCIÓN EN CURSO' : 'LLAMAR SIGUIENTE' }}</span>
+            </button>
+            <div class="agent-queue-count">{{ turnosEnEsperaCount }}</div>
+            <div class="agent-queue-caption">Solicitud(es) en espera</div>
+            <div *ngIf="turnoActualSala" class="agent-call-hint">
+                Atienda el turno actual para continuar con la fila.
+            </div>
+        </section>
+
+        <section class="agent-current-card">
+            <div class="agent-current-heading">
+                <h2>Solicitud actual</h2>
+                <span *ngIf="turnoActualSala" class="agent-current-state"
+                    [class.state-called]="turnoActualSala.estado === 'Llamado'"
+                    [class.state-serving]="turnoActualSala.estado === 'EnAtencion'">
+                    {{ getEstadoLabel(turnoActualSala.estado) }}
+                </span>
+            </div>
+
+            <div *ngIf="turnoActualSala; else noCurrentTurn" class="agent-current-content">
+                <strong class="agent-current-code">{{ turnoActualSala.scodigo || ('#' + turnoActualSala.idTurno) }}</strong>
+                <span class="agent-current-document">
+                    <ng-container *ngIf="turnoActualSala.documentoVisitante; else noVisitorDocument">
+                        Nro de documento: {{ turnoActualSala.documentoVisitante }}
+                    </ng-container>
+                    <ng-template #noVisitorDocument>Nro de documento no disponible</ng-template>
+                </span>
+                <span class="agent-current-meta">
+                    <i class="pi pi-clock" aria-hidden="true"></i>
+                    <ng-container *ngIf="turnoActualSala.estado === 'EnAtencion'; else calledTime">
+                        Atención iniciada {{ turnoActualSala.dfechaInicioAtencionEn | date:'HH:mm' }}
+                    </ng-container>
+                    <ng-template #calledTime>
+                        Llamado {{ turnoActualSala.dfechaLlamadoEn | date:'HH:mm' }}
+                    </ng-template>
+                </span>
+                <span *ngIf="turnoActualSala.sprioridad === 'Prioritario'" class="agent-priority-label">
+                    <i class="pi pi-star-fill" aria-hidden="true"></i> Prioritario
+                </span>
+                <div class="agent-current-actions" *ngIf="permissionService.can('call_turno')">
+                    <p-button
+                        *ngIf="turnoActualSala.estado === 'Llamado'"
+                        label="Repetir llamado"
+                        icon="pi pi-volume-up"
+                        severity="info"
+                        (onClick)="ejecutarLlamadoAutomatico(turnoActualSala)" />
+                    <p-button
+                        *ngIf="turnoActualSala.estado === 'Llamado'"
+                        label="Iniciar atención"
+                        icon="pi pi-play"
+                        severity="success"
+                        [disabled]="hayAtencionEnCursoEnSala(turnoActualSala)"
+                        (onClick)="iniciarAtencion(turnoActualSala)" />
+                    <p-button
+                        *ngIf="turnoActualSala.estado === 'EnAtencion'"
+                        label="Finalizar atención"
+                        icon="pi pi-check"
+                        severity="success"
+                        (onClick)="finalizarAtencion(turnoActualSala)" />
+                    <p-button
+                        *ngIf="turnoActualSala.estado === 'Llamado'"
+                        label="No se presentó"
+                        icon="pi pi-user-minus"
+                        severity="danger"
+                        [outlined]="true"
+                        (onClick)="marcarNoPresentado(turnoActualSala)" />
+                </div>
+            </div>
+            <ng-template #noCurrentTurn>
+                <div class="agent-current-empty">
+                    <i class="pi pi-inbox" aria-hidden="true"></i>
+                    <strong>No hay una solicitud en atención</strong>
+                    <span>Llama al siguiente turno de la fila para comenzar.</span>
+                </div>
+            </ng-template>
+        </section>
+    </div>
+
+    <section class="agent-queue-card">
+        <div class="agent-queue-heading">
+            <h2>Fila de espera</h2>
+        </div>
+        <div *ngIf="colaEsperaFuncionario.length; else emptyQueue" class="agent-queue-list">
+            <button
+                *ngFor="let turno of colaEsperaFuncionario"
+                type="button"
+                class="agent-queue-ticket"
+                [class.ticket-priority]="turno.sprioridad === 'Prioritario'"
+                [disabled]="!permissionService.can('call_turno') || !!turnoActualSala || !puedeLlamarTurno(turno)"
+                (click)="ejecutarLlamadoAutomatico(turno)">
+                <strong>{{ turno.scodigo || ('#' + turno.idTurno) }}</strong>
+                <span *ngIf="turno.sprioridad === 'Prioritario'" class="agent-ticket-priority">Prioritario</span>
+                <span class="agent-ticket-time">{{ (turno.dfechaCreadoEn || turno.dfechaCreacion) | date:'HH:mm:ss' }}</span>
+                <i class="pi pi-volume-up" aria-hidden="true"></i>
+            </button>
+        </div>
+        <ng-template #emptyQueue>
+            <div class="agent-queue-empty">
+                <i class="pi pi-check-circle" aria-hidden="true"></i>
+                No hay solicitudes pendientes en esta sala.
+            </div>
+        </ng-template>
+    </section>
+</section>
+
 <app-page-header
+    *ngIf="!authService.isFuncionario()"
     icon="pi pi-list-check"
     eyebrow="Atención & Solicitudes"
     [title]="tituloPagina"
@@ -45,7 +187,7 @@
         routerLink="/sgvti/turnos" />
 </app-page-header>
 
-<div class="card mt-6">
+<div *ngIf="!authService.isFuncionario()" class="card mt-6">
 
     <!-- Barra de Filtros: Filtro de Sala (para Admin/Coordinador) y Estados -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 pb-4 border-b border-surface-200 dark:border-surface-700">

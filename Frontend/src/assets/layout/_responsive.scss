@@ -44,6 +44,13 @@
                 margin-left: 22rem;
             }
 
+            &.layout-funcionario {
+                .layout-main-container {
+                    margin-left: 0;
+                    padding-left: 2rem;
+                }
+            }
+
             &.layout-static-inactive {
                 .layout-sidebar {
                     transform: translateX(-100%);

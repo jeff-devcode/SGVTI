@@ -30,7 +30,7 @@ export class AppLayout implements OnInit {
         public layoutService: LayoutService,
         public renderer: Renderer2,
         public router: Router,
-        private authService: AuthService
+        public authService: AuthService
     ) {
         this.overlayMenuOpenSubscription = this.layoutService.overlayOpen$.subscribe(() => {
             if (!this.menuOutsideClickListener) {
@@ -94,6 +94,7 @@ export class AppLayout implements OnInit {
 
     get containerClass() {
         return {
+            'layout-funcionario': this.authService.isFuncionario(),
             'layout-overlay': this.layoutService.layoutConfig().menuMode === 'overlay',
             'layout-static': this.layoutService.layoutConfig().menuMode === 'static',
             'layout-static-inactive': this.layoutService.layoutState().staticMenuDesktopInactive && this.layoutService.layoutConfig().menuMode === 'static',

@@ -1,0 +1,400 @@
+:host {
+    display: block;
+}
+
+.agent-workspace {
+    --agent-primary: var(--p-primary-color, #2563eb);
+    --agent-surface: var(--p-content-background, var(--surface-card, #fff));
+    --agent-border: var(--p-content-border-color, var(--surface-border, #e5e7eb));
+    --agent-text: var(--p-text-color, #1f2937);
+    --agent-muted: var(--p-text-muted-color, #64748b);
+    color: var(--agent-text);
+}
+
+.agent-room-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding: 1rem 1.25rem;
+    border-radius: 0.8rem;
+    color: #fff;
+    background: linear-gradient(110deg, var(--agent-primary), #315fe8);
+    box-shadow: 0 0.5rem 1.25rem color-mix(in srgb, var(--agent-primary) 22%, transparent);
+}
+
+.agent-room-identity,
+.agent-room-status,
+.agent-status-item {
+    display: flex;
+    align-items: center;
+}
+
+.agent-room-identity {
+    gap: 0.8rem;
+}
+
+.agent-room-identity > div {
+    display: grid;
+    gap: 0.15rem;
+}
+
+.agent-room-caption {
+    font-size: 0.75rem;
+    opacity: 0.82;
+}
+
+.agent-room-identity strong {
+    font-size: 1rem;
+}
+
+.agent-room-status {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 1.25rem;
+}
+
+.agent-status-item {
+    gap: 0.45rem;
+    font-size: 0.85rem;
+}
+
+.agent-refresh-button {
+    display: inline-flex;
+    min-height: 2.4rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.8rem;
+    border: 1px solid rgb(255 255 255 / 55%);
+    border-radius: 0.5rem;
+    background: rgb(255 255 255 / 12%);
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    transition: background-color 0.15s ease;
+}
+
+.agent-refresh-button:hover {
+    background: rgb(255 255 255 / 22%);
+}
+
+.agent-refresh-button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.agent-connection-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: #f87171;
+}
+
+.agent-connection-dot.connected {
+    background: #4ade80;
+}
+
+.agent-connection-dot.connecting {
+    background: #facc15;
+}
+
+.agent-overview {
+    display: grid;
+    grid-template-columns: minmax(14rem, 0.72fr) minmax(0, 1.55fr);
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.agent-call-card,
+.agent-current-card,
+.agent-queue-card {
+    overflow: hidden;
+    border: 1px solid var(--agent-border);
+    border-radius: 0.8rem;
+    background: var(--agent-surface);
+    box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+}
+
+.agent-call-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 13.5rem;
+    padding: 1.25rem;
+}
+
+.agent-call-button {
+    display: flex;
+    min-height: 6rem;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    border: 0;
+    border-radius: 0.7rem;
+    background: linear-gradient(135deg, #18b86a, #079c66);
+    box-shadow: 0 0.4rem 1rem rgb(16 185 129 / 18%);
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+    transition:
+        filter 0.15s ease,
+        transform 0.15s ease;
+}
+
+.agent-call-button:not(:disabled):hover {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+}
+
+.agent-call-button:disabled {
+    background: #94a3b8;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+.agent-call-button i {
+    font-size: 1.35rem;
+}
+
+.agent-queue-count {
+    margin-top: 0.65rem;
+    color: var(--agent-primary);
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+
+.agent-queue-caption,
+.agent-call-hint {
+    color: var(--agent-muted);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.agent-call-hint {
+    margin-top: 0.6rem;
+}
+
+.agent-current-card {
+    min-height: 13.5rem;
+}
+
+.agent-current-heading,
+.agent-queue-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.15rem;
+    border-bottom: 1px solid var(--agent-border);
+}
+
+.agent-current-heading h2,
+.agent-queue-heading h2 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 650;
+}
+
+.agent-current-state {
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 0.75rem;
+    font-weight: 650;
+}
+
+.agent-current-state.state-serving {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.agent-current-content {
+    display: flex;
+    min-height: 10.5rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+
+.agent-current-code {
+    color: #16a34a;
+    font-size: clamp(2.5rem, 7vw, 3.75rem);
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+.agent-current-document {
+    margin-top: 0.3rem;
+    color: var(--agent-text);
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.agent-current-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.35rem;
+    color: var(--agent-muted);
+    font-size: 0.85rem;
+}
+
+.agent-priority-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.4rem;
+    color: #b45309;
+    font-size: 0.75rem;
+    font-weight: 650;
+}
+
+.agent-current-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
+.agent-current-empty,
+.agent-queue-empty {
+    display: flex;
+    min-height: 10rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 1.5rem;
+    color: var(--agent-muted);
+    text-align: center;
+}
+
+.agent-current-empty i,
+.agent-queue-empty i {
+    color: var(--agent-primary);
+    font-size: 1.5rem;
+}
+
+.agent-current-empty strong {
+    color: var(--agent-text);
+}
+
+.agent-current-empty span {
+    font-size: 0.85rem;
+}
+
+.agent-queue-card {
+    margin-top: 1rem;
+}
+
+.agent-queue-heading span {
+    color: var(--agent-muted);
+    font-size: 0.78rem;
+}
+
+.agent-queue-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    padding: 0.85rem;
+}
+
+.agent-queue-ticket {
+    display: flex;
+    min-width: min(18rem, 100%);
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid color-mix(in srgb, var(--agent-primary) 60%, var(--agent-border));
+    border-left: 3px solid var(--agent-primary);
+    border-radius: 0.45rem;
+    background: color-mix(in srgb, var(--agent-primary) 5%, var(--agent-surface));
+    color: var(--agent-text);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+}
+
+.agent-queue-ticket:not(:disabled):hover {
+    background: color-mix(in srgb, var(--agent-primary) 11%, var(--agent-surface));
+}
+
+.agent-queue-ticket:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.agent-queue-ticket > strong {
+    color: var(--agent-primary);
+    font-size: 0.95rem;
+}
+
+.agent-ticket-priority {
+    color: #b45309;
+    font-size: 0.72rem;
+}
+
+.agent-ticket-time {
+    margin-left: auto;
+    color: var(--agent-muted);
+    font-size: 0.72rem;
+}
+
+.agent-queue-ticket > i {
+    color: var(--agent-primary);
+    font-size: 0.85rem;
+}
+
+.agent-queue-ticket.ticket-priority {
+    border-left-color: #f59e0b;
+}
+
+@media (max-width: 760px) {
+    .agent-room-banner {
+        align-items: flex-start;
+    }
+
+    .agent-room-banner {
+        flex-direction: column;
+    }
+
+    .agent-room-status {
+        align-items: center;
+        justify-content: flex-start;
+        flex-wrap: wrap;
+        gap: 0.8rem 1rem;
+    }
+
+    .agent-overview {
+        grid-template-columns: 1fr;
+    }
+
+    .agent-call-card {
+        min-height: unset;
+    }
+}
+
+@media (max-width: 480px) {
+    .agent-current-heading,
+    .agent-queue-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 0.35rem;
+    }
+
+    .agent-queue-ticket {
+        min-width: 100%;
+    }
+}

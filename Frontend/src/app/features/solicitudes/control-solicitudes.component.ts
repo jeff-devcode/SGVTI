@@ -44,7 +44,8 @@ const STORAGE_KEY_CONTADOR = 'sgvti_contador_llamadas';
         SgvtiTicketDialogComponent,
         PageHeaderComponent
     ],
-    templateUrl: './control-solicitudes.component.html'
+    templateUrl: './control-solicitudes.component.html',
+    styleUrl: './control-solicitudes.component.css'
 })
 export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     filtroEstado: string = 'TODOS';
@@ -322,6 +323,27 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
     get turnosEnAtencionCount(): number {
         return this.turnosFiltradosPorSala.filter(t => t.estado === 'EnAtencion').length;
+    }
+
+    get turnoActualSala(): PgTurnoResponseDto | null {
+        const enAtencion = this.turnosFiltradosPorSala
+            .filter(t => t.estado === 'EnAtencion')
+            .sort((a, b) => this.fechaTurno(b.dfechaInicioAtencionEn) - this.fechaTurno(a.dfechaInicioAtencionEn));
+        if (enAtencion.length) return enAtencion[0];
+
+        const llamado = this.turnosFiltradosPorSala
+            .filter(t => t.estado === 'Llamado')
+            .sort((a, b) => this.fechaTurno(b.dfechaLlamadoEn) - this.fechaTurno(a.dfechaLlamadoEn));
+        return llamado[0] || null;
+    }
+
+    get colaEsperaFuncionario(): PgTurnoResponseDto[] {
+        return this.turnosPendientesFIFO.filter(t => t.estado === 'EnEspera');
+    }
+
+    private fechaTurno(fecha?: string): number {
+        const tiempo = fecha ? new Date(fecha).getTime() : Number.NaN;
+        return Number.isFinite(tiempo) ? tiempo : 0;
     }
 
     getLlamadas(turnoId?: number): number {

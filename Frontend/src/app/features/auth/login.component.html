@@ -73,7 +73,7 @@
                         [required]="true"></p-password>
                 </div>
 
-                <div class="flex items-center justify-between text-sm pt-1">
+                <div *ngIf="!esEscritorio; else recordarAccesoDesktop" class="flex items-center justify-between text-sm pt-1">
                     <div class="flex items-center gap-2">
                         <p-checkbox id="rememberme" [(ngModel)]="checked" [binary]="true" name="rememberme"></p-checkbox>
                         <label for="rememberme" class="text-surface-700 dark:text-surface-300 cursor-pointer">Recordarme</label>
@@ -85,6 +85,31 @@
                         ¿Olvidó su contraseña?
                     </button>
                 </div>
+                <ng-template #recordarAccesoDesktop>
+                    <div class="flex items-start justify-between gap-3 text-xs pt-1">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <p-checkbox
+                                    id="rememberdevice"
+                                    [(ngModel)]="recordarAccesoEnEsteEquipo"
+                                    [binary]="true"
+                                    name="rememberdevice" />
+                                <label for="rememberdevice" class="text-surface-700 dark:text-surface-300 cursor-pointer">
+                                    Recordar acceso en este equipo
+                                </label>
+                            </div>
+                            <small class="block mt-1 ml-7 text-muted-color">
+                                Se protege con el cifrado de Windows.
+                            </small>
+                        </div>
+                        <button
+                            type="button"
+                            class="font-medium text-primary hover:underline cursor-pointer bg-transparent border-0 p-0 text-right"
+                            (click)="abrirRecuperacion()">
+                            ¿Olvidó su contraseña?
+                        </button>
+                    </div>
+                </ng-template>
 
                 <p-button
                     type="submit"
@@ -93,6 +118,16 @@
                     severity="primary"
                     [loading]="cargando"
                     styleClass="w-full font-bold py-3 mt-2 shadow" />
+
+                <p-button
+                    *ngIf="respuestaInicioPendiente"
+                    type="button"
+                    label="Continuar sin recordar en este equipo"
+                    icon="pi pi-arrow-right"
+                    severity="secondary"
+                    [outlined]="true"
+                    styleClass="w-full"
+                    (onClick)="continuarSinRecordar()" />
             </form>
 
         </div>

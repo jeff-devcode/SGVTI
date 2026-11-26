@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
+import { CanActivateFn, CanActivateChildFn, Router, ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { AuthService } from './auth.service';
 import { PermissionService } from './permission.service';
 
@@ -48,4 +48,18 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: R
             : '/sgvti/login';
     router.navigate([destino]);
     return false;
+};
+
+/**
+ * El agente de atención solo puede navegar al Control de Sala.
+ */
+export const funcionarioControlSalaGuard: CanActivateChildFn = (_route, state) => {
+    const authService = inject(AuthService);
+    const router = inject(Router);
+
+    if (!authService.isFuncionario() || state.url.split('?')[0] === '/sgvti/solicitudes') {
+        return true;
+    }
+
+    return router.parseUrl('/sgvti/solicitudes');
 };

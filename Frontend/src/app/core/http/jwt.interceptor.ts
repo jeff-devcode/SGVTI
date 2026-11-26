@@ -25,10 +25,13 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
                 return throwError(() => error);
             }
 
-            // El middleware del backend bloquea los módulos operativos hasta que el
-            // funcionario configure sus preguntas de seguridad. Se replica el estado
-            // en el cliente y se redirige a la pantalla de configuración.
-            if (error.status === 403 && esBloqueoPorPreguntasSeguridad(error)) {
+            // Replica el bloqueo de seguridad del backend, excepto para el rol 3,
+            // que no requiere configurar preguntas.
+            if (
+                error.status === 403 &&
+                !authService.isFuncionario() &&
+                esBloqueoPorPreguntasSeguridad(error)
+            ) {
                 authService.marcarPreguntasSeguridadPendientes();
 
                 if (!/^\/sgvti\/seguridad(?:\/|\?|$)/.test(router.url)) {

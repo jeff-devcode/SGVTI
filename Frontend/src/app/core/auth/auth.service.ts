@@ -72,10 +72,13 @@ export class AuthService {
             tap(res => {
                 if (res?.token) {
                     this.establecerSesion(res.token, res.funcionario || null);
+                    const esFuncionario = res.funcionario?.rolId === ROL_IDS.funcionario;
                     this.establecerCambioContrasenaRequerido(
-                        dto.password === AuthService.DEFAULT_RESET_PASSWORD
+                        !esFuncionario && dto.password === AuthService.DEFAULT_RESET_PASSWORD
                     );
-                    this.establecerPreguntasSeguridadRequeridas(!!res.requiereConfigurarPreguntasSeguridad);
+                    this.establecerPreguntasSeguridadRequeridas(
+                        !esFuncionario && !!res.requiereConfigurarPreguntasSeguridad
+                    );
                 }
             })
         );
