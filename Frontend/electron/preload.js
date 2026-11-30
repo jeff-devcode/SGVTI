@@ -6,5 +6,8 @@ const { contextBridge, ipcRenderer } = require('electron');
  */
 contextBridge.exposeInMainWorld('sgvtiDesktop', {
     esEscritorio: true,
-    imprimir: () => ipcRenderer.invoke('imprimir')
+    imprimir: () => ipcRenderer.invoke('imprimir'),
+    leerAccesoRecordado: () => ipcRenderer.invoke('acceso:leer'),
+    guardarAccesoRecordado: (credenciales) => ipcRenderer.invoke('acceso:guardar', credenciales),
+    eliminarAccesoRecordado: () => ipcRenderer.invoke('acceso:eliminar')
 });

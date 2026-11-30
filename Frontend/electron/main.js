@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain, powerSaveBlocker, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, powerSaveBlocker, session, shell, safeStorage } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { crearServidor } = require('./server');
@@ -108,6 +108,53 @@ ipcMain.handle('imprimir', async () => {
             (exito) => resolve(Boolean(exito))
         );
     });
+});
+
+// Acceso recordado (credenciales) protegido con safeStorage (DPAPI en Windows).
+const rutaAccesoRecordadas = () => path.join(app.getPath('userData'), 'acceso-recordado.bin');
+
+ipcMain.handle('acceso:leer', async () => {
+    try {
+        const datos = await fs.promises.readFile(rutaAccesoRecordadas());
+
+        if (!safeStorage.isEncryptionAvailable()) {
+            return null;
+        }
+
+        const credenciales = JSON.parse(safeStorage.decryptString(datos));
+
+        if (!credenciales || typeof credenciales !== 'object') {
+            return null;
+        }
+
+        return {
+            snacionalidad: String(credenciales.snacionalidad ?? 'V'),
+            ncedulaIdent: Number(credenciales.ncedulaIdent),
+            password: String(credenciales.password ?? '')
+        };
+    } catch {
+        // Sin archivo cifrado o con datos corruptos: se asume que no hay acceso recordado.
+        return null;
+    }
+});
+
+ipcMain.handle('acceso:guardar', async (_evento, credenciales) => {
+    const datos = {
+        snacionalidad: String(credenciales?.snacionalidad ?? 'V'),
+        ncedulaIdent: Number(credenciales?.ncedulaIdent),
+        password: String(credenciales?.password ?? '')
+    };
+
+    if (!safeStorage.isEncryptionAvailable()) {
+        throw new Error('El cifrado del sistema no está disponible.');
+    }
+
+    const cifrado = safeStorage.encryptString(JSON.stringify(datos));
+    await fs.promises.writeFile(rutaAccesoRecordadas(), cifrado, { mode: 0o600 });
+});
+
+ipcMain.handle('acceso:eliminar', async () => {
+    await fs.promises.rm(rutaAccesoRecordadas(), { force: true });
 });
 
 if (!app.requestSingleInstanceLock()) {

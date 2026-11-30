@@ -90,7 +90,7 @@ export class SgvtiLoginComponent implements OnInit {
 
     private async cargarAccesoRecordado(): Promise<void> {
         const escritorio = window.sgvtiDesktop;
-        if (!escritorio) return;
+        if (!escritorio || typeof escritorio.leerAccesoRecordado !== 'function') return;
 
         try {
             const credenciales = await escritorio.leerAccesoRecordado();
@@ -183,9 +183,8 @@ export class SgvtiLoginComponent implements OnInit {
             } catch (error) {
                 console.error('No se pudieron actualizar las credenciales protegidas:', error);
                 this.cargando = false;
-                this.respuestaInicioPendiente = res;
-                this.mensajeError = 'El inicio de sesión fue válido, pero no se pudo guardar o borrar el acceso de este equipo. Puede continuar sin recordarlo.';
-                return;
+                this.respuestaInicioPendiente = null;
+                this.navegarSegunRol(res);
             }
         }
 
@@ -196,14 +195,12 @@ export class SgvtiLoginComponent implements OnInit {
     async continuarSinRecordar(): Promise<void> {
         const respuesta = this.respuestaInicioPendiente;
         const escritorio = window.sgvtiDesktop;
-        if (!respuesta || !escritorio) return;
+        if (!respuesta) return;
 
         try {
-            await escritorio.eliminarAccesoRecordado();
+            await escritorio?.eliminarAccesoRecordado?.();
         } catch (error) {
             console.error('No se pudieron borrar las credenciales guardadas:', error);
-            this.mensajeError = 'No se pudieron borrar las credenciales guardadas. Vuelva a intentarlo antes de continuar.';
-            return;
         }
 
         this.authService.olvidarUsuario();
