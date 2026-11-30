@@ -102,13 +102,13 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
         var llamados = turnos.Count(t => t.Estado == "LLAMADO" || t.Estado == "Llamado");
         var atendidos = turnos.Count(t => t.Estado == "ATENDIDO" || t.Estado == "Atendido");
         var enAtencion = turnos.Count(t => t.Estado == "EN_ATENCION" || t.Estado == "EnAtencion");
-        var noPresentados = turnos.Count(t => t.Estado == "EN_ATENCION" || t.Estado == "EnAtencion");
+        var noPresentados = turnos.Count(t => t.Estado == "NO_PRESENTADO" || t.Estado == "NoPresentado");
 
         var porSala = turnos
             .GroupBy(t => t.Sala.Snombre)
             .ToDictionary(g => g.Key, g => g.Count());
 
-        return (total, enEspera, llamados, enAtencion, atendidos, noPresentados, porSala);
+        return (total, enEspera, llamados, atendidos, enAtencion, noPresentados, porSala);
     }
 
     public async Task<Turno?> GetByIdWithDetailsAsync(int id, CancellationToken cancellationToken = default)
