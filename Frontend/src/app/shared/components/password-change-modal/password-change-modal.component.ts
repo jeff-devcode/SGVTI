@@ -27,7 +27,6 @@ export class PasswordChangeModalComponent {
         () =>
             this.authService.mustChangePassword() &&
             !this.authService.isFuncionario() &&
-            !this.authService.mustConfigureSecurityQuestions() &&
             !this.url().includes('cambiar-contrasena') &&
             !this.url().includes('seguridad')
     );

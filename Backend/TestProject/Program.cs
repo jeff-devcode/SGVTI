@@ -194,7 +194,6 @@ if (!string.IsNullOrEmpty(pathBase))
 app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
 app.UseCors("AllowAll");
 app.UseMiddleware<JwtAuthenticationMiddleware>();
-app.UseMiddleware<ExhortacionPreguntasSeguridadMiddleware>();
 app.UseAuthorization();
 
 // Documentación interactiva Swagger y Scalar activa en WebApi

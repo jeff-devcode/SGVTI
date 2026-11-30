@@ -17,18 +17,14 @@ public sealed class TurnosHub : Hub
 
         if(Context.User?.Identity?.IsAuthenticated == true)
         {
-            var requierePreguntas = 
-                Context.User.FindFirst("requiere_preguntas_seg")?.Value == "true";
+            // Exigencia de preguntas de seguridad deshabilitada: el personal se ubica
+            // en los grupos de operadores y sala sin requerir preguntas configuradas.
+            await Groups.AddToGroupAsync(Context.ConnectionId, GrupoOperadores);
 
-            if (!requierePreguntas)
+            var salaId = Context.User.FindFirst("sala_id")?.Value;
+            if(int.TryParse(salaId, out var id) && id > 0)
             {
-                await Groups.AddToGroupAsync(Context.ConnectionId, GrupoOperadores);
-
-                var salaId = Context.User.FindFirst("sala_id")?.Value;
-                if(int.TryParse(salaId, out var id) && id > 0)
-                {
-                    await Groups.AddToGroupAsync(Context.ConnectionId, GrupoSala(id));
-                }
+                await Groups.AddToGroupAsync(Context.ConnectionId, GrupoSala(id));
             }
         }
 

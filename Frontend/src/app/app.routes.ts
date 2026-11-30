@@ -1,7 +1,6 @@
 import { Routes } from '@angular/router';
 import { AppLayout } from './layout/component/app.layout';
 import { authGuard, funcionarioControlSalaGuard, roleGuard } from './core/auth/role.guard';
-import { preguntasSeguridadGuard } from './core/auth/security-questions.guard';
 import { ROL_IDS } from './core/auth/auth.service';
 
 export const appRoutes: Routes = [
@@ -13,7 +12,7 @@ export const appRoutes: Routes = [
     {
         path: 'sgvti',
         component: AppLayout,
-        canActivate: [authGuard, preguntasSeguridadGuard],
+        canActivate: [authGuard],
         canActivateChild: [funcionarioControlSalaGuard],
         children: [
             {

@@ -76,9 +76,8 @@ export class AuthService {
                     this.establecerCambioContrasenaRequerido(
                         !esFuncionario && dto.password === AuthService.DEFAULT_RESET_PASSWORD
                     );
-                    this.establecerPreguntasSeguridadRequeridas(
-                        !esFuncionario && !!res.requiereConfigurarPreguntasSeguridad
-                    );
+                    // Exigencia de preguntas de seguridad deshabilitada: el flag se mantiene en false.
+                    this.establecerPreguntasSeguridadRequeridas(false);
                 }
             })
         );

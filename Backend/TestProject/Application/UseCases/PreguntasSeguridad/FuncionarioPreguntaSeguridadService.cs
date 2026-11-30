@@ -122,7 +122,7 @@ public class FuncionarioPreguntaSeguridadService : IFuncionarioPreguntaSeguridad
             TienePreguntasConfiguradas = tieneConfiguradas,
             TotalConfiguradas = count,
             MaximoPermitido = MaximoPreguntasPermitidas,
-            RequiereConfiguracion = !tieneConfiguradas,
+            RequiereConfiguracion = false,
             Mensaje = tieneConfiguradas
                 ? $"El funcionario posee {count} de un máximo de {MaximoPreguntasPermitidas} preguntas de seguridad configuradas."
                 : "Atención: Debe configurar sus preguntas de seguridad para completar la habilitación de acceso."

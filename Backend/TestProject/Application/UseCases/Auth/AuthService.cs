@@ -71,17 +71,17 @@ public class AuthService : IAuthService
         await _repository.SaveChangesAsync(cancellationToken);
 
         var nuevo = await _repository.GetByIdWithDetailsAsync(funcionario.IdFuncionario, cancellationToken);
-        var token = _tokenService.GenerateToken(nuevo ?? funcionario, out var expiresInSeconds, requierePreguntasSeguridad: true);
+        var token = _tokenService.GenerateToken(nuevo ?? funcionario, out var expiresInSeconds, requierePreguntasSeguridad: false);
 
         return new AuthResponseDto
         {
             Success = true,
-            Mensaje = "Funcionario registrado exitosamente. Debe configurar sus preguntas de seguridad al iniciar sesión.",
+            Mensaje = "Funcionario registrado exitosamente. La configuración de preguntas de seguridad es opcional.",
             Token = token,
             TokenType = "Bearer",
             ExpiresInSeconds = expiresInSeconds,
             Funcionario = MapToDto(nuevo ?? funcionario),
-            RequiereConfigurarPreguntasSeguridad = true,
+            RequiereConfigurarPreguntasSeguridad = false,
             TotalPreguntasSeguridadConfiguradas = 0
         };
     }
@@ -102,9 +102,9 @@ public class AuthService : IAuthService
             return null;
         }
 
-        // Verificación de exhortación de preguntas de seguridad
+        // Exigencia de preguntas de seguridad deshabilitada: el acceso no se restringe.
         var preguntasCount = await _funcionarioPreguntasRepo.CountByFuncionarioIdAsync(funcionario.IdFuncionario, cancellationToken);
-        var requierePreguntas = preguntasCount == 0;
+        var requierePreguntas = false;
 
         var token = _tokenService.GenerateToken(funcionario, out var expiresInSeconds, requierePreguntas);
 

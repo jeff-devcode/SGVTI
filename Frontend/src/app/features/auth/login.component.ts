@@ -160,7 +160,6 @@ export class SgvtiLoginComponent implements OnInit {
         const puedeRecordarAcceso = !!escritorio &&
             this.recordarAccesoEnEsteEquipo &&
             res.funcionario?.rolId === ROL_IDS.funcionario &&
-            !res.requiereConfigurarPreguntasSeguridad &&
             dto.password !== AuthService.DEFAULT_RESET_PASSWORD;
         const recordarUsuario = escritorio ? puedeRecordarAcceso : this.checked;
 
@@ -219,16 +218,6 @@ export class SgvtiLoginComponent implements OnInit {
 
     private navegarSegunRol(res: AuthResponseDto): void {
         const esFuncionario = res.funcionario?.rolId === ROL_IDS.funcionario;
-
-        if (!esFuncionario && res.requiereConfigurarPreguntasSeguridad) {
-            this.messageService.add({
-                severity: 'warn',
-                summary: 'Configuración de seguridad requerida',
-                detail: res.mensaje || 'Debe configurar sus preguntas de seguridad para habilitar el acceso a los módulos del sistema.'
-            });
-            this.router.navigate(['/sgvti/seguridad'], { queryParams: { requerido: 'true' } });
-            return;
-        }
 
         this.messageService.add({
             severity: 'success',

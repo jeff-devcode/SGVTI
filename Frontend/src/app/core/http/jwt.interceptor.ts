@@ -25,33 +25,7 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
                 return throwError(() => error);
             }
 
-            // Replica el bloqueo de seguridad del backend, excepto para el rol 3,
-            // que no requiere configurar preguntas.
-            if (
-                error.status === 403 &&
-                !authService.isFuncionario() &&
-                esBloqueoPorPreguntasSeguridad(error)
-            ) {
-                authService.marcarPreguntasSeguridadPendientes();
-
-                if (!/^\/sgvti\/seguridad(?:\/|\?|$)/.test(router.url)) {
-                    router.navigate(['/sgvti/seguridad'], { queryParams: { requerido: 'true' } });
-                }
-            }
-
             return throwError(() => error);
         })
     );
 };
-
-function esBloqueoPorPreguntasSeguridad(error: HttpErrorResponse): boolean {
-    const cuerpo = error.error;
-    if (!cuerpo || typeof cuerpo !== 'object') {
-        return false;
-    }
-
-    return (
-        cuerpo.codigo === 'PREGUNTAS_SEGURIDAD_REQUERIDAS' ||
-        cuerpo.requiereConfigurarPreguntasSeguridad === true
-    );
-}
