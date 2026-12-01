@@ -1,3 +1,6 @@
 <Solution>
-  <Project Path="TestProject/TestProject.csproj" />
+  <Project Path="SGVTI.Domain/SGVTI.Domain.csproj" />
+  <Project Path="SGVTI.Application/SGVTI.Application.csproj" />
+  <Project Path="SGVTI.Infrastructure/SGVTI.Infrastructure.csproj" />
+  <Project Path="SGVTI.Api/SGVTI.Api.csproj" />
 </Solution>

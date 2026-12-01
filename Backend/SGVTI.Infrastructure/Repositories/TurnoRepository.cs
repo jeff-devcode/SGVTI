@@ -1,0 +1,154 @@
+using Microsoft.EntityFrameworkCore;
+using SGVTI.Infrastructure.Persistence;
+using SGVTI.Domain.Abstractions;
+using SGVTI.Domain.Common;
+using SGVTI.Domain.Entities;
+
+namespace SGVTI.Infrastructure.Repositories;
+
+/// <summary>
+/// Implementación de ITurnoRepository usando EF Core
+/// </summary>
+public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
+{
+    /// <summary>
+    /// Estados que impiden generar un nuevo turno al mismo visitante.
+    /// Se contemplan ambas variantes usadas en los datos históricos.
+    /// </summary>
+    private static readonly string[] EstadosActivos =
+    {
+        "EnEspera", "EN_ESPERA",
+        "Llamado", "LLAMADO",
+        "EnAtencion", "EN_ATENCION"
+    };
+
+    public TurnoRepository(ApplicationDbContext context) : base(context)
+    {
+    }
+
+    public async Task<IEnumerable<Turno>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado, CancellationToken cancellationToken = default)
+    {
+        var dia = (fecha ?? CaracasTime.Hoy).Date;
+        var inicioDia = dia;
+        var finDia = dia.AddDays(1);
+
+        var query = _dbSet.AsNoTracking()
+            .Include(t => t.Sala)
+            .Include(t => t.Funcionario)
+            .Include(t => t.Visita).ThenInclude(v => v.Visitante)
+            .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia);
+
+        if (salaId.HasValue)
+            query = query.Where(t => t.SalaId == salaId.Value);
+
+        if (!string.IsNullOrWhiteSpace(estado))
+            query = query.Where(t => t.Estado == estado);
+
+        return await query.OrderBy(t => t.DfechaCreadoEn).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IEnumerable<Turno>> GetColaEsperaAsync(int? salaId, CancellationToken cancellationToken = default)
+    {
+        var dia = CaracasTime.Hoy;
+        var inicioDia = dia;
+        var finDia = dia.AddDays(1);
+
+        var query = _dbSet.AsNoTracking()
+            .Include(t => t.Sala)
+            .Include(t => t.Visita).ThenInclude(v => v.Visitante)
+            .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
+            .Where(t => t.Estado == "EnEspera" || t.Estado == "EN_ESPERA" ||
+                t.Estado == "Llamado" || t.Estado == "LLAMADO");
+
+        if (salaId.HasValue)
+            query = query.Where(t => t.SalaId == salaId.Value);
+
+        return await query
+            .OrderByDescending(t => t.Sprioridad == "Preferencial" || t.Sprioridad == "PREFERENCIAL")
+            .ThenBy(t => t.DfechaCreadoEn)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IEnumerable<Turno>> GetPantallaPublicaAsync(int limite = 20, CancellationToken cancellationToken = default)
+    {
+        var dia = CaracasTime.Hoy;
+        var inicioDia = dia;
+        var finDia = dia.AddDays(1);
+
+        return await _dbSet.AsNoTracking()
+            .Include(t => t.Sala)
+            .Include(t => t.Funcionario)
+            .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
+            .Where(t => t.Estado == "Llamado" || t.Estado == "LLAMADO" ||
+                t.Estado == "EnAtencion" || t.Estado == "EN_ATENCION")
+            .OrderByDescending(t => t.DfechaActualizacion ?? t.DfechaCreadoEn)
+            .Take(limite)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<(int Total, int EnEspera, int Llamados, int Atendidos, int EnAtencion, int NoPresentados, Dictionary<string, int> PorSala)> GetResumenDiarioAsync(DateTime? fecha, CancellationToken cancellationToken = default)
+    {
+        var dia = (fecha ?? CaracasTime.Hoy).Date;
+        var inicioDia = dia;
+        var finDia = dia.AddDays(1);
+
+        var turnos = await _dbSet.AsNoTracking()
+            .Include(t => t.Sala)
+            .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
+            .ToListAsync(cancellationToken);
+
+        var total = turnos.Count;
+        var enEspera = turnos.Count(t => t.Estado == "EN_ESPERA" || t.Estado == "EnEspera");
+        var llamados = turnos.Count(t => t.Estado == "LLAMADO" || t.Estado == "Llamado");
+        var atendidos = turnos.Count(t => t.Estado == "ATENDIDO" || t.Estado == "Atendido");
+        var enAtencion = turnos.Count(t => t.Estado == "EN_ATENCION" || t.Estado == "EnAtencion");
+        var noPresentados = turnos.Count(t => t.Estado == "NO_PRESENTADO" || t.Estado == "NoPresentado");
+
+        var porSala = turnos
+            .GroupBy(t => t.Sala.Snombre)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        return (total, enEspera, llamados, atendidos, enAtencion, noPresentados, porSala);
+    }
+
+    public async Task<Turno?> GetByIdWithDetailsAsync(int id, CancellationToken cancellationToken = default)
+    {
+        return await _dbSet
+            .Include(t => t.Sala)
+            .Include(t => t.Funcionario)
+            .Include(t => t.Visita).ThenInclude(v => v.Visitante)
+            .Include(t => t.HistorialTurnos)
+            .FirstOrDefaultAsync(t => t.IdTurno == id, cancellationToken);
+    }
+
+    public async Task<int> GetSiguienteNumeroAsync(int salaId, DateTime fecha, CancellationToken cancellationToken = default)
+    {
+        var inicioDia = fecha.Date;
+        var finDia = inicioDia.AddDays(1);
+
+        var ultimoNumero = await _dbSet
+            .Where(t => t.SalaId == salaId && t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
+            .MaxAsync(t => (int?)t.Nnumero, cancellationToken) ?? 0;
+
+        return ultimoNumero + 1;
+    }
+
+    public async Task<Turno?> GetTurnoActivoPorVisitanteAsync(int visitanteId, DateTime fecha, CancellationToken cancellationToken = default)
+    {
+        var inicioDia = fecha.Date;
+        var finDia = inicioDia.AddDays(1);
+
+        return await _dbSet.AsNoTracking()
+            .Include(t => t.Sala)
+            .Where(t => t.Visita.VisitanteId == visitanteId)
+            .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
+            .Where(t => t.Estado != null && EstadosActivos.Contains(t.Estado))
+            .OrderByDescending(t => t.DfechaCreadoEn)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task AddHistorialAsync(HistorialTurno historial, CancellationToken cancellationToken = default)
+    {
+        await _context.HistorialTurnos.AddAsync(historial, cancellationToken);
+    }
+}

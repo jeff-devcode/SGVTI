@@ -1,0 +1,55 @@
+using SGVTI.Domain.Abstractions;
+
+namespace SGVTI.Domain.Entities;
+
+/// <summary>
+/// Turno de atención en cola
+/// Mapeo de tabla existente sgvti.turnos
+/// </summary>
+public class Turno : IAuditableEntity
+{
+    public int IdTurno { get; set; }
+
+    public int VisitaId { get; set; }
+
+    public int SalaId { get; set; }
+
+    public int Nnumero { get; set; }
+
+    public string Scodigo { get; set; } = string.Empty;
+
+    public string Sprioridad { get; set; } = "Normal";
+
+    public string? Estado { get; set; } = "EnEspera";
+
+    public DateTime DfechaCreadoEn { get; set; } = DateTime.UtcNow;
+
+    public DateTime DfechaLlamadoEn { get; set; } = DateTime.UtcNow;
+
+    public DateTime DfechaInicioAtencionEn { get; set; } = DateTime.UtcNow;
+
+    public DateTime DfechaFinalizadoEn { get; set; } = DateTime.UtcNow;
+
+    public int FuncionarioId { get; set; }
+
+    public int SalaOrigenId { get; set; }
+
+    public string? SmotivoCammbio { get; set; }
+
+    public int NusuarioCreacion { get; set; } = 1;
+
+    public DateTime DfechaCreacion { get; set; } = DateTime.UtcNow;
+
+    public int? NusuarioActualizacion { get; set; }
+
+    public DateTime? DfechaActualizacion { get; set; }
+
+    // Relaciones
+    public virtual Visita Visita { get; set; } = null!;
+
+    public virtual Sala Sala { get; set; } = null!;
+
+    public virtual Funcionario Funcionario { get; set; } = null!;
+
+    public virtual ICollection<HistorialTurno> HistorialTurnos { get; set; } = new List<HistorialTurno>();
+}
