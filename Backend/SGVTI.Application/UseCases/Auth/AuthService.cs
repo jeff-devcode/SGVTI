@@ -88,16 +88,25 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponseDto?> LoginAsync(LoginDto dto, CancellationToken cancellationToken = default)
     {
-        var nac = dto.Snacionalidad.Trim().ToUpper();
-
-        var funcionario = await _repository.GetByCedulaAsync(nac, dto.NcedulaIdent, cancellationToken);
-        if (funcionario == null || !funcionario.Benabled)
+        var candidatos = await _repository.GetByCedulaAsync(dto.NcedulaIdent, cancellationToken);
+        if (candidatos.Count == 0)
         {
             return null;
         }
 
-        var valida = _passwordHashService.VerifyPassword(funcionario, funcionario.SpasswordHash, dto.Password);
-        if (!valida)
+        // La nacionalidad es solo una pista de compatibilidad con clientes antiguos.
+        var pista = string.IsNullOrWhiteSpace(dto.Snacionalidad)
+            ? null
+            : dto.Snacionalidad.Trim().ToUpperInvariant();
+
+        var funcionario = candidatos
+            .Where(f => f.Benabled)
+            .OrderByDescending(f => pista is not null && f.Snacionalidad == pista)
+            .ThenBy(f => f.Snacionalidad)
+            .ThenBy(f => f.IdFuncionario)
+            .FirstOrDefault(f => _passwordHashService.VerifyPassword(f, f.SpasswordHash, dto.Password));
+
+        if (funcionario is null)
         {
             return null;
         }

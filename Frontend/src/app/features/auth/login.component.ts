@@ -6,7 +6,6 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { PasswordModule } from 'primeng/password';
 import { CheckboxModule } from 'primeng/checkbox';
-import { SelectModule } from 'primeng/select';
 import { CommonModule } from '@angular/common';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
@@ -26,7 +25,6 @@ import { RecuperarContrasenaDialogComponent } from './recuperar-contrasena-dialo
         InputTextModule,
         PasswordModule,
         CheckboxModule,
-        SelectModule,
         ToastModule,
         RecuperarContrasenaDialogComponent
     ],
@@ -129,7 +127,6 @@ export class SgvtiLoginComponent implements OnInit {
         }
 
         const dto: LoginDto = {
-            snacionalidad: this.snacionalidad,
             ncedulaIdent: cedulaNum,
             password: this.password
         };
@@ -162,9 +159,10 @@ export class SgvtiLoginComponent implements OnInit {
             res.funcionario?.rolId === ROL_IDS.funcionario &&
             dto.password !== AuthService.DEFAULT_RESET_PASSWORD;
         const recordarUsuario = escritorio ? puedeRecordarAcceso : this.checked;
+        const nacionalidad = res.funcionario?.snacionalidad || this.snacionalidad || 'V';
 
         if (recordarUsuario) {
-            this.authService.recordarUsuario(dto);
+            this.authService.recordarUsuario({ ...dto, snacionalidad: nacionalidad });
         } else {
             this.authService.olvidarUsuario();
         }
@@ -173,7 +171,7 @@ export class SgvtiLoginComponent implements OnInit {
             try {
                 if (puedeRecordarAcceso) {
                     await escritorio.guardarAccesoRecordado({
-                        snacionalidad: dto.snacionalidad || 'V',
+                        snacionalidad: nacionalidad,
                         ncedulaIdent: dto.ncedulaIdent,
                         password: dto.password
                     });

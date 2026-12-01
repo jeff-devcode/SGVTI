@@ -10,6 +10,7 @@ public interface IFuncionarioRepository : IRepository<Funcionario, int>
     Task<IEnumerable<Funcionario>> GetAllWithDetailsAsync(bool soloActivos = true, CancellationToken cancellationToken = default);
     Task<Funcionario?> GetByIdWithDetailsAsync(int id, CancellationToken cancellationToken = default);
     Task<Funcionario?> GetByCedulaAsync(string nacionalidad, int cedula, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Funcionario>> GetByCedulaAsync(int cedula, CancellationToken cancellationToken = default);
     Task<bool> ExistsCedulaAsync(string nacionalidad, int cedula, CancellationToken cancellationToken = default);
 }
 

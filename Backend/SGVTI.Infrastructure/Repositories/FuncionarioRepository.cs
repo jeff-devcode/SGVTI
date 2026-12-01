@@ -41,6 +41,17 @@ public class FuncionarioRepository : Repository<Funcionario, int>, IFuncionarioR
             .FirstOrDefaultAsync(f => f.Snacionalidad == nac && f.NcedulaIdent == cedula, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Funcionario>> GetByCedulaAsync(int cedula, CancellationToken cancellationToken = default)
+    {
+        return await _dbSet.AsNoTracking()
+            .Include(f => f.Rol)
+            .Include(f => f.Sala)
+            .Where(f => f.NcedulaIdent == cedula)
+            .OrderBy(f => f.Snacionalidad)
+            .ThenBy(f => f.IdFuncionario)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<bool> ExistsCedulaAsync(string nacionalidad, int cedula, CancellationToken cancellationToken = default)
     {
         var nac = nacionalidad.Trim().ToUpper();

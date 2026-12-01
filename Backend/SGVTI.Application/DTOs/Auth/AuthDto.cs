@@ -47,7 +47,8 @@ public class RegisterFuncionarioDto
 
 public class LoginDto
 {
-    public string Snacionalidad { get; set; } = "V";
+    // Pista opcional para clientes antiguos; el login ya no la exige.
+    public string? Snacionalidad { get; set; }
 
     [Required(ErrorMessage = "La cédula de identidad es requerida.")]
     [Range(1, 999_999_999, ErrorMessage = "El número de cédula debe ser válido.")]
