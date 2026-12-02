@@ -22,6 +22,15 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
         "EnAtencion", "EN_ATENCION"
     };
 
+    /// <summary>
+    /// Estados que cuentan como un turno activo asignado a un agente.
+    /// </summary>
+    private static readonly string[] EstadosActivosAgente =
+    {
+        "Llamado", "LLAMADO",
+        "EnAtencion", "EN_ATENCION"
+    };
+
     public TurnoRepository(ApplicationDbContext context) : base(context)
     {
     }
@@ -146,6 +155,79 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .Where(t => t.Estado != null && EstadosActivos.Contains(t.Estado))
             .OrderByDescending(t => t.DfechaCreadoEn)
             .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<Turno?> GetTurnoActivoPorFuncionarioAsync(int funcionarioId, DateTime fecha, CancellationToken cancellationToken = default)
+    {
+        var inicioDia = fecha.Date;
+        var finDia = inicioDia.AddDays(1);
+
+        return await _dbSet.AsNoTracking()
+            .Include(t => t.Sala)
+            .Include(t => t.Visita).ThenInclude(v => v.Visitante)
+            .Where(t => t.FuncionarioId == funcionarioId)
+            .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
+            .Where(t => t.Estado != null && EstadosActivosAgente.Contains(t.Estado))
+            .OrderByDescending(t => t.DfechaCreadoEn)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<Turno?> GetSiguienteEnEsperaAsync(int salaId, DateTime fecha, CancellationToken cancellationToken = default)
+    {
+        var inicioDia = fecha.Date;
+        var finDia = inicioDia.AddDays(1);
+
+        return await _dbSet.AsNoTracking()
+            .Include(t => t.Sala)
+            .Include(t => t.Visita).ThenInclude(v => v.Visitante)
+            .Where(t => t.SalaId == salaId)
+            .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
+            .Where(t => t.Estado == "EnEspera" || t.Estado == "EN_ESPERA")
+            .OrderByDescending(t =>
+                t.Sprioridad == "Prioritario" || t.Sprioridad == "PRIORITARIO" ||
+                t.Sprioridad == "Preferencial" || t.Sprioridad == "PREFERENCIAL")
+            .ThenBy(t => t.DfechaCreadoEn)
+            .ThenBy(t => t.Nnumero)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<bool> TryCambiarEstadoAsync(
+        int id,
+        string[] estadosEsperados,
+        string nuevoEstado,
+        int? funcionarioId,
+        DateTime? fechaLlamado = null,
+        DateTime? fechaInicioAtencion = null,
+        DateTime? fechaFinalizado = null,
+        string? motivo = null,
+        CancellationToken cancellationToken = default)
+    {
+        var ahora = DateTime.UtcNow;
+
+        var afectados = await _dbSet
+            .Where(t => t.IdTurno == id &&
+                        t.Estado != null &&
+                        estadosEsperados.Contains(t.Estado))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.Estado, nuevoEstado)
+                .SetProperty(t => t.FuncionarioId, t => funcionarioId ?? t.FuncionarioId)
+                .SetProperty(t => t.DfechaLlamadoEn, t => fechaLlamado ?? t.DfechaLlamadoEn)
+                .SetProperty(t => t.DfechaInicioAtencionEn, t => fechaInicioAtencion ?? t.DfechaInicioAtencionEn)
+                .SetProperty(t => t.DfechaFinalizadoEn, t => fechaFinalizado ?? t.DfechaFinalizadoEn)
+                .SetProperty(t => t.SmotivoCammbio, t => motivo ?? t.SmotivoCammbio)
+                .SetProperty(t => t.DfechaActualizacion, ahora),
+                cancellationToken);
+
+        return afectados == 1;
+    }
+
+    public async Task<Turno?> GetByIdNoTrackingAsync(int id, CancellationToken cancellationToken = default)
+    {
+        return await _dbSet.AsNoTracking()
+            .Include(t => t.Sala)
+            .Include(t => t.Funcionario)
+            .Include(t => t.Visita).ThenInclude(v => v.Visitante)
+            .FirstOrDefaultAsync(t => t.IdTurno == id, cancellationToken);
     }
 
     public async Task AddHistorialAsync(HistorialTurno historial, CancellationToken cancellationToken = default)

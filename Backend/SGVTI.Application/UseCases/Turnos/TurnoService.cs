@@ -15,6 +15,7 @@ public interface ITurnoService
     Task<TurnoResponseDto?> GetByIdAsync(int id);
     Task<TurnoResponseDto> RegistrarTurnoAsync(TurnoCreateDto dto);
     Task<TurnoResponseDto?> LlamarTurnoAsync(int id, TurnoCambioEstadoDto dto);
+    Task<TurnoResponseDto> LlamarSiguienteAsync(int salaId, TurnoCambioEstadoDto dto);
     Task<TurnoResponseDto?> IniciarAtencionAsync(int id, TurnoCambioEstadoDto dto);
     Task<TurnoResponseDto?> FinalizarAtencionAsync(int id, TurnoCambioEstadoDto dto);
     Task<TurnoResponseDto?> MarcarNoPresentadoAsync(int id, TurnoCambioEstadoDto dto);
@@ -23,6 +24,11 @@ public interface ITurnoService
 
 public class TurnoService : ITurnoService
 {
+    private static readonly string[] EstadosEnEspera = { "EnEspera", "EN_ESPERA" };
+    private static readonly string[] EstadosLlamado = { "Llamado", "LLAMADO" };
+    private static readonly string[] EstadosEnAtencion = { "EnAtencion", "EN_ATENCION" };
+    private static readonly string[] EstadosCancelables = { "EnEspera", "EN_ESPERA", "Llamado", "LLAMADO" };
+
     private readonly ITurnoRepository _repository;
     private readonly ISalaRepository _salas;
     private readonly IVisitaRepository _visitas;
@@ -179,74 +185,264 @@ public class TurnoService : ITurnoService
 
     public async Task<TurnoResponseDto?> LlamarTurnoAsync(int id, TurnoCambioEstadoDto dto)
     {
-        return await CambiarEstadoAsync(id, dto, "Llamado", "LLAMADO", t => t.DfechaLlamadoEn = _clock.UtcNow);
+        var turno = await _repository.GetByIdNoTrackingAsync(id);
+        if (turno is null) return null;
+
+        var agenteId = dto.FuncionarioId > 0 ? dto.FuncionarioId : turno.FuncionarioId;
+        var estado = NormalizarEstado(turno.Estado);
+
+        // Repetir el llamado de un turno ya llamado: no cambia de dueño.
+        if (estado == "llamado")
+        {
+            await ValidarAgenteSinTurnoActivoAsync(agenteId, id);
+            return await AplicarCambioEstadoAsync(
+                turno,
+                EstadosLlamado,
+                "Llamado",
+                "LLAMADO",
+                funcionarioId: null,
+                fechaLlamado: _clock.UtcNow,
+                detalle: dto.Detalle);
+        }
+
+        if (estado != "enespera")
+        {
+            throw new ReglaNegocioException(
+                $"El turno {turno.Scodigo} está en estado '{turno.Estado}' y no puede llamarse.",
+                TipoErrorNegocio.Conflicto);
+        }
+
+        await ValidarAgenteSinTurnoActivoAsync(agenteId, id);
+
+        return await AplicarCambioEstadoAsync(
+            turno,
+            EstadosEnEspera,
+            "Llamado",
+            "LLAMADO",
+            funcionarioId: agenteId > 0 ? agenteId : null,
+            fechaLlamado: _clock.UtcNow,
+            detalle: dto.Detalle);
+    }
+
+    public async Task<TurnoResponseDto> LlamarSiguienteAsync(int salaId, TurnoCambioEstadoDto dto)
+    {
+        var agenteId = dto.FuncionarioId > 0 ? dto.FuncionarioId : 0;
+
+        // Un agente solo puede tener un turno activo a la vez.
+        await ValidarAgenteSinTurnoActivoAsync(agenteId, 0);
+
+        const int maxIntentos = 10;
+        for (var intento = 0; intento < maxIntentos; intento++)
+        {
+            var siguiente = await _repository.GetSiguienteEnEsperaAsync(salaId, CaracasTime.Hoy);
+
+            if (siguiente is null)
+            {
+                if (intento == 0)
+                {
+                    throw new ReglaNegocioException(
+                        "No hay turnos en espera en esta sala.",
+                        TipoErrorNegocio.NoEncontrado);
+                }
+
+                break;
+            }
+
+            try
+            {
+                return await AplicarCambioEstadoAsync(
+                    siguiente,
+                    EstadosEnEspera,
+                    "Llamado",
+                    "LLAMADO",
+                    funcionarioId: agenteId > 0 ? agenteId : null,
+                    fechaLlamado: _clock.UtcNow,
+                    detalle: dto.Detalle);
+            }
+            catch (ReglaNegocioException ex) when (ex.Tipo == TipoErrorNegocio.Conflicto)
+            {
+                // Otro agente reclamó este turno primero: se intenta con el siguiente.
+            }
+        }
+
+        throw new ReglaNegocioException(
+            "Otros agentes tomaron los turnos disponibles. Actualice la cola e intente nuevamente.",
+            TipoErrorNegocio.Conflicto);
     }
 
     public async Task<TurnoResponseDto?> IniciarAtencionAsync(int id, TurnoCambioEstadoDto dto)
     {
-        return await CambiarEstadoAsync(id, dto, "EnAtencion", "INICIO_ATENCION", t => t.DfechaInicioAtencionEn = _clock.UtcNow);
+        var turno = await _repository.GetByIdNoTrackingAsync(id);
+        if (turno is null) return null;
+
+        if (NormalizarEstado(turno.Estado) != "llamado")
+        {
+            throw new ReglaNegocioException(
+                $"El turno {turno.Scodigo} no está en estado Llamado; no se puede iniciar la atención.",
+                TipoErrorNegocio.Conflicto);
+        }
+
+        var agenteId = dto.FuncionarioId > 0 ? dto.FuncionarioId : turno.FuncionarioId;
+        await ValidarAgenteSinTurnoActivoAsync(agenteId, id);
+
+        return await AplicarCambioEstadoAsync(
+            turno,
+            EstadosLlamado,
+            "EnAtencion",
+            "INICIO_ATENCION",
+            funcionarioId: agenteId > 0 ? agenteId : null,
+            fechaInicioAtencion: _clock.UtcNow,
+            detalle: dto.Detalle);
     }
 
     public async Task<TurnoResponseDto?> FinalizarAtencionAsync(int id, TurnoCambioEstadoDto dto)
     {
-        return await CambiarEstadoAsync(id, dto, "Atendido", "FINALIZADO", t => t.DfechaFinalizadoEn = _clock.UtcNow);
+        var turno = await _repository.GetByIdNoTrackingAsync(id);
+        if (turno is null) return null;
+
+        if (NormalizarEstado(turno.Estado) != "enatencion")
+        {
+            throw new ReglaNegocioException(
+                $"El turno {turno.Scodigo} no está en atención; no se puede finalizar.",
+                TipoErrorNegocio.Conflicto);
+        }
+
+        return await AplicarCambioEstadoAsync(
+            turno,
+            EstadosEnAtencion,
+            "Atendido",
+            "FINALIZADO",
+            funcionarioId: dto.FuncionarioId > 0 ? dto.FuncionarioId : null,
+            fechaFinalizado: _clock.UtcNow,
+            detalle: dto.Detalle);
     }
 
     public async Task<TurnoResponseDto?> MarcarNoPresentadoAsync(int id, TurnoCambioEstadoDto dto)
     {
-        return await CambiarEstadoAsync(id, dto, "NoPresentado", "NO_PRESENTADO", _ => { });
+        var turno = await _repository.GetByIdNoTrackingAsync(id);
+        if (turno is null) return null;
+
+        if (NormalizarEstado(turno.Estado) != "llamado")
+        {
+            throw new ReglaNegocioException(
+                $"El turno {turno.Scodigo} no está en estado Llamado; no se puede marcar como no presentado.",
+                TipoErrorNegocio.Conflicto);
+        }
+
+        return await AplicarCambioEstadoAsync(
+            turno,
+            EstadosLlamado,
+            "NoPresentado",
+            "NO_PRESENTADO",
+            funcionarioId: dto.FuncionarioId > 0 ? dto.FuncionarioId : null,
+            detalle: dto.Detalle);
     }
 
     public async Task<TurnoResponseDto?> CancelarTurnoAsync(int id, TurnoCambioEstadoDto dto)
     {
-        return await CambiarEstadoAsync(id, dto, "Cancelado", "CANCELADO", t =>
-        {
-            if (!string.IsNullOrWhiteSpace(dto.Motivo))
-                t.SmotivoCammbio = dto.Motivo;
-        });
-    }
-
-    private async Task<TurnoResponseDto?> CambiarEstadoAsync(
-        int id,
-        TurnoCambioEstadoDto dto,
-        string nuevoEstado,
-        string accion,
-        Action<Turno> actualizarCampos)
-    {
-        var turno = await _repository.GetByIdAsync(id);
+        var turno = await _repository.GetByIdNoTrackingAsync(id);
         if (turno is null) return null;
 
-        var estadoAnterior = turno.Estado ?? string.Empty;
-        turno.Estado = nuevoEstado;
-        actualizarCampos(turno);
+        var estado = NormalizarEstado(turno.Estado);
+        if (estado != "enespera" && estado != "llamado")
+        {
+            throw new ReglaNegocioException(
+                $"El turno {turno.Scodigo} está en estado '{turno.Estado}' y no puede cancelarse.",
+                TipoErrorNegocio.Conflicto);
+        }
+
+        return await AplicarCambioEstadoAsync(
+            turno,
+            EstadosCancelables,
+            "Cancelado",
+            "CANCELADO",
+            funcionarioId: dto.FuncionarioId > 0 ? dto.FuncionarioId : null,
+            motivo: dto.Motivo,
+            detalle: dto.Detalle);
+    }
+
+    /// <summary>
+    /// Aplica un cambio de estado de forma atómica y registra el historial en la misma transacción.
+    /// Lanza <see cref="ReglaNegocioException"/> de tipo Conflicto si otro agente ya cambió el turno.
+    /// </summary>
+    private async Task<TurnoResponseDto> AplicarCambioEstadoAsync(
+        Turno turno,
+        string[] estadosEsperados,
+        string nuevoEstado,
+        string accion,
+        int? funcionarioId,
+        DateTime? fechaLlamado = null,
+        DateTime? fechaInicioAtencion = null,
+        DateTime? fechaFinalizado = null,
+        string? motivo = null,
+        string? detalle = null)
+    {
+        await using var transaction = await _transactionManager.BeginTransactionAsync();
+
+        var cambiado = await _repository.TryCambiarEstadoAsync(
+            turno.IdTurno,
+            estadosEsperados,
+            nuevoEstado,
+            funcionarioId,
+            fechaLlamado,
+            fechaInicioAtencion,
+            fechaFinalizado,
+            motivo);
+
+        if (!cambiado)
+        {
+            throw new ReglaNegocioException(
+                $"El turno {turno.Scodigo} fue actualizado por otro agente. Actualice la cola e intente nuevamente.",
+                TipoErrorNegocio.Conflicto);
+        }
 
         var ahora = _clock.UtcNow;
         var historial = new HistorialTurno
         {
             TurnoId = turno.IdTurno,
-            FuncionarioId = dto.FuncionarioId > 0 ? dto.FuncionarioId : turno.FuncionarioId,
+            FuncionarioId = funcionarioId ?? turno.FuncionarioId,
             Saccion = accion,
-            SestadoAnterior = estadoAnterior,
+            SestadoAnterior = turno.Estado ?? string.Empty,
             SestadoNuevo = nuevoEstado,
-            Sdetalle = dto.Detalle ?? $"Turno {turno.Scodigo} -> {nuevoEstado}",
+            Sdetalle = string.IsNullOrWhiteSpace(detalle)
+                ? $"Turno {turno.Scodigo} -> {nuevoEstado}"
+                : detalle!,
             DfechaEvento = ahora
         };
 
-        await _repository.UpdateAsync(turno);
         await _repository.AddHistorialAsync(historial);
         await _repository.SaveChangesAsync();
 
-        // return await GetByIdAsync(id);
+        var actualizado = await _repository.GetByIdNoTrackingAsync(turno.IdTurno)
+            ?? throw new InvalidOperationException(
+                $"No se pudo recuperar el turno {turno.IdTurno} actualizado.");
 
-        var actualizado = await GetByIdAsync(id);
+        await transaction.CommitAsync();
 
-        if(actualizado is not null)
-        {
-            await _notifier.NotificarTurnoActualizadoAsync(actualizado);
-        }
-
-        return actualizado;
+        var resultado = MapToDto(actualizado);
+        await _notifier.NotificarTurnoActualizadoAsync(resultado);
+        return resultado;
     }
+
+    /// <summary>
+    /// Impide que un agente tenga dos turnos activos (Llamado o EnAtencion) al mismo tiempo.
+    /// </summary>
+    private async Task ValidarAgenteSinTurnoActivoAsync(int funcionarioId, int turnoActualId)
+    {
+        if (funcionarioId <= 0) return;
+
+        var activo = await _repository.GetTurnoActivoPorFuncionarioAsync(funcionarioId, CaracasTime.Hoy);
+        if (activo is not null && activo.IdTurno != turnoActualId)
+        {
+            throw new ReglaNegocioException(
+                $"El agente ya tiene el turno {activo.Scodigo} en estado '{activo.Estado}'. " +
+                "Debe finalizarlo o marcarlo como no presentado antes de tomar otro.",
+                TipoErrorNegocio.Conflicto);
+        }
+    }
+
+    private static string NormalizarEstado(string? estado) =>
+        (estado ?? string.Empty).Replace("_", string.Empty).Trim().ToLowerInvariant();
 
     private static TurnoResponseDto MapToDto(Turno t) => new()
     {

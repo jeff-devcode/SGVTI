@@ -20,6 +20,37 @@ public interface ITurnoRepository : IRepository<Turno, int>
     /// </summary>
     Task<Turno?> GetTurnoActivoPorVisitanteAsync(int visitanteId, DateTime fecha, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Devuelve el turno que el funcionario tiene actualmente en Llamado o EnAtencion
+    /// para el día indicado, o null si no tiene ninguno.
+    /// </summary>
+    Task<Turno?> GetTurnoActivoPorFuncionarioAsync(int funcionarioId, DateTime fecha, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Devuelve el primer turno EnEspera de la sala, respetando prioridad y orden de llegada.
+    /// </summary>
+    Task<Turno?> GetSiguienteEnEsperaAsync(int salaId, DateTime fecha, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Intenta cambiar el estado de un turno solo si su estado actual está en
+    /// <paramref name="estadosEsperados"/>. Devuelve true si la actualización fue atómica y exitosa.
+    /// </summary>
+    Task<bool> TryCambiarEstadoAsync(
+        int id,
+        string[] estadosEsperados,
+        string nuevoEstado,
+        int? funcionarioId,
+        DateTime? fechaLlamado = null,
+        DateTime? fechaInicioAtencion = null,
+        DateTime? fechaFinalizado = null,
+        string? motivo = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Obtiene un turno con sus relaciones sin dejarlo rastreado por el contexto.
+    /// </summary>
+    Task<Turno?> GetByIdNoTrackingAsync(int id, CancellationToken cancellationToken = default);
+
     Task AddHistorialAsync(HistorialTurno historial, CancellationToken cancellationToken = default);
 }
 

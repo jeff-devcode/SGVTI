@@ -59,6 +59,9 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     // 2.c: Registro de contador de llamadas por idTurno (máximo 3) persistido localmente
     contadorLlamadas: Record<number, number> = {};
 
+    // Evita que un doble clic dispare dos reclamos del siguiente turno.
+    llamadaEnCurso = false;
+
     opcionesSalas: { label: string; value: string }[] = [
         { label: 'Todas las Salas', value: 'TODAS' }
     ];
@@ -243,9 +246,9 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     /**
      * 2.c: Lista ordenada estrictamente por llegada (FIFO) mediante dfechaCreadoEn asc
      */
-    get turnosPendientesFIFO(): PgTurnoResponseDto[] {
+    get turnosEnEsperaFIFO(): PgTurnoResponseDto[] {
         return this.turnosFiltradosPorSala
-            .filter(t => t.estado === 'EnEspera' || t.estado === 'Llamado')
+            .filter(t => t.estado === 'EnEspera')
             .sort((a, b) => {
                 const prioridadA = this.esPrioritario(a) ? 1 : 0;
                 const prioridadB = this.esPrioritario(b) ? 1 : 0;
@@ -264,6 +267,11 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
             });
     }
 
+    /** Alias de compatibilidad: la cola FIFO solo contiene turnos EnEspera. */
+    get turnosPendientesFIFO(): PgTurnoResponseDto[] {
+        return this.turnosEnEsperaFIFO;
+    }
+
     get etiquetaAccionFIFO(): string {
         const siguiente = this.turnosPendientesFIFO[0];
         if (siguiente && this.getLlamadas(siguiente.idTurno) >= 3) {
@@ -273,40 +281,30 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     }
 
     puedeLlamarTurno(turno: PgTurnoResponseDto): boolean {
-        if (this.hayOtroTurnoLlamadoEnSala(turno)) return false;
+        const miTurno = this.turnoActualAgente;
+        if (miTurno && miTurno.idTurno !== turno.idTurno) return false;
+
+        // Repetir el llamado del turno propio siempre está permitido.
+        if (miTurno && miTurno.idTurno === turno.idTurno) return true;
+
         if (!this.authService.isFuncionario() || this.esPrioritario(turno)) return true;
-        return this.turnosPendientesFIFO[0]?.idTurno === turno.idTurno;
+        return this.turnosEnEsperaFIFO[0]?.idTurno === turno.idTurno;
     }
 
     puedeIniciarAtencion(turno: PgTurnoResponseDto): boolean {
-        if (!this.authService.isFuncionario() || this.esPrioritario(turno)) return true;
-        return this.turnosPendientesFIFO[0]?.idTurno === turno.idTurno;
+        if (turno.estado !== 'Llamado') return false;
+        return this.puedeOperarTurno(turno);
     }
 
-    hayOtroTurnoLlamadoEnSala(turno?: PgTurnoResponseDto): boolean {
-        if (!turno) return false;
-        return this.turnosFiltradosPorSala.some(actual =>
-            actual.estado === 'Llamado' &&
-            actual.idTurno !== turno.idTurno &&
-            this.perteneceAMismaSala(actual, turno)
-        );
-    }
+    /**
+     * Admin/coordinador puede operar cualquier turno.
+     * Un funcionario solo puede operar el turno que él mismo llamó.
+     */
+    puedeOperarTurno(turno: PgTurnoResponseDto): boolean {
+        if (!this.authService.isFuncionario()) return true;
 
-    hayAtencionEnCursoEnSala(turno?: PgTurnoResponseDto): boolean {
-        if (!turno) return false;
-        return this.turnosFiltradosPorSala.some(actual =>
-            actual.estado === 'EnAtencion' &&
-            actual.idTurno !== turno.idTurno &&
-            this.perteneceAMismaSala(actual, turno)
-        );
-    }
-
-    private perteneceAMismaSala(a: PgTurnoResponseDto, b: PgTurnoResponseDto): boolean {
-        if (a.salaId != null && b.salaId != null) {
-            return Number(a.salaId) === Number(b.salaId);
-        }
-        return !!a.nombreSala && !!b.nombreSala &&
-            a.nombreSala.trim().toLocaleLowerCase('es') === b.nombreSala.trim().toLocaleLowerCase('es');
+        const miId = this.authService.idFuncionario();
+        return !!miId && Number(turno.funcionarioId) === Number(miId);
     }
 
     private esPrioritario(turno: PgTurnoResponseDto): boolean {
@@ -325,16 +323,28 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
         return this.turnosFiltradosPorSala.filter(t => t.estado === 'EnAtencion').length;
     }
 
-    get turnoActualSala(): PgTurnoResponseDto | null {
-        const enAtencion = this.turnosFiltradosPorSala
+    /**
+     * Turno activo del agente en sesión (no de toda la sala).
+     * Permite que varios agentes de la misma sala atiendan turnos a la vez.
+     */
+    get turnoActualAgente(): PgTurnoResponseDto | null {
+        const miId = this.authService.idFuncionario();
+        if (!miId) return null;
+
+        const activos = this.turnosFiltradosPorSala.filter(t =>
+            Number(t.funcionarioId) === Number(miId) &&
+            (t.estado === 'Llamado' || t.estado === 'EnAtencion')
+        );
+
+        const enAtencion = activos
             .filter(t => t.estado === 'EnAtencion')
             .sort((a, b) => this.fechaTurno(b.dfechaInicioAtencionEn) - this.fechaTurno(a.dfechaInicioAtencionEn));
         if (enAtencion.length) return enAtencion[0];
 
-        const llamado = this.turnosFiltradosPorSala
+        const llamados = activos
             .filter(t => t.estado === 'Llamado')
             .sort((a, b) => this.fechaTurno(b.dfechaLlamadoEn) - this.fechaTurno(a.dfechaLlamadoEn));
-        return llamado[0] || null;
+        return llamados[0] || null;
     }
 
     get colaEsperaFuncionario(): PgTurnoResponseDto[] {
@@ -397,8 +407,17 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      * 2.c: Llamar al siguiente visitante en estricto orden de llegada (FIFO)
      */
     llamarSiguienteFIFO(): void {
-        const pendientes = this.turnosPendientesFIFO;
-        if (pendientes.length === 0) {
+        if (this.turnoActualAgente) {
+            this.messageService.add({
+                severity: 'warn',
+                summary: 'Ya tienes un turno activo',
+                detail: 'Finaliza o marca como no presentado tu turno actual antes de llamar a otro.'
+            });
+            return;
+        }
+
+        const siguiente = this.turnosEnEsperaFIFO[0];
+        if (!siguiente) {
             this.messageService.add({
                 severity: 'info',
                 summary: 'Cola Vacía',
@@ -407,25 +426,61 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
             return;
         }
 
-        const siguiente = pendientes[0];
-        if (this.hayOtroTurnoLlamadoEnSala(siguiente)) {
+        const salaId = this.authService.assignedSalaId() ?? siguiente.salaId;
+        if (!salaId) {
             this.messageService.add({
                 severity: 'warn',
-                summary: 'Ya hay un turno llamado',
-                detail: 'Inicie la atención o marque como no presentado el turno llamado antes de llamar a otro.'
+                summary: 'Sala no asignada',
+                detail: 'No se pudo determinar la sala del turno a llamar.'
             });
             return;
         }
 
-        if (this.hayAtencionEnCursoEnSala(siguiente)) {
-            this.messageService.add({
-                severity: 'warn',
-                summary: 'Atención en curso',
-                detail: 'Finalice la atención actual antes de llamar a otro solicitante.'
-            });
-            return;
-        }
-        this.ejecutarLlamadoAutomatico(siguiente);
+        this.llamarSiguiente(Number(salaId));
+    }
+
+    /**
+     * Toma el siguiente turno en espera mediante el endpoint atómico.
+     * Varios agentes pueden pulsar a la vez y cada uno recibe un turno distinto.
+     */
+    private llamarSiguiente(salaId: number): void {
+        if (this.llamadaEnCurso) return;
+        this.llamadaEnCurso = true;
+
+        const funcionarioId = this.authService.idFuncionario() || 1;
+        const dto: PgTurnoCambioEstadoDto = {
+            funcionarioId,
+            detalle: null,
+            motivo: null
+        };
+
+        this.turnosService.llamarSiguiente(salaId, dto).subscribe({
+            next: (actualizado) => {
+                this.llamadaEnCurso = false;
+                if (actualizado.idTurno) {
+                    this.contadorLlamadas[actualizado.idTurno] =
+                        (this.contadorLlamadas[actualizado.idTurno] || 0) + 1;
+                    this.persistirContadores();
+                }
+
+                this.messageService.add({
+                    severity: 'success',
+                    summary: 'Llamado Registrado',
+                    detail: `Turno ${actualizado.scodigo} llamado a ${actualizado.nombreSala || 'la sala'}.`
+                });
+                this.cargarDatos();
+            },
+            error: (err) => {
+                this.llamadaEnCurso = false;
+                const detalle = getApiErrorMessage(err, 'No se pudo llamar al siguiente turno.');
+                this.messageService.add({
+                    severity: err?.status === 404 ? 'info' : 'error',
+                    summary: err?.status === 404 ? 'Cola Vacía' : 'Error en Llamado',
+                    detail: detalle
+                });
+                this.cargarDatos();
+            }
+        });
     }
 
     /**
@@ -437,20 +492,12 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     ejecutarLlamadoAutomatico(t: PgTurnoResponseDto): void {
         if (!t.idTurno) return;
 
-        if (this.hayOtroTurnoLlamadoEnSala(t)) {
+        const miTurno = this.turnoActualAgente;
+        if (miTurno && miTurno.idTurno !== t.idTurno) {
             this.messageService.add({
                 severity: 'warn',
-                summary: 'Ya hay un turno llamado',
-                detail: 'Inicie la atención o marque como no presentado el turno llamado antes de llamar a otro.'
-            });
-            return;
-        }
-
-        if (this.hayAtencionEnCursoEnSala(t)) {
-            this.messageService.add({
-                severity: 'warn',
-                summary: 'Atención en curso',
-                detail: 'Finalice la atención actual antes de llamar a otro solicitante.'
+                summary: 'Ya tienes un turno activo',
+                detail: 'Finaliza o marca como no presentado tu turno actual antes de llamar a otro.'
             });
             return;
         }
@@ -542,19 +589,11 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
             });
             return;
         }
-        if (this.hayAtencionEnCursoEnSala(t)) {
-            this.messageService.add({
-                severity: 'warn',
-                summary: 'Atención en curso',
-                detail: 'Finalice la atención actual antes de iniciar otra atención.'
-            });
-            return;
-        }
         if (!this.puedeIniciarAtencion(t)) {
             this.messageService.add({
                 severity: 'warn',
-                summary: 'Orden de llegada',
-                detail: 'Debe atender primero al visitante que llegó antes en su sala.'
+                summary: 'Turno de otro agente',
+                detail: 'Solo el agente que llamó este turno puede iniciar su atención.'
             });
             return;
         }
@@ -589,6 +628,14 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      */
     finalizarAtencion(t: PgTurnoResponseDto): void {
         if (!t.idTurno) return;
+        if (!this.puedeOperarTurno(t)) {
+            this.messageService.add({
+                severity: 'warn',
+                summary: 'Turno de otro agente',
+                detail: 'Solo el agente asignado puede finalizar este turno.'
+            });
+            return;
+        }
         const funcionarioId = this.authService.idFuncionario() || 1;
 
         this.confirmationService.confirm({
@@ -632,6 +679,14 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      */
     marcarNoPresentado(t: PgTurnoResponseDto): void {
         if (!t.idTurno) return;
+        if (!this.puedeOperarTurno(t)) {
+            this.messageService.add({
+                severity: 'warn',
+                summary: 'Turno de otro agente',
+                detail: 'Solo el agente asignado puede marcar este turno como no presentado.'
+            });
+            return;
+        }
         const funcionarioId = this.authService.idFuncionario() || 1;
 
         this.confirmationService.confirm({

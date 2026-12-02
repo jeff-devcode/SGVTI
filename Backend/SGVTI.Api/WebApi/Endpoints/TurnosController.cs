@@ -68,6 +68,19 @@ public class TurnosController : ControllerBase
         return result is null ? NotFound() : Ok(result);
     }
 
+    /// <summary>
+    /// Toma y llama atómicamente el siguiente turno en espera de la sala.
+    /// Si otro agente se adelanta, reintenta con el siguiente de la cola.
+    /// </summary>
+    [HttpPost("llamar-siguiente")]
+    public async Task<ActionResult<TurnoResponseDto>> LlamarSiguiente(
+        [FromQuery] int salaId,
+        [FromBody] TurnoCambioEstadoDto dto)
+    {
+        var result = await _service.LlamarSiguienteAsync(salaId, dto);
+        return Ok(result);
+    }
+
     [HttpPut("{id:int}/iniciar-atencion")]
     public async Task<ActionResult<TurnoResponseDto>> IniciarAtencion(int id, [FromBody] TurnoCambioEstadoDto dto)
     {

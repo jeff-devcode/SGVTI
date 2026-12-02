@@ -124,6 +124,23 @@ export class TurnosService {
         return this.cambiarEstado(id, 'llamar', dto);
     }
 
+    /**
+     * POST /Turnos/llamar-siguiente?salaId=
+     * Toma y llama atómicamente el siguiente turno en espera de la sala.
+     */
+    llamarSiguiente(salaId: number, dto: PgTurnoCambioEstadoDto): Observable<PgTurnoResponseDto> {
+        const params = new HttpParams().set('salaId', salaId.toString());
+        return this.http.post<PgTurnoResponseDto>(
+            `${this.baseUrl}/Turnos/llamar-siguiente`,
+            dto,
+            { params }
+        ).pipe(
+            tap(actualizado => {
+                this.turnos.update(list => list.map(t => (t.idTurno === actualizado.idTurno ? actualizado : t)));
+            })
+        );
+    }
+
     iniciarAtencion(id: number, dto: PgTurnoCambioEstadoDto): Observable<PgTurnoResponseDto> {
         return this.cambiarEstado(id, 'iniciar-atencion', dto);
     }
