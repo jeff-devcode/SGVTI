@@ -440,7 +440,7 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
 
             const utterance = new SpeechSynthesisUtterance(mensaje);
             utterance.lang = 'es-ES';
-            utterance.rate = 0.80;
+            utterance.rate = 0.75;
             if (reemplazarAnuncioActual) window.speechSynthesis.cancel();
             window.speechSynthesis.speak(utterance);
         }
