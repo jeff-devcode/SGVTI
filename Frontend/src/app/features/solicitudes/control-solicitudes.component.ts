@@ -509,7 +509,6 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
             next: (actualizado) => {
                 this.contadorLlamadas[t.idTurno!] = numeroLlamado;
                 this.persistirContadores();
-                this.anunciarLlamado(actualizado, t);
                 this.messageService.add({
                     severity: 'success',
                     summary: `Llamado Registrado (${numeroLlamado}/3)`,
@@ -528,23 +527,6 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
                 });
             }
         });
-    }
-
-    private anunciarLlamado(turno: PgTurnoResponseDto, turnoOriginal: PgTurnoResponseDto): void {
-        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-
-        const codigo = turno.scodigo || turnoOriginal.scodigo;
-        if (!codigo) return;
-
-        const nombre = turno.nombreVisitante || turnoOriginal.nombreVisitante || 'visitante';
-        const sala = turno.nombreSala || turnoOriginal.nombreSala || 'su sala de atención';
-        const mensaje = `Llamando al número ${codigo}. ${nombre}. Por favor, diríjase a ${sala}.`;
-        const anuncio = new SpeechSynthesisUtterance(mensaje);
-        anuncio.lang = 'es-ES';
-        anuncio.rate = 0.92;
-
-        window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(anuncio);
     }
 
     /**

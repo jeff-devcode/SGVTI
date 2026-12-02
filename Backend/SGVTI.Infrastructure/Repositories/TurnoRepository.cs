@@ -78,6 +78,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
         return await _dbSet.AsNoTracking()
             .Include(t => t.Sala)
             .Include(t => t.Funcionario)
+            .Include(t => t.Visita).ThenInclude(v => v.Visitante)
             .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
             .Where(t => t.Estado == "Llamado" || t.Estado == "LLAMADO" ||
                 t.Estado == "EnAtencion" || t.Estado == "EN_ATENCION")

@@ -91,6 +91,7 @@ public sealed class TurnoNotifier : ITurnoNotifier
         Estado = t.Estado,
         Sprioridad = t.Sprioridad,
         NombreVisitante = t.NombreVisitante,
+        DocumentoVisitante = t.DocumentoVisitante,
         DfechaCreadoEn = t.DfechaCreadoEn,
         DfechaLlamadoEn = t.DfechaLlamadoEn
     };

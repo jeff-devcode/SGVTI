@@ -252,16 +252,19 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         for (const grupo of this.salasMonitor) {
             const turno = grupo.turnoActual;
 
-            if (this.normalizarEstado(turno?.estado) !== 'llamado' || !turno?.scodigo) {
+            if (this.normalizarEstado(turno?.estado) !== 'llamado' ||
+                (!turno?.documentoVisitante && !turno?.scodigo)) {
                 continue;
             }
 
             const claveSala = this.normalizarNombreSala(grupo.nombreSala);
             salasConLlamado.add(claveSala);
 
-            if (this.ultimoCodigoAnunciadoPorSala[claveSala] !== turno.scodigo) {
+            const claveTurno = `${turno.documentoVisitante || turno.scodigo}|${turno.dfechaLlamadoEn || ''}`;
+
+            if (this.ultimoCodigoAnunciadoPorSala[claveSala] !== claveTurno) {
                 this.anunciarVoz(turno, false);
-                this.ultimoCodigoAnunciadoPorSala[claveSala] = turno.scodigo;
+                this.ultimoCodigoAnunciadoPorSala[claveSala] = claveTurno;
             }
         }
 
@@ -428,14 +431,16 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
     }
 
     anunciarVoz(turno: PgTurnoPublicoDto, reemplazarAnuncioActual: boolean = true): void {
-        if ('speechSynthesis' in window && turno.scodigo) {
+        const identificacion = turno.documentoVisitante || turno.scodigo;
+
+        if ('speechSynthesis' in window && identificacion) {
             const sala = turno.nombreSala || 'su sala de atención';
             const nombre = turno.nombreVisitante ? `${turno.nombreVisitante}.` : '';
-            const mensaje = `Turno ${turno.scodigo}. ${nombre} Por favor dirigirse a ${sala}.`;
+            const mensaje = `Cédula ${identificacion}. ${nombre} Por favor dirigirse a ${sala}.`;
 
             const utterance = new SpeechSynthesisUtterance(mensaje);
             utterance.lang = 'es-ES';
-            utterance.rate = 0.92;
+            utterance.rate = 0.80;
             if (reemplazarAnuncioActual) window.speechSynthesis.cancel();
             window.speechSynthesis.speak(utterance);
         }

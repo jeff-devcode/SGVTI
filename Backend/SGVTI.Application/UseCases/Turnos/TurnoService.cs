@@ -71,6 +71,7 @@ public class TurnoService : ITurnoService
             Estado = t.Estado,
             Sprioridad = t.Sprioridad,
             NombreVisitante = t.Visita?.Visitante?.NombreCompleto ?? string.Empty,
+            DocumentoVisitante = t.Visita?.Visitante?.Documento ?? string.Empty,
             DfechaCreadoEn = t.DfechaCreadoEn,
             DfechaLlamadoEn = t.DfechaLlamadoEn
         });

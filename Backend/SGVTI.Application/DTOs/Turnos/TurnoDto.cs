@@ -47,6 +47,7 @@ public class TurnoPublicoDto
     public string? Estado { get; set; }
     public string Sprioridad { get; set; } = string.Empty;
     public string NombreVisitante { get; set; } = string.Empty;
+    public string DocumentoVisitante { get; set; } = string.Empty;
     public DateTime DfechaCreadoEn { get; set; }
     public DateTime DfechaLlamadoEn { get; set; }
 }
