@@ -8,7 +8,7 @@ namespace SGVTI.Application.UseCases.Turnos;
 
 public interface ITurnoService
 {
-    Task<IEnumerable<TurnoResponseDto>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado);
+    Task<IEnumerable<TurnoResponseDto>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado, int? funcionarioId = null);
     Task<IEnumerable<TurnoResponseDto>> GetColaEsperaAsync(int? salaId);
     Task<IEnumerable<TurnoPublicoDto>> GetPantallaPublicaAsync(int limite = 20);
     Task<ResumenDiarioDto> GetResumenDiarioAsync(DateTime? fecha);
@@ -20,6 +20,7 @@ public interface ITurnoService
     Task<TurnoResponseDto?> FinalizarAtencionAsync(int id, TurnoCambioEstadoDto dto);
     Task<TurnoResponseDto?> MarcarNoPresentadoAsync(int id, TurnoCambioEstadoDto dto);
     Task<TurnoResponseDto?> CancelarTurnoAsync(int id, TurnoCambioEstadoDto dto);
+    Task<TurnoResponseDto?> ReasignarTurnoAsync(int id, TurnoReasignarDto dto);
 }
 
 public class TurnoService : ITurnoService
@@ -32,29 +33,35 @@ public class TurnoService : ITurnoService
     private readonly ITurnoRepository _repository;
     private readonly ISalaRepository _salas;
     private readonly IVisitaRepository _visitas;
+    private readonly IFuncionarioRepository _funcionarios;
     private readonly ITurnoNotifier _notifier;
     private readonly IClock _clock;
     private readonly ITransactionManager _transactionManager;
+    private readonly ICurrentUserService _currentUser;
 
     public TurnoService(
         ITurnoRepository repository,
         ISalaRepository salas,
         IVisitaRepository visitas,
+        IFuncionarioRepository funcionarios,
         ITurnoNotifier notifier,
         IClock clock,
-        ITransactionManager transactionManager)
+        ITransactionManager transactionManager,
+        ICurrentUserService currentUser)
     {
         _repository = repository;
         _salas = salas;
         _visitas = visitas;
+        _funcionarios = funcionarios;
         _notifier = notifier;
         _clock = clock;
         _transactionManager = transactionManager;
+        _currentUser = currentUser;
     }
 
-    public async Task<IEnumerable<TurnoResponseDto>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado)
+    public async Task<IEnumerable<TurnoResponseDto>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado, int? funcionarioId = null)
     {
-        var turnos = await _repository.GetTurnosDiaAsync(fecha, salaId, estado);
+        var turnos = await _repository.GetTurnosDiaAsync(fecha, salaId, estado, funcionarioId);
         return turnos.Select(MapToDto);
     }
 
@@ -362,6 +369,109 @@ public class TurnoService : ITurnoService
     }
 
     /// <summary>
+    /// Reasigna un turno llamado a otro agente. Solo el administrador puede hacerlo.
+    /// Se permite entre salas; el agente destino debe estar activo y sin otro turno activo.
+    /// </summary>
+    public async Task<TurnoResponseDto?> ReasignarTurnoAsync(int id, TurnoReasignarDto dto)
+    {
+        if (!_currentUser.IsAdmin)
+        {
+            throw new ReglaNegocioException(
+                "Solo un administrador puede reasignar turnos.",
+                TipoErrorNegocio.NoAutorizado);
+        }
+
+        if (dto.FuncionarioId <= 0)
+        {
+            throw new ReglaNegocioException(
+                "Debe indicar el funcionario al que se reasignará el turno.",
+                TipoErrorNegocio.Validacion);
+        }
+
+        var turno = await _repository.GetByIdNoTrackingAsync(id);
+        if (turno is null) return null;
+
+        if (NormalizarEstado(turno.Estado) != "llamado")
+        {
+            throw new ReglaNegocioException(
+                $"El turno {turno.Scodigo} no está en estado Llamado; no puede reasignarse.",
+                TipoErrorNegocio.Conflicto);
+        }
+
+        if (turno.FuncionarioId == dto.FuncionarioId)
+        {
+            throw new ReglaNegocioException(
+                $"El turno {turno.Scodigo} ya está asignado a ese funcionario.",
+                TipoErrorNegocio.Validacion);
+        }
+
+        var agente = await _funcionarios.GetByIdWithDetailsAsync(dto.FuncionarioId)
+            ?? throw new ReglaNegocioException(
+                $"El funcionario {dto.FuncionarioId} no existe.",
+                TipoErrorNegocio.Validacion);
+
+        var esFuncionario = agente.RolId == 3 ||
+            string.Equals(agente.Rol?.Sdescripcion, "Funcionario", StringComparison.OrdinalIgnoreCase);
+
+        if (!esFuncionario || !agente.Benabled)
+        {
+            throw new ReglaNegocioException(
+                "El turno solo puede reasignarse a un funcionario activo.",
+                TipoErrorNegocio.Validacion);
+        }
+
+        var activo = await _repository.GetTurnoActivoPorFuncionarioAsync(agente.IdFuncionario, CaracasTime.Hoy);
+        if (activo is not null && activo.IdTurno != id)
+        {
+            throw new ReglaNegocioException(
+                $"El funcionario {agente.NombreCompleto} ya tiene el turno {activo.Scodigo} en estado '{activo.Estado}'. " +
+                "Debe finalizarlo o marcarlo como no presentado antes de recibir otro.",
+                TipoErrorNegocio.Conflicto);
+        }
+
+        await using var transaction = await _transactionManager.BeginTransactionAsync();
+
+        var cambiado = await _repository.TryReasignarFuncionarioAsync(
+            id,
+            EstadosLlamado,
+            agente.IdFuncionario);
+
+        if (!cambiado)
+        {
+            throw new ReglaNegocioException(
+                $"El turno {turno.Scodigo} fue actualizado por otro usuario. Actualice la cola e intente nuevamente.",
+                TipoErrorNegocio.Conflicto);
+        }
+
+        var ahora = _clock.UtcNow;
+        var historial = new HistorialTurno
+        {
+            TurnoId = turno.IdTurno,
+            FuncionarioId = agente.IdFuncionario,
+            Saccion = "REASIGNADO",
+            SestadoAnterior = turno.Estado ?? string.Empty,
+            SestadoNuevo = turno.Estado ?? "Llamado",
+            Sdetalle = string.IsNullOrWhiteSpace(dto.Detalle)
+                ? $"Turno {turno.Scodigo} reasignado a {agente.NombreCompleto}"
+                : dto.Detalle!,
+            DfechaEvento = ahora
+        };
+
+        await _repository.AddHistorialAsync(historial);
+        await _repository.SaveChangesAsync();
+
+        var actualizado = await _repository.GetByIdNoTrackingAsync(turno.IdTurno)
+            ?? throw new InvalidOperationException(
+                $"No se pudo recuperar el turno {turno.IdTurno} reasignado.");
+
+        await transaction.CommitAsync();
+
+        var resultado = MapToDto(actualizado);
+        await _notifier.NotificarTurnoActualizadoAsync(resultado);
+        return resultado;
+    }
+
+    /// <summary>
     /// Aplica un cambio de estado de forma atómica y registra el historial en la misma transacción.
     /// Lanza <see cref="ReglaNegocioException"/> de tipo Conflicto si otro agente ya cambió el turno.
     /// </summary>
@@ -430,6 +540,10 @@ public class TurnoService : ITurnoService
     private async Task ValidarAgenteSinTurnoActivoAsync(int funcionarioId, int turnoActualId)
     {
         if (funcionarioId <= 0) return;
+
+        // El administrador puede supervisar varios turnos a la vez. Si llama
+        // para sí mismo, no se le aplica la regla de un único turno activo.
+        if (_currentUser.IsAdmin && _currentUser.IdFuncionario == funcionarioId) return;
 
         var activo = await _repository.GetTurnoActivoPorFuncionarioAsync(funcionarioId, CaracasTime.Hoy);
         if (activo is not null && activo.IdTurno != turnoActualId)

@@ -11,6 +11,11 @@ public interface ICurrentUserService
     int Cedula { get; }
 
     /// <summary>
+    /// Identificador del funcionario autenticado, o null si no hay sesión activa.
+    /// </summary>
+    int? IdFuncionario { get; }
+
+    /// <summary>
     /// Indica si la petición actual proviene de un usuario autenticado.
     /// </summary>
     bool IsAuthenticated { get; }

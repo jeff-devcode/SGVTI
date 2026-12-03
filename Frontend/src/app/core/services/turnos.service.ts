@@ -37,15 +37,20 @@ export class TurnosService {
     constructor(private http: HttpClient) {}
 
     /**
-     * GET /Turnos?fecha=&salaId=&estado=
+     * GET /Turnos?fecha=&salaId=&estado=&funcionarioId=
+     * Si se envían salaId y funcionarioId, el backend devuelve los turnos de
+     * la sala más los reasignados a ese funcionario desde otras salas.
      */
-    listar(fecha?: string, salaId?: number | string, estado?: string): Observable<PgTurnoResponseDto[]> {
+    listar(fecha?: string, salaId?: number | string, estado?: string, funcionarioId?: number | string): Observable<PgTurnoResponseDto[]> {
         let params = new HttpParams();
         if (fecha) params = params.set('fecha', fecha);
         if (salaId !== undefined && salaId !== null && salaId !== '' && salaId !== 'TODAS') {
             params = params.set('salaId', salaId.toString());
         }
         if (estado && estado !== 'TODOS') params = params.set('estado', estado);
+        if (funcionarioId !== undefined && funcionarioId !== null && funcionarioId !== '') {
+            params = params.set('funcionarioId', funcionarioId.toString());
+        }
 
         this.loading.set(true);
         return this.http.get<PgTurnoResponseDto[]>(`${this.baseUrl}/Turnos`, { params }).pipe(
@@ -151,6 +156,21 @@ export class TurnosService {
 
     marcarNoPresentado(id: number, dto: PgTurnoCambioEstadoDto): Observable<PgTurnoResponseDto> {
         return this.cambiarEstado(id, 'no-presentado', dto);
+    }
+
+    /**
+     * PUT /Turnos/{id}/reasignar
+     * Solo administradores. Permite entregar un turno llamado a otro agente.
+     */
+    reasignar(id: number, funcionarioId: number, detalle?: string | null): Observable<PgTurnoResponseDto> {
+        return this.http.put<PgTurnoResponseDto>(`${this.baseUrl}/Turnos/${id}/reasignar`, {
+            funcionarioId,
+            detalle: detalle ?? null
+        }).pipe(
+            tap(actualizado => {
+                this.turnos.update(list => list.map(t => (t.idTurno === id ? actualizado : t)));
+            })
+        );
     }
 
     cancelar(id: number, dto: PgTurnoCambioEstadoDto): Observable<PgTurnoResponseDto> {

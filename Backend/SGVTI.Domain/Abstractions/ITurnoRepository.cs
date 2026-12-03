@@ -7,7 +7,7 @@ namespace SGVTI.Domain.Abstractions;
 /// </summary>
 public interface ITurnoRepository : IRepository<Turno, int>
 {
-    Task<IEnumerable<Turno>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado, CancellationToken cancellationToken = default);
+    Task<IEnumerable<Turno>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado, int? funcionarioId = null, CancellationToken cancellationToken = default);
     Task<IEnumerable<Turno>> GetColaEsperaAsync(int? salaId, CancellationToken cancellationToken = default);
     Task<IEnumerable<Turno>> GetPantallaPublicaAsync(int limite = 20, CancellationToken cancellationToken = default);
     Task<(int Total, int EnEspera, int Llamados, int Atendidos, int EnAtencion, int NoPresentados, Dictionary<string, int> PorSala)> GetResumenDiarioAsync(DateTime? fecha, CancellationToken cancellationToken = default);
@@ -44,6 +44,16 @@ public interface ITurnoRepository : IRepository<Turno, int>
         DateTime? fechaInicioAtencion = null,
         DateTime? fechaFinalizado = null,
         string? motivo = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reasigna el funcionario de un turno solo si su estado actual está en
+    /// <paramref name="estadosEsperados"/>. Devuelve true si la actualización fue atómica y exitosa.
+    /// </summary>
+    Task<bool> TryReasignarFuncionarioAsync(
+        int id,
+        string[] estadosEsperados,
+        int funcionarioId,
         CancellationToken cancellationToken = default);
 
     /// <summary>

@@ -20,9 +20,10 @@ public class TurnosController : ControllerBase
     public async Task<ActionResult<IEnumerable<TurnoResponseDto>>> GetTurnosDia(
         [FromQuery] DateTime? fecha,
         [FromQuery] int? salaId,
-        [FromQuery] string? estado)
+        [FromQuery] string? estado,
+        [FromQuery] int? funcionarioId)
     {
-        var result = await _service.GetTurnosDiaAsync(fecha, salaId, estado);
+        var result = await _service.GetTurnosDiaAsync(fecha, salaId, estado, funcionarioId);
         return Ok(result);
     }
 
@@ -106,6 +107,16 @@ public class TurnosController : ControllerBase
     public async Task<ActionResult<TurnoResponseDto>> Cancelar(int id, [FromBody] TurnoCambioEstadoDto dto)
     {
         var result = await _service.CancelarTurnoAsync(id, dto);
+        return result is null ? NotFound() : Ok(result);
+    }
+
+    /// <summary>
+    /// Reasigna un turno llamado a otro agente. Solo administradores.
+    /// </summary>
+    [HttpPut("{id:int}/reasignar")]
+    public async Task<ActionResult<TurnoResponseDto>> Reasignar(int id, [FromBody] TurnoReasignarDto dto)
+    {
+        var result = await _service.ReasignarTurnoAsync(id, dto);
         return result is null ? NotFound() : Ok(result);
     }
 }

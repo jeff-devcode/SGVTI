@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { crearServidor } = require('./server');
 
-const APP_ID = 've.gob.minpptrassi.srcvi';
+const APP_ID = 've.gob.mpppst.srcvi';
 // Puerto fijo: el origen (y por tanto el localStorage con la sesión) se conserva entre ejecuciones.
 const PUERTO = Number(process.env.SGVTI_DESKTOP_PORT) || 45872;
 const ORIGEN = `http://127.0.0.1:${PUERTO}`;

@@ -144,12 +144,27 @@
     eyebrow="Atención & Solicitudes"
     [title]="tituloPagina"
     [subtitle]="subtituloPagina">
+    <div *ngIf="!authService.isFuncionario() && permissionService.can('call_turno') && opcionesAgentes.length" class="flex items-center gap-2">
+        <span class="text-xs font-semibold text-muted-color">Asignar a:</span>
+        <p-select
+            [options]="opcionesAgentes"
+            [(ngModel)]="agenteDestinoId"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Yo (supervisión)"
+            [showClear]="true"
+            [filter]="true"
+            filterBy="label"
+            styleClass="w-64 text-xs"
+            appendTo="body" />
+    </div>
+
     <p-button
         *ngIf="permissionService.can('call_turno')"
         [label]="etiquetaAccionFIFO"
         icon="pi pi-volume-up"
         severity="primary"
-        [disabled]="turnosEnEsperaFIFO.length === 0 || !!turnoActualAgente || llamadaEnCurso"
+        [disabled]="turnosEnEsperaFIFO.length === 0 || llamadaEnCurso"
         (onClick)="llamarSiguienteFIFO()"
         [pTooltip]="turnosEnEsperaFIFO.length === 0 ? 'No hay turnos en espera en la sala.' : 'Llama automáticamente al primer visitante en orden de llegada (FIFO)'"
         tooltipPosition="bottom" />
@@ -333,6 +348,9 @@
                     <div *ngIf="t.sprioridad === 'Prioritario'" class="text-[10px] uppercase font-bold text-amber-600 dark:text-amber-400 mt-0.5">
                         Prioritario
                     </div>
+                    <div *ngIf="authService.isFuncionario() && esTurnoDeOtraSala(t)" class="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 mt-0.5">
+                        {{ t.nombreSala || ('Sala ' + t.salaId) }}
+                    </div>
                 </td>
 
                 <!-- La información personal solo se muestra fuera de la vista del Funcionario. -->
@@ -437,6 +455,29 @@
                             (onClick)="marcarNoPresentado(t)" 
                             pTooltip="Marcar No Presentado" 
                             tooltipPosition="top" />
+
+                        <!-- Reasignar: solo administrador, turnos llamados -->
+                        <div *ngIf="!authService.isFuncionario() && permissionService.can('call_turno') && opcionesAgentes.length && t.estado === 'Llamado'" class="flex items-center gap-1">
+                            <p-select
+                                [options]="opcionesAgentes"
+                                [(ngModel)]="agenteAsignado[t.idTurno || 0]"
+                                optionLabel="label"
+                                optionValue="value"
+                                placeholder="Agente"
+                                [filter]="true"
+                                filterBy="label"
+                                styleClass="w-44 text-xs"
+                                appendTo="body" />
+                            <p-button
+                                icon="pi pi-user-edit"
+                                severity="secondary"
+                                size="small"
+                                [outlined]="true"
+                                [disabled]="!agenteAsignado[t.idTurno || 0] || agenteAsignado[t.idTurno || 0] === t.funcionarioId"
+                                (onClick)="reasignarTurno(t)"
+                                pTooltip="Reasignar a otro agente"
+                                tooltipPosition="top" />
+                        </div>
 
                         <!-- Ver Comprobante -->
                         <!-- <p-button 

@@ -37,6 +37,12 @@ public class TurnoCambioEstadoDto
     public string? Motivo { get; set; }
 }
 
+public class TurnoReasignarDto
+{
+    public int FuncionarioId { get; set; }
+    public string? Detalle { get; set; }
+}
+
 public class TurnoPublicoDto
 {
     public int IdTurno { get; set; }

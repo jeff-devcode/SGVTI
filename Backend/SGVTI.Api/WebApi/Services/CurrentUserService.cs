@@ -32,6 +32,27 @@ public class CurrentUserService : ICurrentUserService
         ?? _httpContextAccessor.HttpContext?.User?.FindFirst("rol")?.Value;
 
     /// <summary>
+    /// Retorna el idFuncionario del usuario autenticado, o null si no hay sesión activa.
+    /// El token JWT guarda ese identificador en el claim "sub" (mapeado a NameIdentifier).
+    /// </summary>
+    public int? IdFuncionario
+    {
+        get
+        {
+            var user = _httpContextAccessor.HttpContext?.User;
+            if (user == null || user.Identity?.IsAuthenticated != true)
+            {
+                return null;
+            }
+
+            var claim = user.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? user.FindFirst("sub")?.Value;
+
+            return int.TryParse(claim, out var id) && id > 0 ? id : null;
+        }
+    }
+
+    /// <summary>
     /// Determina si el usuario autenticado posee el rol de Administrador.
     /// Valida contra los nombres usuales de rol y rol_id == 1 de forma insensible a mayúsculas/minúsculas.
     /// </summary>

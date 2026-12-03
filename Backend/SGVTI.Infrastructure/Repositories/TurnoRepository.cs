@@ -35,7 +35,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
     {
     }
 
-    public async Task<IEnumerable<Turno>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado, CancellationToken cancellationToken = default)
+    public async Task<IEnumerable<Turno>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado, int? funcionarioId = null, CancellationToken cancellationToken = default)
     {
         var dia = (fecha ?? CaracasTime.Hoy).Date;
         var inicioDia = dia;
@@ -47,8 +47,20 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .Include(t => t.Visita).ThenInclude(v => v.Visitante)
             .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia);
 
-        if (salaId.HasValue)
+        // El funcionario necesita ver los turnos de su sala y, además, los que
+        // le fueron reasignados desde otra sala.
+        if (salaId.HasValue && funcionarioId.HasValue)
+        {
+            query = query.Where(t => t.SalaId == salaId.Value || t.FuncionarioId == funcionarioId.Value);
+        }
+        else if (salaId.HasValue)
+        {
             query = query.Where(t => t.SalaId == salaId.Value);
+        }
+        else if (funcionarioId.HasValue)
+        {
+            query = query.Where(t => t.FuncionarioId == funcionarioId.Value);
+        }
 
         if (!string.IsNullOrWhiteSpace(estado))
             query = query.Where(t => t.Estado == estado);
@@ -215,6 +227,26 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
                 .SetProperty(t => t.DfechaInicioAtencionEn, t => fechaInicioAtencion ?? t.DfechaInicioAtencionEn)
                 .SetProperty(t => t.DfechaFinalizadoEn, t => fechaFinalizado ?? t.DfechaFinalizadoEn)
                 .SetProperty(t => t.SmotivoCammbio, t => motivo ?? t.SmotivoCammbio)
+                .SetProperty(t => t.DfechaActualizacion, ahora),
+                cancellationToken);
+
+        return afectados == 1;
+    }
+
+    public async Task<bool> TryReasignarFuncionarioAsync(
+        int id,
+        string[] estadosEsperados,
+        int funcionarioId,
+        CancellationToken cancellationToken = default)
+    {
+        var ahora = DateTime.UtcNow;
+
+        var afectados = await _dbSet
+            .Where(t => t.IdTurno == id &&
+                        t.Estado != null &&
+                        estadosEsperados.Contains(t.Estado))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.FuncionarioId, funcionarioId)
                 .SetProperty(t => t.DfechaActualizacion, ahora),
                 cancellationToken);
 
