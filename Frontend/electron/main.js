@@ -11,6 +11,7 @@ const KIOSCO = process.argv.includes('--kiosk') || process.argv.includes('--kios
 const RUTA_WEB = path.join(__dirname, '..', 'dist', 'sakai-ng', 'browser');
 const INDEX = path.join(RUTA_WEB, 'index.html');
 const ICONO = path.join(__dirname, '..', 'build', 'icon.png');
+const PERMISOS_PERMITIDOS = new Set(['fullscreen', 'automatic-fullscreen']);
 
 let ventana = null;
 let servidor = null;
@@ -21,6 +22,23 @@ function esNavegacionInterna(url) {
         return new URL(url).origin === ORIGEN;
     } catch {
         return false;
+    }
+}
+
+function estadoPantallaCompleta() {
+    if (!ventana || ventana.isDestroyed()) {
+        return { pantallaCompleta: false, kiosco: false };
+    }
+
+    return {
+        pantallaCompleta: ventana.isFullScreen() || ventana.isKiosk(),
+        kiosco: ventana.isKiosk()
+    };
+}
+
+function notificarPantallaCompleta() {
+    if (ventana && !ventana.isDestroyed()) {
+        ventana.webContents.send('ventana:pantalla-completa-cambiada', estadoPantallaCompleta());
     }
 }
 
@@ -44,6 +62,11 @@ async function crearVentana() {
     });
 
     ventana.once('ready-to-show', () => ventana.show());
+
+    // Mantiene sincronizado el botón del monitor cuando la ventana cambia de estado
+    // (por ejemplo, con F11 o al salir del modo kiosco).
+    ventana.on('enter-full-screen', notificarPantallaCompleta);
+    ventana.on('leave-full-screen', notificarPantallaCompleta);
 
     // Los enlaces externos se abren en el navegador del sistema, nunca dentro de la app.
     ventana.webContents.setWindowOpenHandler(({ url }) => {
@@ -84,7 +107,11 @@ async function iniciar() {
     }
 
     // La aplicación no necesita cámara, micrófono, notificaciones ni geolocalización.
-    session.defaultSession.setPermissionRequestHandler((_webContents, _permiso, callback) => callback(false));
+    // Solo se permite pantalla completa al contenido servido por la propia app.
+    session.defaultSession.setPermissionRequestHandler((webContents, permiso, callback, details) => {
+        const url = (details && details.requestingUrl) || (webContents && webContents.getURL()) || '';
+        callback(PERMISOS_PERMITIDOS.has(permiso) && esNavegacionInterna(url));
+    });
 
     if (KIOSCO) {
         bloqueoEnergia = powerSaveBlocker.start('prevent-display-sleep');
@@ -155,6 +182,26 @@ ipcMain.handle('acceso:guardar', async (_evento, credenciales) => {
 
 ipcMain.handle('acceso:eliminar', async () => {
     await fs.promises.rm(rutaAccesoRecordadas(), { force: true });
+});
+
+ipcMain.handle('ventana:estado-pantalla-completa', () => estadoPantallaCompleta());
+
+ipcMain.handle('ventana:alternar-pantalla-completa', () => {
+    if (!ventana || ventana.isDestroyed()) {
+        return { pantallaCompleta: false, kiosco: false };
+    }
+
+    if (ventana.isKiosk()) {
+        // En modo kiosco la API web de Fullscreen no puede salir del kiosco:
+        // se desactiva el kiosco y se vuelve a una ventana normal.
+        ventana.setKiosk(false);
+        ventana.setFullScreen(false);
+    } else {
+        ventana.setFullScreen(!ventana.isFullScreen());
+    }
+
+    notificarPantallaCompleta();
+    return estadoPantallaCompleta();
 });
 
 if (!app.requestSingleInstanceLock()) {

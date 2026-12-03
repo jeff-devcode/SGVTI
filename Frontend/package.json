@@ -1,8 +1,8 @@
 {
     "name": "sgvti-frontend",
-    "version": "20.0.0",
+    "version": "20.0.2",
     "description": "SRCVI - Control de Solicitudes y Turnos",
-    "author": "Minpptrassi",
+    "author": "MPPPST",
     "main": "electron/main.js",
     "scripts": {
         "ng": "ng",
@@ -11,7 +11,8 @@
         "watch": "ng build --watch --configuration development",
         "desktop:dev": "ng build && electron .",
         "desktop:kiosk": "ng build && electron . --kiosk",
-        "desktop:build": "ng build && node scripts/patch-electron-builder-nsis.js && electron-builder --win",
+        "version:bump": "npm version patch --no-git-tag-version",
+        "desktop:build": "npm run version:bump && ng build && node scripts/patch-electron-builder-nsis.js && electron-builder --win",
         "format": "prettier --write \"**/*.{js,mjs,ts,mts,d.ts,html}\" --cache",
         "format:check": "prettier --check \"**/*.{js,mjs,ts,mts,d.ts,html}\"",
         "test": "ng test"
@@ -56,7 +57,7 @@
         "typescript": "~5.8.3"
     },
     "build": {
-        "appId": "ve.gob.minpptrassi.srcvi",
+        "appId": "ve.gob.mpppst.srcvi",
         "productName": "SRCVI",
         "directories": {
             "output": "release",

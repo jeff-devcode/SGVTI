@@ -32,6 +32,8 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
     horaActual: string = '';
     fechaActual: string = '';
     readonly pantallaCompleta = signal(false);
+    private readonly esEscritorio = typeof window !== 'undefined' && !!window.sgvtiDesktop?.esEscritorio;
+    private pantallaCompletaSub?: () => void;
     
     // Turnos de pantalla pública (Llamado / EnAtencion)
     turnosPublicos: PgTurnoPublicoDto[] = [];
@@ -67,6 +69,16 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
                 this.programarRecarga(true))
         );
 
+        if (this.esEscritorio) {
+            void this.sincronizarPantallaCompleta();
+
+            const suscribir = window.sgvtiDesktop?.alCambiarPantallaCompleta;
+            if (suscribir) {
+                this.pantallaCompletaSub = suscribir(estado =>
+                    this.aplicarEstadoPantallaCompleta(estado.pantallaCompleta));
+            }
+        }
+
         // Red de seguridad: si el socket no está disponible, refresca cada 15 s.
         this.pollInterval = setInterval(() => {
             if (!this.realtime.conectado) {
@@ -80,17 +92,29 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         if (this.pollInterval) clearInterval(this.pollInterval);
         if (this.recargaPendiente) clearTimeout(this.recargaPendiente);
         this.realtimeSubs.forEach(s => s.unsubscribe());
+        this.pantallaCompletaSub?.();
         document.body.classList.remove('monitor-sala-activo');
     }
 
     @HostListener('document:fullscreenchange')
     onFullscreenChange(): void {
-        this.pantallaCompleta.set(!!document.fullscreenElement);
-        document.body.classList.toggle('monitor-sala-activo', !!document.fullscreenElement);
+        // En Electron el estado se controla desde el proceso principal para
+        // poder salir también del modo kiosco.
+        if (this.esEscritorio) return;
+
+        this.aplicarEstadoPantallaCompleta(!!document.fullscreenElement);
     }
 
     async alternarPantallaCompleta(): Promise<void> {
         try {
+            const puente = window.sgvtiDesktop;
+
+            if (this.esEscritorio && puente?.alternarPantallaCompleta) {
+                const estado = await puente.alternarPantallaCompleta();
+                this.aplicarEstadoPantallaCompleta(estado.pantallaCompleta);
+                return;
+            }
+
             if (document.fullscreenElement) {
                 await document.exitFullscreen();
             } else {
@@ -99,6 +123,22 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         } catch (error) {
             console.error('No fue posible cambiar a pantalla completa:', error);
         }
+    }
+
+    private async sincronizarPantallaCompleta(): Promise<void> {
+        try {
+            const estado = await window.sgvtiDesktop?.estadoPantallaCompleta();
+            if (estado) {
+                this.aplicarEstadoPantallaCompleta(estado.pantallaCompleta);
+            }
+        } catch (error) {
+            console.error('No fue posible consultar el estado de pantalla completa:', error);
+        }
+    }
+
+    private aplicarEstadoPantallaCompleta(completa: boolean): void {
+        this.pantallaCompleta.set(completa);
+        document.body.classList.toggle('monitor-sala-activo', completa);
     }
 
     private actualizarReloj(): void {
