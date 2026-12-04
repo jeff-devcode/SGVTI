@@ -85,3 +85,6 @@ ehthumbs.db
 .env
 .env.*
 !.env.exampleBackend/publish/
+
+
+.markdown-collab/
