@@ -5,7 +5,7 @@ namespace SGVTI.Domain.Common;
 
 /// <summary>
 /// Reglas puras de formato para los alias de funcionarios.
-/// El alias se compone del prefijo de la sala más un consecutivo de tres dígitos.
+/// El alias se compone del prefijo de la sala más un consecutivo de dos dígitos.
 /// </summary>
 public static class AliasFuncionario
 {
@@ -110,22 +110,22 @@ public static class AliasFuncionario
     }
 
     /// <summary>
-    /// Construye un alias con el consecutivo en tres dígitos: "Fuero001".
+    /// Construye un alias con el consecutivo en dos dígitos: "Fuero01".
     /// </summary>
     public static string GenerarCandidato(string prefijo, int numero)
     {
-        return $"{prefijo}{numero:D3}";
+        return $"{prefijo}{numero:D2}";
     }
 
     /// <summary>
-    /// Incrementa el consecutivo final de un alias. Si no tiene dígitos, agrega "001".
+    /// Incrementa el consecutivo final de un alias. Si no tiene dígitos, agrega "01".
     /// </summary>
     public static string Incrementar(string alias)
     {
         var valor = (alias ?? string.Empty).Trim();
         if (valor.Length == 0)
         {
-            return "Sala001";
+            return "Sala01";
         }
 
         var indiceFinal = valor.Length - 1;
@@ -136,13 +136,13 @@ public static class AliasFuncionario
 
         if (indiceFinal == valor.Length - 1)
         {
-            return valor + "001";
+            return valor + "01";
         }
 
         var prefijo = valor[..(indiceFinal + 1)];
         if (!int.TryParse(valor[(indiceFinal + 1)..], out var numero))
         {
-            return valor + "001";
+            return valor + "01";
         }
 
         return GenerarCandidato(prefijo, numero + 1);

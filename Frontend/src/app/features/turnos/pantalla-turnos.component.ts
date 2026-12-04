@@ -227,8 +227,9 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
             this.turnoDestacado = this.turnosPublicos[0] || {};
         }
 
-        // 2) Cola de espera: EnEspera y Llamado
-        const enCola = estado === 'enespera' || estado === 'llamado';
+        // 2) Cola de espera: solo los turnos en EnEspera se listan como pendientes.
+        // Cuando un turno pasa a Llamado deja de estar en espera (se atiende).
+        const enCola = estado === 'enespera';
         const indiceCola = this.colaEsperaTurnos.findIndex(t => t.idTurno === id);
 
         if (enCola) {
@@ -393,6 +394,10 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         const mapa = new Map<string, SalaEsperaGrupo>();
 
         for (const t of this.colaEsperaTurnos) {
+            // Solo los turnos en EnEspera se listan como pendientes.
+            // Un turno en Llamado/EnAtencion ya no debe aparecer como pendiente.
+            if (this.normalizarEstado(t.estado) !== 'enespera') continue;
+
             const nombre = t.nombreSala || (t.salaId ? `Sala #${t.salaId}` : 'Sala General');
             if (!mapa.has(nombre)) {
                 mapa.set(nombre, {
@@ -438,6 +443,9 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         }
 
         for (const turno of this.colaEsperaTurnos) {
+            // Un turno en Llamado/EnAtencion ya no debe mostrarse como pendiente.
+            if (this.normalizarEstado(turno.estado) !== 'enespera') continue;
+
             const sala = turno.nombreSala || (turno.salaId ? `Sala #${turno.salaId}` : 'Sala General');
             obtenerGrupo(sala).turnosEnEspera.push(turno);
         }
