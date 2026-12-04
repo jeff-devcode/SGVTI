@@ -3,8 +3,27 @@ import { ProblemDetails } from '../models/problem-details.model';
 /**
  * Extrae el mensaje de error de una respuesta de la API SGVTI (.NET / ProblemDetails RFC 7807)
  */
+export const MENSAJE_ERROR_SIN_CONEXION = 'No se pudo conectar con el servidor. Verifique su conexión e intente nuevamente.';
+
+/**
+ * Detecta errores de red: backend caído, servidor sin respuesta o fallo de transporte.
+ * En HTTP del navegador un fallo de red se entrega como un HttpErrorResponse con status 0.
+ */
+function esErrorDeRed(err: any): boolean {
+    if (!err) return false;
+    if (err.status === 0) return true;
+    const mensaje = String(err?.message || err?.error?.message || err?.error?.msg || '');
+    const patrones = ['failed to fetch', 'networkerror', 'network error', 'load failed', 'aborted', 'timeout', 'timed out', 'err_connection'];
+    return err instanceof TypeError || patrones.some(p => mensaje.toLowerCase().includes(p));
+}
+
 export function getApiErrorMessage(err: any, mensajePorDefecto: string = 'Ocurrió un error en el servidor'): string {
     if (!err) return mensajePorDefecto;
+
+    // Error de red: no hay conexión con el backend.
+    if (esErrorDeRed(err)) {
+        return MENSAJE_ERROR_SIN_CONEXION;
+    }
 
     const problem = err.error as ProblemDetails | string | undefined;
     if (problem) {
@@ -43,9 +62,5 @@ export function getApiErrorMessage(err: any, mensajePorDefecto: string = 'Ocurri
     if (err.status === 404) {
         return 'El recurso solicitado no fue encontrado.';
     }
-    if (err.status === 0) {
-        return 'No se pudo conectar con el servidor SRCVI. Verifique su conexión de red.';
-    }
-
     return err.message || mensajePorDefecto;
 }
