@@ -55,7 +55,7 @@ public class AuthController : ControllerBase
             return Unauthorized(new 
             { 
                 success = false, 
-                mensaje = "Cédula o contraseña inválida." 
+                mensaje = "Usuario o contraseña inválida." 
             });
         }
 

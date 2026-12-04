@@ -158,7 +158,7 @@ export class SgvtiLoginComponent implements OnInit {
             error: err => {
                 this.cargando = false;
                 // Mostrar "detail" del ProblemDetails si existe
-                this.mensajeError = getApiErrorMessage(err, 'No fue posible iniciar sesión. Verifique sus credenciales.');
+                this.mensajeError = getApiErrorMessage(err, 'Usuario o contraseña inválida.');
 
                 if (this.esEscritorio && this.recordarAccesoEnEsteEquipo &&
                     err instanceof HttpErrorResponse && [400, 401].includes(err.status)) {
