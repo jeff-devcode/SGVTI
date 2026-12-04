@@ -49,20 +49,20 @@ export const appRoutes: Routes = [
                 loadComponent: () =>
                     import('./features/solicitudes/control-solicitudes.component').then(m => m.SgvtiControlSolicitudesComponent),
                 canActivate: [roleGuard],
-                data: { roles: [ROL_IDS.administrador, ROL_IDS.coordinador, ROL_IDS.funcionario] }
+                data: { roles: [ROL_IDS.administrador, ROL_IDS.funcionario] }
             },
             {
                 path: 'turnos',
                 loadComponent: () =>
                     import('./features/turnos/pantalla-turnos.component').then(m => m.SgvtiPantallaTurnosComponent),
                 canActivate: [roleGuard],
-                data: { roles: [ROL_IDS.administrador, ROL_IDS.coordinador, ROL_IDS.receptor] }
+                data: { roles: [ROL_IDS.administrador, ROL_IDS.monitor, ROL_IDS.receptor] }
             },
             {
                 path: 'sesiones',
                 loadChildren: () => import('./features/sesiones/sesiones.routes').then(m => m.SESIONES_ROUTES),
                 canActivate: [roleGuard],
-                data: { roles: [ROL_IDS.administrador, ROL_IDS.coordinador] }
+                data: { roles: [ROL_IDS.administrador] }
             },
             { path: 'visitantes', redirectTo: 'sesiones', pathMatch: 'full' },
             { path: 'administrador-sesiones', redirectTo: 'sesiones', pathMatch: 'full' },
@@ -70,7 +70,7 @@ export const appRoutes: Routes = [
                 path: 'salas',
                 loadComponent: () => import('./features/salas/salas.component').then(m => m.SgvtiSalasComponent),
                 canActivate: [roleGuard],
-                data: { roles: [ROL_IDS.administrador, ROL_IDS.coordinador] }
+                data: { roles: [ROL_IDS.administrador] }
             },
             { path: '', redirectTo: 'dashboard', pathMatch: 'full' }
         ]

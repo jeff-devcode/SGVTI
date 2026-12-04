@@ -21,7 +21,7 @@
             </div>
         </div>
 
-        <!-- Aviso de restricción si es Coordinador y no tiene permisos -->
+        <!-- Aviso de restricción (solo Administrador accede a este módulo) -->
         <div *ngIf="esAccionRestringida()" class="px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-xs flex items-center gap-2">
             <i class="pi pi-exclamation-triangle"></i>
             <span>{{ motivoRestriccion() }}</span>

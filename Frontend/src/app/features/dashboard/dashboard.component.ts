@@ -33,7 +33,7 @@ import { PageHeaderComponent } from '@/shared/components/page-header/page-header
 })
 export class SgvtiDashboardComponent implements OnInit, OnDestroy {
     get puedeVerEstadisticas(): boolean {
-        return this.authService.isAdmin() || this.authService.isCoordinador();
+        return this.authService.isAdmin();
     }
 
     chartSalasData: any;

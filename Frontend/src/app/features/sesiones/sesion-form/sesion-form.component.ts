@@ -204,15 +204,8 @@ export class SesionFormComponent implements OnInit, OnChanges {
     }
 
     private filtrarRolesSegunUsuarioActual(): void {
-        const userRoleId = this.authService.assignedRoleId();
-        let lista = [...this.roles()];
-
-        // Regla: El Coordinador NO puede asignar rol "Administrador"
-        if (userRoleId === ROL_IDS.coordinador) {
-            lista = lista.filter(r => r.idRol !== ROL_IDS.administrador);
-        }
-
-        this.rolesDisponibles.set(lista);
+        // Solo el Administrador accede a este módulo, por lo que puede asignar cualquier rol.
+        this.rolesDisponibles.set([...this.roles()]);
     }
 
     private evaluarAsignacionSala(rolId: number | null): void {
@@ -286,7 +279,7 @@ export class SesionFormComponent implements OnInit, OnChanges {
         this.configurarValidacionesModo();
 
         if (this.modo === 'edicion' && this.funcionario) {
-            this.verificarRestriccionesCoordinador();
+            this.configurarEdicion();
 
             this.aplicandoDatos = true;
             try {
@@ -327,28 +320,7 @@ export class SesionFormComponent implements OnInit, OnChanges {
         }
     }
 
-    private verificarRestriccionesCoordinador(): void {
-        const userRoleId = this.authService.assignedRoleId();
-        const currentUserId = this.authService.currentUser()?.idFuncionario;
-
-        if (userRoleId === ROL_IDS.coordinador && this.funcionario) {
-            // Regla: No puede modificarse a sí mismo
-            if (this.funcionario.idFuncionario === currentUserId) {
-                this.edicionBloqueada.set(true);
-                this.motivoBloqueo.set(`Como ${this.authService.userRole() || 'tu rol'}, no tienes permisos para modificar tu propia cuenta institucional.`);
-                this.form.disable();
-                return;
-            }
-
-            // Regla: No puede modificar a usuarios con rol Administrador
-            if (this.funcionario.rolId === ROL_IDS.administrador) {
-                this.edicionBloqueada.set(true);
-                this.motivoBloqueo.set(`No tienes permisos para modificar cuentas con rol de ${this.funcionario.nombreRol || 'ese rol'}.`);
-                this.form.disable();
-                return;
-            }
-        }
-
+    private configurarEdicion(): void {
         this.edicionBloqueada.set(false);
         this.motivoBloqueo.set('');
         this.form.enable();

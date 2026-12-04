@@ -41,25 +41,39 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: R
 
     const rolActual = authService.userRole();
     console.warn(`Acceso denegado a ${state.url} para el rol "${rolActual}". Roles permitidos:`, rolesPermitidos);
-    const destino = permissionService.can('control_solicitudes')
-        ? '/sgvti/solicitudes'
-        : permissionService.can('create_solicitud')
-            ? '/sgvti/solicitudes/nueva'
-            : '/sgvti/login';
+    const destino = authService.isMonitor()
+        ? '/sgvti/turnos'
+        : permissionService.can('control_solicitudes')
+            ? '/sgvti/solicitudes'
+            : permissionService.can('create_solicitud')
+                ? '/sgvti/solicitudes/nueva'
+                : '/sgvti/login';
     router.navigate([destino]);
     return false;
 };
 
 /**
- * El agente de atención solo puede navegar al Control de Sala.
+ * Restringe a cada rol operativo a su única vista permitida:
+ * - Agente de Atención: Control de Sala (/sgvti/solicitudes).
+ * - Monitor: Monitor de Salas (/sgvti/turnos), además de sus páginas de cuenta.
  */
 export const funcionarioControlSalaGuard: CanActivateChildFn = (_route, state) => {
     const authService = inject(AuthService);
     const router = inject(Router);
+    const path = state.url.split('?')[0];
 
-    if (!authService.isFuncionario() || state.url.split('?')[0] === '/sgvti/solicitudes') {
-        return true;
+    if (authService.isFuncionario()) {
+        return path === '/sgvti/solicitudes'
+            ? true
+            : router.parseUrl('/sgvti/solicitudes');
     }
 
-    return router.parseUrl('/sgvti/solicitudes');
+    if (authService.isMonitor()) {
+        const permitidas = ['/sgvti/turnos', '/sgvti/cambiar-contrasena', '/sgvti/seguridad'];
+        return permitidas.includes(path)
+            ? true
+            : router.parseUrl('/sgvti/turnos');
+    }
+
+    return true;
 };

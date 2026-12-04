@@ -173,39 +173,18 @@ export class SesionesListComponent implements OnInit {
 
     getRolSeverity(rolId?: number): 'info' | 'success' | 'warn' | 'danger' | 'secondary' {
         if (rolId === ROL_IDS.administrador) return 'danger';
-        if (rolId === ROL_IDS.coordinador) return 'warn';
+        if (rolId === ROL_IDS.monitor) return 'warn';
         if (rolId === ROL_IDS.funcionario) return 'info';
         if (rolId === ROL_IDS.receptor) return 'success';
         return 'secondary';
     }
 
-    esAccionRestringida(f: PgFuncionarioResponseDto): boolean {
-        const currentRoleId = this.authService.assignedRoleId();
-        const currentUserId = this.authService.currentUser()?.idFuncionario;
-
-        if (currentRoleId === ROL_IDS.coordinador) {
-            // No puede modificarse a sí mismo
-            if (f.idFuncionario === currentUserId) return true;
-            // No puede modificar administradores
-            if (f.rolId === ROL_IDS.administrador) return true;
-        }
-
+    esAccionRestringida(_f: PgFuncionarioResponseDto): boolean {
+        // Solo el Administrador accede a este módulo, por lo que no hay restricciones por rol.
         return false;
     }
 
-    obtenerTooltipRestriccion(f: PgFuncionarioResponseDto, accion: string): string {
-        const currentRoleId = this.authService.assignedRoleId();
-        const currentUserId = this.authService.currentUser()?.idFuncionario;
-
-        if (currentRoleId === ROL_IDS.coordinador) {
-            if (f.idFuncionario === currentUserId) {
-                return 'No puedes modificar tu propia cuenta';
-            }
-            if (f.rolId === ROL_IDS.administrador) {
-                return `No tienes permisos sobre cuentas con rol ${f.nombreRol || 'restringido'}`;
-            }
-        }
-
+    obtenerTooltipRestriccion(_f: PgFuncionarioResponseDto, accion: string): string {
         return accion;
     }
 

@@ -26,6 +26,51 @@ export class AppMenu {
     construirMenu() {
         const rolId = this.authService.assignedRoleId();
 
+        const cuentaItems: MenuItem[] = [
+            {
+                label: 'Seguridad',
+                icon: 'pi pi-fw pi-user',
+                items: [
+                    {
+                        label: 'Preguntas de Seguridad',
+                        icon: 'pi pi-fw pi-shield',
+                        routerLink: ['/sgvti/seguridad']
+                    },
+                    {
+                        label: 'Cambiar contraseña',
+                        icon: 'pi pi-fw pi-key',
+                        routerLink: ['/sgvti/cambiar-contrasena']
+                    }
+                ]
+            },
+            {
+                label: 'Cerrar Sesión',
+                icon: 'pi pi-fw pi-sign-out',
+                command: () => this.authService.logout()
+            }
+        ];
+
+        // El Monitor solo tiene acceso al monitor de salas y a las páginas de cuenta.
+        if (this.authService.isMonitor()) {
+            this.model = [
+                {
+                    label: 'Monitor',
+                    items: [
+                        {
+                            label: 'Monitor de Salas (TV)',
+                            icon: 'pi pi-fw pi-desktop',
+                            routerLink: ['/sgvti/turnos']
+                        }
+                    ]
+                },
+                {
+                    label: 'Cuenta & Sesión',
+                    items: cuentaItems
+                }
+            ];
+            return;
+        }
+
         const recepcionItems: MenuItem[] = [];
 
         recepcionItems.push({
@@ -43,11 +88,7 @@ export class AppMenu {
             });
         }
 
-        if (
-            rolId === ROL_IDS.administrador ||
-            rolId === ROL_IDS.coordinador ||
-            rolId === ROL_IDS.funcionario
-        ) {
+        if (rolId === ROL_IDS.administrador || rolId === ROL_IDS.funcionario) {
             recepcionItems.push({
                 label: this.authService.isFuncionario() ? 'Control de Sala' : 'Control de Solicitudes',
                 icon: 'pi pi-fw pi-list-check',
@@ -66,8 +107,8 @@ export class AppMenu {
         const gestionItems: MenuItem[] = [];
         const catalogoItems: MenuItem[] = [];
 
-        // Administración de usuarios: visible para Administrador y Coordinador
-        if (rolId === ROL_IDS.administrador || rolId === ROL_IDS.coordinador) {
+        // Administración de usuarios: solo Administrador
+        if (rolId === ROL_IDS.administrador) {
             gestionItems.push({
                 label: 'Usuarios y Roles',
                 icon: 'pi pi-fw pi-users',
@@ -75,8 +116,8 @@ export class AppMenu {
             });
         }
 
-        // Salas: visible para Administrador y Coordinador
-        if (rolId === ROL_IDS.administrador || rolId === ROL_IDS.coordinador) {
+        // Salas: solo Administrador
+        if (rolId === ROL_IDS.administrador) {
             catalogoItems.push({
                 label: 'Salas',
                 icon: 'pi pi-fw pi-building',
@@ -117,29 +158,7 @@ export class AppMenu {
 
         menu.push({
             label: 'Cuenta & Sesión',
-            items: [
-                {
-                    label: 'Seguridad',
-                    icon: 'pi pi-fw pi-user',
-                    items: [
-                        {
-                            label: 'Preguntas de Seguridad',
-                            icon: 'pi pi-fw pi-shield',
-                            routerLink: ['/sgvti/seguridad']
-                        },
-                        {
-                            label: 'Cambiar contraseña',
-                            icon: 'pi pi-fw pi-key',
-                            routerLink: ['/sgvti/cambiar-contrasena']
-                        }
-                    ]
-                },
-                {
-                    label: 'Cerrar Sesión',
-                    icon: 'pi pi-fw pi-sign-out',
-                    command: () => this.authService.logout()
-                }
-            ]
+            items: cuentaItems
         });
 
         this.model = menu;

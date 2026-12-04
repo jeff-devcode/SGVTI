@@ -9,13 +9,13 @@ export const SESIONES_ROUTES: Routes = [
         path: '',
         component: SesionesListComponent,
         canActivate: [roleGuard],
-        data: { roles: [ROL_IDS.administrador, ROL_IDS.coordinador] }
+        data: { roles: [ROL_IDS.administrador] }
     },
     {
         path: 'buscar',
         component: SesionesBuscarCedulaComponent,
         canActivate: [roleGuard],
-        data: { roles: [ROL_IDS.administrador, ROL_IDS.coordinador] }
+        data: { roles: [ROL_IDS.administrador] }
     }
 ];
 

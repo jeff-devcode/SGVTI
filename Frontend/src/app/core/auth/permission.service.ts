@@ -4,9 +4,9 @@ import { AuthService, ROL_IDS } from './auth.service';
 export type ActionPermiso =
     | 'manage_users'        // Asignar rol y sala a funcionarios, gestionar roles (Admin)
     | 'manage_salas'        // Crear, editar, desactivar salas (Admin)
-    | 'view_all_salas'      // Ver todas las salas (Admin, Coordinador)
+    | 'view_all_salas'      // Ver todas las salas (Admin)
     | 'create_solicitud'    // Registrar visitantes, visitas y turnos (Admin, Receptor)
-    | 'control_solicitudes' // Ver tabla de control (Administrador, Coordinador y Funcionario)
+    | 'control_solicitudes' // Ver tabla de control (Administrador y Funcionario)
     | 'call_turno'          // Llamar, atender y finalizar turnos (Funcionario, Admin)
     | 'view_monitors';      // Ver monitores públicos de turnos y salas (Todos)
 
@@ -72,8 +72,8 @@ export class PermissionService {
                 return this.hasRole(ROL_IDS.administrador);
 
             case 'view_all_salas':
-                // Administrador y Coordinador ven todas las salas
-                return this.hasRole([ROL_IDS.administrador, ROL_IDS.coordinador]);
+                // Solo el Administrador ve todas las salas
+                return this.hasRole(ROL_IDS.administrador);
 
             case 'create_solicitud':
                 return this.hasRole([ROL_IDS.administrador, ROL_IDS.receptor]);
@@ -81,12 +81,11 @@ export class PermissionService {
             case 'control_solicitudes':
                 return this.hasRole([
                     ROL_IDS.administrador,
-                    ROL_IDS.coordinador,
                     ROL_IDS.funcionario
                 ]);
 
             case 'call_turno':
-                // Coordinadores pueden supervisar, pero no operar turnos.
+                // Solo el agente de atención y el administrador operan turnos.
                 return this.hasRole([ROL_IDS.funcionario, ROL_IDS.administrador]);
 
             case 'view_monitors':

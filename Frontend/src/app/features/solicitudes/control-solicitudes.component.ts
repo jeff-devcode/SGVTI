@@ -347,7 +347,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * Admin/coordinador puede operar cualquier turno.
+     * El administrador puede operar cualquier turno.
      * Un funcionario solo puede operar el turno que él mismo llamó.
      */
     puedeOperarTurno(turno: PgTurnoResponseDto): boolean {

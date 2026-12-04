@@ -6,7 +6,6 @@ import { TooltipModule } from 'primeng/tooltip';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { PgFuncionarioResponseDto } from '@/core/models/funcionario.model';
 import { FuncionariosService } from '@/core/services/funcionarios.service';
-import { AuthService, ROL_IDS } from '@/core/auth/auth.service';
 import { getApiErrorMessage } from '@/core/http/error.util';
 
 @Component({
@@ -27,43 +26,14 @@ export class SesionDetallePanelComponent {
     @Output() cambiarRol = new EventEmitter<PgFuncionarioResponseDto>();
     @Output() estadoCambiado = new EventEmitter<PgFuncionarioResponseDto>();
 
-    private authService = inject(AuthService);
     private funcionariosService = inject(FuncionariosService);
     private messageService = inject(MessageService);
     private confirmationService = inject(ConfirmationService);
 
-    // Evalúa si la acción está restringida para el usuario actual (Coordinador)
-    esAccionRestringida = computed(() => {
-        if (!this.funcionario) return false;
-        const currentRoleId = this.authService.assignedRoleId();
-        const currentUserId = this.authService.currentUser()?.idFuncionario;
+    // Solo el Administrador accede a este módulo, por lo que no hay restricciones por rol.
+    esAccionRestringida = computed(() => false);
 
-        if (currentRoleId === ROL_IDS.coordinador) {
-            // No puede modificarse a sí mismo
-            if (this.funcionario.idFuncionario === currentUserId) return true;
-            // No puede modificar a Administradores
-            if (this.funcionario.rolId === ROL_IDS.administrador) return true;
-        }
-
-        return false;
-    });
-
-    motivoRestriccion = computed(() => {
-        if (!this.funcionario) return '';
-        const currentRoleId = this.authService.assignedRoleId();
-        const currentUserId = this.authService.currentUser()?.idFuncionario;
-
-        if (currentRoleId === ROL_IDS.coordinador) {
-            if (this.funcionario.idFuncionario === currentUserId) {
-                return `Como ${this.authService.userRole() || 'tu rol'}, no puedes modificar tu propia cuenta institucional.`;
-            }
-            if (this.funcionario.rolId === ROL_IDS.administrador) {
-                return `No tienes permisos para modificar cuentas con rol de ${this.funcionario.nombreRol || 'ese rol'}.`;
-            }
-        }
-
-        return '';
-    });
+    motivoRestriccion = computed(() => '');
 
     onEditar(): void {
         if (this.funcionario && !this.esAccionRestringida()) {

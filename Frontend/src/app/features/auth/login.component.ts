@@ -244,7 +244,9 @@ export class SgvtiLoginComponent implements OnInit {
     }
 
     private navegarSegunRol(res: AuthResponseDto): void {
-        const esFuncionario = res.funcionario?.rolId === ROL_IDS.funcionario;
+        const rolId = res.funcionario?.rolId;
+        const esFuncionario = rolId === ROL_IDS.funcionario;
+        const esMonitor = rolId === ROL_IDS.monitor;
 
         this.messageService.add({
             severity: 'success',
@@ -252,9 +254,11 @@ export class SgvtiLoginComponent implements OnInit {
             detail: res.mensaje || 'Autenticación exitosa'
         });
         this.router.navigate([
-            esFuncionario || (this.esEscritorio && this.authService.isFuncionario())
-                ? '/sgvti/solicitudes'
-                : '/sgvti/dashboard'
+            esMonitor
+                ? '/sgvti/turnos'
+                : esFuncionario || (this.esEscritorio && this.authService.isFuncionario())
+                    ? '/sgvti/solicitudes'
+                    : '/sgvti/dashboard'
         ]);
     }
 }

@@ -11,7 +11,7 @@ export type RolUsuario = string;
 // Identificadores estables definidos por el catalogo de roles de la base de datos.
 export const ROL_IDS = {
     administrador: 1,
-    coordinador: 2,
+    monitor: 2,
     funcionario: 3,
     receptor: 4
 } as const;
@@ -45,7 +45,10 @@ export class AuthService {
     readonly userRole = computed(() => this.currentUser()?.nombreRol || null);
     readonly assignedRoleId = computed(() => this.currentUser()?.rolId || null);
     readonly isAdmin = computed(() => this.assignedRoleId() === ROL_IDS.administrador);
-    readonly isCoordinador = computed(() => this.assignedRoleId() === ROL_IDS.coordinador);
+    readonly isMonitor = computed(() =>
+        this.assignedRoleId() === ROL_IDS.monitor ||
+        this.normalizarRol(this.userRole()).includes('monitor')
+    );
     readonly isReceptor = computed(() => this.assignedRoleId() === ROL_IDS.receptor);
     readonly isFuncionario = computed(() => this.assignedRoleId() === ROL_IDS.funcionario);
     readonly assignedSalaId = computed(() => this.currentUser()?.salaId || null);
