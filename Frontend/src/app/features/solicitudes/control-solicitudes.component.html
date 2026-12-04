@@ -75,7 +75,7 @@
                 </span>
                 <div class="agent-current-actions" *ngIf="permissionService.can('call_turno')">
                     <p-button
-                        *ngIf="turnoActualAgente.estado === 'Llamado'"
+                        *ngIf="turnoActualAgente.estado === 'Llamado' && getLlamadas(turnoActualAgente.idTurno) < 3"
                         label="Repetir llamado"
                         icon="pi pi-volume-up"
                         severity="info"
@@ -413,7 +413,7 @@
                     <div class="flex items-center justify-center gap-1">
                         <!-- 2.b: Botón Llamar: toma AUTOMÁTICAMENTE el idFuncionario del usuario en sesión (/Profile/me) sin preguntar ni mostrar input -->
                         <p-button 
-                            *ngIf="(t.estado === 'EnEspera' || t.estado === 'Llamado') && permissionService.can('call_turno') && puedeLlamarTurno(t)"
+                            *ngIf="(t.estado === 'EnEspera' || t.estado === 'Llamado') && permissionService.can('call_turno') && puedeLlamarTurno(t) && getLlamadas(t.idTurno) < 3"
                             [label]="authService.isFuncionario() ? 'Llamar' : ''"
                             icon="pi pi-volume-up" 
                             severity="info" 
