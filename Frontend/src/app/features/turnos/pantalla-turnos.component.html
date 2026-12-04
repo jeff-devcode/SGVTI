@@ -349,16 +349,16 @@
         [closable]="false"
         [position]="'center'"
         header="Llamado en curso"
-        [style]="{ width: '420px', maxWidth: '92vw' }"
+        [style]="{ width: '520px', maxWidth: '92vw', minHeight: '240px', maxHeight: '80vh' }"
         styleClass="sgvti-alerta-modal">
         <div class="flex flex-col items-center justify-content-center text-center py-4">
             <span class="font-mono text-6xl font-bold text-primary block mb-2">
-                {{ turnoAlertaActual?.scodigo }}
+                {{ turnoAlertaActual?.documentoVisitante }}
             </span>
-            <span class="text-xl font-semibold text-surface-900 dark:text-surface-0 block mb-2">
+            <span class="text-2xl font-semibold text-surface-900 dark:text-surface-0 block mb-2">
                 {{ turnoAlertaActual?.nombreVisitante }}
             </span>
-            <span class="text-sm text-muted-color block">
+            <span class="text-xl text-muted-color block">
                 {{ turnoAlertaActual?.nombreSala }}
             </span>
         </div>
