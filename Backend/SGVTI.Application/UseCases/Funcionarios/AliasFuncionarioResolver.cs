@@ -19,26 +19,38 @@ public static class AliasFuncionarioResolver
         string? aliasActual = null,
         bool salaCambio = false,
         int? excluirFuncionarioId = null,
+        string? prefijoRol = null,
+        bool rolCambio = false,
         CancellationToken cancellationToken = default)
     {
         var solicitado = aliasSolicitado?.Trim();
         var actual = aliasActual?.Trim();
+
+        // Si cambió el rol y no se escribió un alias nuevo distinto del actual,
+        // se regenera usando el prefijo del nuevo rol (Admin, Monitor, Receptor, etc.).
+        if (rolCambio &&
+            (string.IsNullOrWhiteSpace(solicitado) ||
+             (!string.IsNullOrWhiteSpace(actual) &&
+              string.Equals(solicitado, actual, StringComparison.OrdinalIgnoreCase))))
+        {
+            return await GenerarAsync(repository, salaId, excluirFuncionarioId, prefijoRol, cancellationToken);
+        }
 
         // Sin alias en el DTO: conservar el actual, salvo que no exista o haya cambiado la sala.
         if (solicitado is null)
         {
             if (string.IsNullOrWhiteSpace(actual) || salaCambio)
             {
-                return await GenerarAsync(repository, salaId, excluirFuncionarioId, cancellationToken);
+                return await GenerarAsync(repository, salaId, excluirFuncionarioId, prefijoRol, cancellationToken);
             }
 
             return actual;
         }
 
-        // Alias vacío: regenerar según la sala.
+        // Alias vacío: regenerar según la sala o el rol.
         if (solicitado.Length == 0)
         {
-            return await GenerarAsync(repository, salaId, excluirFuncionarioId, cancellationToken);
+            return await GenerarAsync(repository, salaId, excluirFuncionarioId, prefijoRol, cancellationToken);
         }
 
         // Si cambió la sala y el formulario sigue enviando el alias anterior,
@@ -47,7 +59,7 @@ public static class AliasFuncionarioResolver
             !string.IsNullOrWhiteSpace(actual) &&
             string.Equals(solicitado, actual, StringComparison.OrdinalIgnoreCase))
         {
-            return await GenerarAsync(repository, salaId, excluirFuncionarioId, cancellationToken);
+            return await GenerarAsync(repository, salaId, excluirFuncionarioId, prefijoRol, cancellationToken);
         }
 
         // Si el alias enviado es el mismo que ya tiene el funcionario y no cambió
@@ -104,9 +116,12 @@ public static class AliasFuncionarioResolver
         IFuncionarioRepository repository,
         int salaId,
         int? excluirFuncionarioId,
+        string? prefijoRol,
         CancellationToken cancellationToken)
     {
-        var candidato = await repository.GetSiguienteAliasAsync(salaId, cancellationToken);
+        var candidato = string.IsNullOrWhiteSpace(prefijoRol)
+            ? await repository.GetSiguienteAliasAsync(salaId, cancellationToken)
+            : await repository.GetSiguienteAliasPorPrefijoAsync(prefijoRol.Trim(), cancellationToken);
 
         // Salvaguarda ante colisiones por concurrencia o datos históricos.
         for (var intento = 0; intento < 100; intento++)

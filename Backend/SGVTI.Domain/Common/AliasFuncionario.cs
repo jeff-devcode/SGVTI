@@ -55,6 +55,61 @@ public static class AliasFuncionario
     }
 
     /// <summary>
+    /// Indica si el rol corresponde al agente de atención (operador de sala).
+    /// </summary>
+    public static bool EsRolAgenteAtencion(string? nombreRol)
+    {
+        var limpio = QuitarDiacriticos((nombreRol ?? string.Empty).Trim()).ToLowerInvariant();
+        if (limpio.Length == 0)
+        {
+            return false;
+        }
+
+        return limpio.Contains("agente") || limpio.StartsWith("funcionario");
+    }
+
+    /// <summary>
+    /// Obtiene el prefijo del alias a partir del nombre del rol.
+    /// Ej: "Administrador" -> "Admin", "Monitor" -> "Monitor", "Receptor" -> "Receptor".
+    /// </summary>
+    public static string ObtenerPrefijoRol(string? nombreRol)
+    {
+        var limpio = QuitarDiacriticos((nombreRol ?? string.Empty).Trim());
+        if (string.IsNullOrWhiteSpace(limpio))
+        {
+            return "Usuario";
+        }
+
+        var minusculas = limpio.ToLowerInvariant();
+        if (minusculas.Contains("admin"))
+        {
+            return "Admin";
+        }
+
+        if (minusculas.Contains("monitor"))
+        {
+            return "Monitor";
+        }
+
+        if (minusculas.Contains("receptor"))
+        {
+            return "Receptor";
+        }
+
+        if (minusculas.Contains("coordinador"))
+        {
+            return "Coordinador";
+        }
+
+        if (minusculas.Contains("agente") || minusculas.StartsWith("funcionario"))
+        {
+            return "Funcionario";
+        }
+
+        return ObtenerPrefijo(limpio);
+    }
+
+    /// <summary>
     /// Construye un alias con el consecutivo en tres dígitos: "Fuero001".
     /// </summary>
     public static string GenerarCandidato(string prefijo, int numero)

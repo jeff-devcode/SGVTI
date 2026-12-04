@@ -2,6 +2,7 @@ using SGVTI.Application.Abstractions;
 using SGVTI.Application.DTOs.Funcionarios;
 using SGVTI.Application.UseCases.Auth;
 using SGVTI.Domain.Abstractions;
+using SGVTI.Domain.Common;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.Funcionarios;
@@ -22,17 +23,23 @@ public class FuncionarioService : IFuncionarioService
     private readonly IPasswordHashService _passwordHashService;
     private readonly ICurrentUserService _currentUserService;
     private readonly IDefaultPasswordProvider _defaultPasswordProvider;
+    private readonly IRolRepository _rolRepository;
+    private readonly ISalaRepository _salaRepository;
 
     public FuncionarioService(
         IFuncionarioRepository repository, 
         IPasswordHashService passwordHashService,
         ICurrentUserService currentUserService,
-        IDefaultPasswordProvider defaultPasswordProvider)
+        IDefaultPasswordProvider defaultPasswordProvider,
+        IRolRepository rolRepository,
+        ISalaRepository salaRepository)
     {
         _repository = repository; 
         _passwordHashService = passwordHashService;
         _currentUserService = currentUserService;
         _defaultPasswordProvider = defaultPasswordProvider;
+        _rolRepository = rolRepository;
+        _salaRepository = salaRepository;
     }
 
     public async Task<IEnumerable<FuncionarioResponseDto>> GetAllAsync(bool soloActivos = true)
@@ -56,6 +63,10 @@ public class FuncionarioService : IFuncionarioService
     public async Task<FuncionarioResponseDto> CreateAsync(FuncionarioCreateDto dto)
     {
         var nac = dto.Snacionalidad.Trim().ToUpper();
+        var rol = await _rolRepository.GetByIdAsync(dto.RolId);
+        var prefijoAlias = ObtenerPrefijoAliasPorRol(rol);
+        var salaDestinoId = await ResolverSalaDestinoAsync(rol, dto.SalaId);
+
         var entity = new Funcionario
         {
             Snacionalidad = nac,
@@ -65,14 +76,15 @@ public class FuncionarioService : IFuncionarioService
             SprimerApellido = dto.SprimerApellido.Trim(),
             SsegundoApellido = string.IsNullOrWhiteSpace(dto.SsegundoApellido) ? null : dto.SsegundoApellido.Trim(),
             RolId = dto.RolId,
-            SalaId = dto.SalaId,
+            SalaId = salaDestinoId,
             Benabled = true
         };
 
         string aliasGenerado = await AliasFuncionarioResolver.ResolverAsync(
             _repository,
-            dto.SalaId,
-            dto.SaliasFuncionario);
+            salaDestinoId,
+            dto.SaliasFuncionario,
+            prefijoRol: prefijoAlias);
 
         entity.SaliasFuncionario = aliasGenerado;
 
@@ -92,16 +104,21 @@ public class FuncionarioService : IFuncionarioService
         var entity = await _repository.GetByIdAsync(id);
         if (entity is null) return null;
 
-        // Si el cliente no envía una sala válida (por ejemplo, roles que no operan
-        // desde sala), se conserva la sala actual para no romper la relación.
-        var salaDestino = dto.SalaId > 0 ? dto.SalaId : entity.SalaId;
+        // Si no llega un rol válido, se conserva el actual.
+        var rolDestinoId = dto.RolId > 0 ? dto.RolId : entity.RolId;
+        var rolCambio = entity.RolId != rolDestinoId;
+        var rolDestino = await _rolRepository.GetByIdAsync(rolDestinoId);
+        var prefijoAlias = ObtenerPrefijoAliasPorRol(rolDestino);
+
+        // Los roles que no son agente de atención siempre quedan en la sala "Otros".
+        var salaDestino = await ResolverSalaDestinoAsync(rolDestino, dto.SalaId, entity.SalaId);
         var salaCambio = entity.SalaId != salaDestino;
 
         entity.SprimerNombre = dto.SprimerNombre.Trim();
         entity.SsegundoNombre = string.IsNullOrWhiteSpace(dto.SsegundoNombre) ? null : dto.SsegundoNombre.Trim();
         entity.SprimerApellido = dto.SprimerApellido.Trim();
         entity.SsegundoApellido = string.IsNullOrWhiteSpace(dto.SsegundoApellido) ? null : dto.SsegundoApellido.Trim();
-        entity.RolId = dto.RolId;
+        entity.RolId = rolDestinoId;
         entity.SalaId = salaDestino;
 
         // Solo se modifica el estado si el cliente lo envía explícitamente.
@@ -112,8 +129,9 @@ public class FuncionarioService : IFuncionarioService
         }
 
         // Reglas del alias:
+        // - cambio de rol: regenerar con el prefijo del nuevo rol si no se escribió otro alias
         // - omitido: conservar (o regenerar si cambió la sala)
-        // - vacío: regenerar según la sala
+        // - vacío: regenerar según la sala o el rol
         // - con texto: validar formato y unicidad global
         entity.SaliasFuncionario = await AliasFuncionarioResolver.ResolverAsync(
             _repository,
@@ -121,7 +139,9 @@ public class FuncionarioService : IFuncionarioService
             dto.SaliasFuncionario,
             aliasActual: entity.SaliasFuncionario,
             salaCambio: salaCambio,
-            excluirFuncionarioId: id);
+            excluirFuncionarioId: id,
+            prefijoRol: prefijoAlias,
+            rolCambio: rolCambio);
 
         await _repository.UpdateAsync(entity);
         await _repository.SaveChangesAsync();
@@ -164,6 +184,38 @@ public class FuncionarioService : IFuncionarioService
             CedulaCompleta = funcionario.CedulaCompleta,
             NombreCompleto = funcionario.NombreCompleto
         };
+    }
+
+    /// <summary>
+    /// Devuelve el prefijo del alias según el rol. Para el agente de atención
+    /// se devuelve null para que el alias se genere con el nombre de la sala.
+    /// </summary>
+    private static string? ObtenerPrefijoAliasPorRol(Rol? rol)
+    {
+        if (rol is null || AliasFuncionario.EsRolAgenteAtencion(rol.Sdescripcion))
+        {
+            return null;
+        }
+
+        return AliasFuncionario.ObtenerPrefijoRol(rol.Sdescripcion);
+    }
+
+    /// <summary>
+    /// Resuelve la sala del funcionario: los roles que no son agente de atención
+    /// se asignan a la sala "Otros"; el agente conserva la sala seleccionada.
+    /// </summary>
+    private async Task<int> ResolverSalaDestinoAsync(Rol? rol, int salaSolicitada, int salaActual = 0)
+    {
+        if (rol is null || !AliasFuncionario.EsRolAgenteAtencion(rol.Sdescripcion))
+        {
+            var otros = await _salaRepository.GetByNombreAsync(SalasSistema.Otros);
+            if (otros is not null)
+            {
+                return otros.IdSala;
+            }
+        }
+
+        return salaSolicitada > 0 ? salaSolicitada : salaActual;
     }
 
     private static FuncionarioResponseDto MapToDto(Funcionario f) => new()

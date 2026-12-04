@@ -193,6 +193,11 @@ export class SesionFormComponent implements OnInit, OnChanges {
             next: (data) => {
                 this.salas.set(data || []);
                 this.salasDisponibles.set(data || []);
+                // Al cargar las salas se resuelve la sala "Otros" de los roles
+                // que no son agente de atención.
+                if (this.form.get('rolId')?.value) {
+                    this.evaluarAsignacionSala(this.form.get('rolId')?.value);
+                }
             },
             error: (err) => console.error('Error al cargar salas:', err)
         });
@@ -211,9 +216,10 @@ export class SesionFormComponent implements OnInit, OnChanges {
     }
 
     private evaluarAsignacionSala(rolId: number | null): void {
+        const salaCtrl = this.form.get('salaId');
+
         if (!rolId) {
             this.esRolFuncionario.set(false);
-            const salaCtrl = this.form.get('salaId');
             salaCtrl?.clearValidators();
             salaCtrl?.setValue(null);
             salaCtrl?.disable();
@@ -225,19 +231,53 @@ export class SesionFormComponent implements OnInit, OnChanges {
         if (!rolObj) {
             return;
         }
-        const esFuncionario = Number(rolObj.idRol) === ROL_IDS.funcionario;
+
+        const esFuncionario = this.esRolAgenteAtencion(rolObj);
         this.esRolFuncionario.set(esFuncionario);
 
-        const salaCtrl = this.form.get('salaId');
         if (esFuncionario) {
+            // Si venía de la sala "Otros" (rol administrativo), se limpia para
+            // obligar a seleccionar una sala real de atención.
+            const salaActual = Number(salaCtrl?.value);
+            const salaOtrosId = this.obtenerSalaOtrosId();
+            if (!salaActual || (salaOtrosId !== null && salaActual === salaOtrosId)) {
+                salaCtrl?.setValue(null);
+            }
             salaCtrl?.enable();
             salaCtrl?.setValidators([Validators.required]);
         } else {
+            // Los roles que no son agente de atención se asignan a la sala "Otros".
             salaCtrl?.clearValidators();
-            salaCtrl?.setValue(null);
+            salaCtrl?.setValue(this.obtenerSalaOtrosId());
             salaCtrl?.disable();
         }
         salaCtrl?.updateValueAndValidity();
+    }
+
+    /**
+     * Determina si el rol opera desde una sala de atención.
+     * Se apoya en el id histórico y en la descripción del rol.
+     */
+    private esRolAgenteAtencion(rol: PgRolResponseDto): boolean {
+        const descripcion = (rol.sdescripcion || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .trim()
+            .toLowerCase();
+
+        return Number(rol.idRol) === ROL_IDS.funcionario
+            || descripcion.includes('agente')
+            || descripcion.startsWith('funcionario');
+    }
+
+    /**
+     * Busca el id de la sala "Otros" usada por los roles que no operan desde sala.
+     */
+    private obtenerSalaOtrosId(): number | null {
+        const sala = this.salasDisponibles().find(s =>
+            (s.snombre || '').trim().toLowerCase() === 'otros'
+        );
+        return sala?.idSala ? Number(sala.idSala) : null;
     }
 
     private aplicarDatos(): void {
@@ -348,7 +388,9 @@ export class SesionFormComponent implements OnInit, OnChanges {
                 password: raw.password,
                 confirmPassword: raw.confirmPassword,
                 rolId: Number(raw.rolId),
-                salaId: this.esRolFuncionario() && raw.salaId ? Number(raw.salaId) : Number(this.salasDisponibles().find(s => s.benabled)?.idSala ?? 11),
+                salaId: this.esRolFuncionario() && raw.salaId
+                    ? Number(raw.salaId)
+                    : (this.obtenerSalaOtrosId() ?? Number(this.salasDisponibles().find(s => s.benabled)?.idSala ?? 11)),
                 saliasFuncionario: (raw.saliasFuncionario || '').trim() || undefined
             };
 
@@ -387,7 +429,9 @@ export class SesionFormComponent implements OnInit, OnChanges {
                 sprimerApellido: (raw.sprimerApellido || '').trim(),
                 ssegundoApellido: raw.ssegundoApellido ? raw.ssegundoApellido.trim() : null,
                 rolId: Number(raw.rolId),
-                salaId: this.esRolFuncionario() && raw.salaId ? Number(raw.salaId) : Number(this.funcionario?.salaId ?? this.salasDisponibles().find(s => s.benabled)?.idSala ?? 11),
+                salaId: this.esRolFuncionario() && raw.salaId
+                    ? Number(raw.salaId)
+                    : (this.obtenerSalaOtrosId() ?? Number(this.funcionario?.salaId ?? this.salasDisponibles().find(s => s.benabled)?.idSala ?? 11)),
                 // Se envía cadena vacía (no null) para que el backend regenere el alias
                 // cuando el usuario lo borra o cambia de sala.
                 saliasFuncionario: (raw.saliasFuncionario || '').trim()

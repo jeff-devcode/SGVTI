@@ -163,7 +163,7 @@
                     <span *ngIf="esRolFuncionario()" class="text-red-500">*</span>
                 </label>
                 <span *ngIf="!esRolFuncionario()" class="text-xs text-muted-color italic">
-                    (Solo aplicable para {{ nombreRolSala }})
+                    (Asignación automática: Otros)
                 </span>
             </div>
 
@@ -181,7 +181,7 @@
 
             <div *ngIf="!esRolFuncionario()" class="w-full p-2.5 bg-surface-100 dark:bg-surface-800 text-muted-color rounded-lg text-sm border border-surface-200 dark:border-surface-700">
                 <i class="pi pi-info-circle mr-1 text-xs"></i>
-                Este rol no opera desde una sala asignada.
+                Este rol no opera desde una sala de atención. Se asignará a la sala <strong>Otros</strong>.
             </div>
 
             <small *ngIf="esRolFuncionario() && form.get('salaId')?.invalid && form.get('salaId')?.touched" class="text-red-500 block mt-1">

@@ -2,6 +2,7 @@ using SGVTI.Application.DTOs.Auth;
 using SGVTI.Application.DTOs.Funcionarios;
 using SGVTI.Application.UseCases.Funcionarios;
 using SGVTI.Domain.Abstractions;
+using SGVTI.Domain.Common;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.Auth;
@@ -47,16 +48,42 @@ public class AuthService : IAuthService
             throw new InvalidOperationException($"El rol con ID {dto.RolId} no existe o no se encuentra activo.");
         }
 
-        var sala = await _salaRepository.GetByIdAsync(dto.SalaId, cancellationToken);
-        if (sala == null || !sala.Benabled)
+        var esAgente = AliasFuncionario.EsRolAgenteAtencion(rol.Sdescripcion);
+        Sala? sala;
+
+        if (esAgente)
         {
-            throw new InvalidOperationException($"La sala con ID {dto.SalaId} no existe o no se encuentra activa.");
+            sala = await _salaRepository.GetByIdAsync(dto.SalaId, cancellationToken);
+            if (sala == null || !sala.Benabled)
+            {
+                throw new InvalidOperationException($"La sala con ID {dto.SalaId} no existe o no se encuentra activa.");
+            }
         }
+        else
+        {
+            // Los roles que no son agente de atención se asignan a la sala "Otros".
+            sala = await _salaRepository.GetByNombreAsync(SalasSistema.Otros, cancellationToken);
+
+            if (sala == null)
+            {
+                sala = await _salaRepository.GetByIdAsync(dto.SalaId, cancellationToken);
+                if (sala == null || !sala.Benabled)
+                {
+                    throw new InvalidOperationException(
+                        $"No existe la sala '{SalasSistema.Otros}' y la sala con ID {dto.SalaId} no es válida.");
+                }
+            }
+        }
+
+        var prefijoAlias = esAgente
+            ? null
+            : AliasFuncionario.ObtenerPrefijoRol(rol.Sdescripcion);
 
         var alias = await AliasFuncionarioResolver.ResolverAsync(
             _repository,
             sala.IdSala,
             dto.SaliasFuncionario,
+            prefijoRol: prefijoAlias,
             cancellationToken: cancellationToken);
 
         var funcionario = new Funcionario
@@ -68,7 +95,7 @@ public class AuthService : IAuthService
             SprimerApellido = dto.SprimerApellido.Trim(),
             SsegundoApellido = string.IsNullOrWhiteSpace(dto.SsegundoApellido) ? null : dto.SsegundoApellido.Trim(),
             RolId = dto.RolId,
-            SalaId = dto.SalaId,
+            SalaId = sala.IdSala,
             Benabled = true,
             SaliasFuncionario = alias
         };

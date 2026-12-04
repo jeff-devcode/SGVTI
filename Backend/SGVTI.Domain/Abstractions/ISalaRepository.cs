@@ -8,5 +8,6 @@ namespace SGVTI.Domain.Abstractions;
 public interface ISalaRepository : IRepository<Sala, int>
 {
     Task<IEnumerable<Sala>> GetAllAsync(bool soloActivas = true, CancellationToken cancellationToken = default);
+    Task<Sala?> GetByNombreAsync(string nombre, CancellationToken cancellationToken = default);
 }
 

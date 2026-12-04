@@ -101,6 +101,12 @@ public class FuncionarioRepository : Repository<Funcionario, int>, IFuncionarioR
             .FirstOrDefaultAsync(s => s.IdSala == salaId, cancellationToken);
 
         var prefijo = AliasFuncionario.ObtenerPrefijo(sala?.Snombre);
+        return await GetSiguienteAliasPorPrefijoAsync(prefijo, cancellationToken);
+    }
+
+    public async Task<string> GetSiguienteAliasPorPrefijoAsync(string prefijo, CancellationToken cancellationToken = default)
+    {
+        var prefijoNormalizado = string.IsNullOrWhiteSpace(prefijo) ? "Usuario" : prefijo.Trim();
 
         var aliasExistentes = await _dbSet.AsNoTracking()
             .Where(f => f.SaliasFuncionario != null && f.SaliasFuncionario != string.Empty)
@@ -130,7 +136,7 @@ public class FuncionarioRepository : Repository<Funcionario, int>, IFuncionarioR
             var prefijoAlias = alias[..(indiceFinal + 1)];
 
             if (int.TryParse(digitos, out var numero) &&
-                string.Equals(prefijoAlias, prefijo, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(prefijoAlias, prefijoNormalizado, StringComparison.OrdinalIgnoreCase) &&
                 numero > maxNumero)
             {
                 maxNumero = numero;
@@ -142,7 +148,7 @@ public class FuncionarioRepository : Repository<Funcionario, int>, IFuncionarioR
 
         do
         {
-            candidato = AliasFuncionario.GenerarCandidato(prefijo, siguiente);
+            candidato = AliasFuncionario.GenerarCandidato(prefijoNormalizado, siguiente);
             siguiente++;
         }
         while (ocupados.Contains(candidato));
