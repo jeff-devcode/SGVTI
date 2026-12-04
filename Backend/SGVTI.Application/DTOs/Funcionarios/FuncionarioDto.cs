@@ -31,6 +31,7 @@ public class FuncionarioCreateDto
     public string SpasswordHash { get; set; } = string.Empty;
     public int RolId { get; set; }
     public int SalaId { get; set; }
+    public string? SaliasFuncionario { get; set; }
 }
 
 public class FuncionarioUpdateDto
@@ -42,6 +43,7 @@ public class FuncionarioUpdateDto
     public int RolId { get; set; }
     public int SalaId { get; set; }
     public bool Benabled { get; set; } = true;
+    public string? SaliasFuncionario { get; set; }
 }
 
 /// <summary>

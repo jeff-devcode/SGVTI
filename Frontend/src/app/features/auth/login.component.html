@@ -34,26 +34,24 @@
             </div>
 
             <form (ngSubmit)="onLogin()" class="space-y-4">
-                <!-- Número de Documento (1 a 9 dígitos numéricos) -->
+                <!-- Usuario (alias) del funcionario -->
                 <div>
                     <label class="block text-surface-900 dark:text-surface-0 font-medium text-sm mb-2">
-                        Nro de Documento <span class="text-red-500">*</span>
+                        Usuario <span class="text-red-500">*</span>
                     </label>
                     <input
-                        id="ncedulaIdent"
+                        id="saliasFuncionario"
                         type="text"
                         pInputText
-                        [(ngModel)]="ncedulaIdentStr"
-                        name="ncedulaIdent"
-                        (input)="onCedulaInput($event)"
-                        maxlength="9"
-                        inputmode="numeric"
-                        pattern="[0-9]*"
-                        placeholder="Ej: 100000001"
+                        [(ngModel)]="usuarioAlias"
+                        name="saliasFuncionario"
+                        maxlength="50"
+                        autocomplete="off"
+                        placeholder="Ej: Fuero001"
                         class="w-full"
                         required />
                     <small class="text-[11px] text-muted-color block mt-1">
-                        Solo dígitos numéricos (hasta 9 dígitos).
+                        Usuario institucional (alias) del funcionario. Si no lo conoce, puede usar el número de documento.
                     </small>
                 </div>
 

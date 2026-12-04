@@ -33,6 +33,7 @@ export interface RegisterFuncionarioDto {
     confirmPassword: string;
     rolId: number;
     salaId?: number | null;
+    saliasFuncionario?: string;
 }
 
 export interface PgFuncionarioUpdateDto {
@@ -43,6 +44,7 @@ export interface PgFuncionarioUpdateDto {
     rolId?: number | null;
     salaId?: number | null;
     benabled?: boolean;
+    saliasFuncionario?: string | null;
 }
 
 export interface ResetPasswordDto {

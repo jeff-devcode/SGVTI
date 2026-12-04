@@ -57,4 +57,47 @@ public class FuncionarioRepository : Repository<Funcionario, int>, IFuncionarioR
         var nac = nacionalidad.Trim().ToUpper();
         return await _dbSet.AnyAsync(f => f.Snacionalidad == nac && f.NcedulaIdent == cedula, cancellationToken);
     }
+
+    public async Task<Funcionario?> GetByAliasAsync(string alias, CancellationToken cancellationToken = default)
+    {
+        var aliasNormalizado = (alias ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(aliasNormalizado))
+        {
+            return null;
+        }
+
+        return await _dbSet.AsNoTracking()
+            .Include(f => f.Rol)
+            .Include(f => f.Sala)
+            .FirstOrDefaultAsync(f => f.SaliasFuncionario != null && f.SaliasFuncionario.Trim().ToLower() == aliasNormalizado.ToLower(), cancellationToken);
+    }
+
+    public async Task<string> GetSiguienteAliasAsync(int salaId, CancellationToken cancellationToken = default)
+    {
+        var sala = await _context.Set<Sala>().AsNoTracking()
+            .FirstOrDefaultAsync(s => s.IdSala == salaId, cancellationToken);
+
+        var funcionarios = await _dbSet.AsNoTracking()
+            .Where(f => f.SalaId == salaId && !string.IsNullOrWhiteSpace(f.SaliasFuncionario))
+            .ToListAsync(cancellationToken);
+
+        string? prefijo = sala?.Snombre?.Trim();
+        int maxNumero = 0;
+
+        foreach (var f in funcionarios)
+        {
+            var alias = (f.SaliasFuncionario ?? string.Empty).Trim();
+            var indiceFinal = alias.Length - 1;
+            while (indiceFinal >= 0 && char.IsDigit(alias[indiceFinal])) indiceFinal--;
+
+            var digitos = indiceFinal + 1 < alias.Length ? alias[(indiceFinal + 1)..] : string.Empty;
+            if (int.TryParse(digitos, out var numero) && numero > maxNumero)
+            {
+                maxNumero = numero;
+                prefijo = alias[..(indiceFinal + 1)];
+            }
+        }
+
+        return $"{prefijo ?? string.Empty}{(maxNumero + 1):D3}";
+    }
 }

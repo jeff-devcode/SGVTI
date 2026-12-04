@@ -15,14 +15,14 @@ public class AuthService : IAuthService
     private readonly IFuncionarioPreguntaSeguridadRepository _funcionarioPreguntasRepo;
 
     public AuthService(
-        IFuncionarioRepository repository,
+        IFuncionarioRepository repository, 
         IRolRepository rolRepository,
         ISalaRepository salaRepository,
         IPasswordHashService passwordHashService,
         ITokenService tokenService,
         IFuncionarioPreguntaSeguridadRepository funcionarioPreguntasRepo)
     {
-        _repository = repository;
+        _repository = repository; 
         _rolRepository = rolRepository;
         _salaRepository = salaRepository;
         _passwordHashService = passwordHashService;
@@ -62,7 +62,10 @@ public class AuthService : IAuthService
             SsegundoApellido = string.IsNullOrWhiteSpace(dto.SsegundoApellido) ? null : dto.SsegundoApellido.Trim(),
             RolId = dto.RolId,
             SalaId = dto.SalaId,
-            Benabled = true
+            Benabled = true,
+            SaliasFuncionario = string.IsNullOrWhiteSpace(dto.SaliasFuncionario)
+                ? await _repository.GetSiguienteAliasAsync(sala!.IdSala, cancellationToken)
+                : dto.SaliasFuncionario.Trim()
         };
 
         funcionario.SpasswordHash = _passwordHashService.HashPassword(funcionario, dto.Password);
@@ -88,25 +91,43 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponseDto?> LoginAsync(LoginDto dto, CancellationToken cancellationToken = default)
     {
-        var candidatos = await _repository.GetByCedulaAsync(dto.NcedulaIdent, cancellationToken);
-        if (candidatos.Count == 0)
+        // El inicio de sesión puede resolverse por alias (usuario) o por cédula de identidad.
+        var alias = (dto.SaliasFuncionario ?? string.Empty).Trim();
+        Funcionario? funcionario = null;
+
+        if (!string.IsNullOrWhiteSpace(alias))
+        {
+            funcionario = await _repository.GetByAliasAsync(alias, cancellationToken);
+        }
+
+        if (funcionario is null)
+        {
+            var candidatos = await _repository.GetByCedulaAsync(dto.NcedulaIdent ?? 0, cancellationToken);
+            if (candidatos.Count == 0)
+            {
+                return null;
+            }
+
+            // La nacionalidad es solo una pista de compatibilidad con clientes antiguos.
+            var pista = string.IsNullOrWhiteSpace(dto.Snacionalidad)
+                ? null
+                : dto.Snacionalidad.Trim().ToUpperInvariant();
+
+            funcionario = candidatos
+                .Where(f => f.Benabled)
+                .OrderByDescending(f => pista is not null && f.Snacionalidad == pista)
+                .ThenBy(f => f.Snacionalidad)
+                .ThenBy(f => f.IdFuncionario)
+                .FirstOrDefault(f => _passwordHashService.VerifyPassword(f, f.SpasswordHash, dto.Password));
+        }
+
+        if (funcionario is null)
         {
             return null;
         }
 
-        // La nacionalidad es solo una pista de compatibilidad con clientes antiguos.
-        var pista = string.IsNullOrWhiteSpace(dto.Snacionalidad)
-            ? null
-            : dto.Snacionalidad.Trim().ToUpperInvariant();
-
-        var funcionario = candidatos
-            .Where(f => f.Benabled)
-            .OrderByDescending(f => pista is not null && f.Snacionalidad == pista)
-            .ThenBy(f => f.Snacionalidad)
-            .ThenBy(f => f.IdFuncionario)
-            .FirstOrDefault(f => _passwordHashService.VerifyPassword(f, f.SpasswordHash, dto.Password));
-
-        if (funcionario is null)
+        // Validación de la contraseña para cualquier medio de identificación (alias o cédula).
+        if (!_passwordHashService.VerifyPassword(funcionario, funcionario.SpasswordHash, dto.Password))
         {
             return null;
         }
@@ -148,6 +169,7 @@ public class AuthService : IAuthService
         SalaId = f.SalaId,
         NombreSala = f.Sala?.Snombre ?? string.Empty,
         Benabled = f.Benabled,
-        DfechaCreacion = f.DfechaCreacion
+        DfechaCreacion = f.DfechaCreacion,
+        SaliasFuncionario = f.SaliasFuncionario
     };
 }

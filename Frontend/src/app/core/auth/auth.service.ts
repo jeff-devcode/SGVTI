@@ -127,7 +127,8 @@ export class AuthService {
     recordarUsuario(dto: LoginDto): void {
         const usuario: UsuarioRecordado = {
             snacionalidad: (dto.snacionalidad || 'V').toUpperCase(),
-            ncedulaIdent: Number(dto.ncedulaIdent)
+            ncedulaIdent: Number(dto.ncedulaIdent ?? 0),
+            saliasFuncionario: dto.saliasFuncionario
         };
 
         this.rememberedUser.set(usuario);
@@ -269,10 +270,11 @@ export class AuthService {
 
         try {
             const usuario = JSON.parse(raw) as UsuarioRecordado;
-            if (!usuario?.ncedulaIdent) return null;
+            if (!usuario?.ncedulaIdent && !usuario?.saliasFuncionario) return null;
             return {
                 snacionalidad: usuario.snacionalidad || 'V',
-                ncedulaIdent: Number(usuario.ncedulaIdent)
+                ncedulaIdent: Number(usuario.ncedulaIdent ?? 0),
+                saliasFuncionario: usuario.saliasFuncionario
             };
         } catch {
             localStorage.removeItem(STORAGE_KEY_REMEMBERED_USER);

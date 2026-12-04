@@ -33,6 +33,7 @@ import { RecuperarContrasenaDialogComponent } from './recuperar-contrasena-dialo
 export class SgvtiLoginComponent implements OnInit {
     snacionalidad: string = 'V';
     ncedulaIdentStr: string = '';
+    usuarioAlias: string = '';
     password: string = '';
     checked: boolean = false;
     recordarAccesoEnEsteEquipo: boolean = false;
@@ -53,7 +54,8 @@ export class SgvtiLoginComponent implements OnInit {
         const usuarioRecordado = this.authService.rememberedUser();
         if (usuarioRecordado) {
             this.snacionalidad = usuarioRecordado.snacionalidad;
-            this.ncedulaIdentStr = String(usuarioRecordado.ncedulaIdent);
+            this.usuarioAlias = usuarioRecordado.saliasFuncionario || String(usuarioRecordado.ncedulaIdent || '');
+            this.ncedulaIdentStr = String(usuarioRecordado.ncedulaIdent || '');
             this.checked = true;
         }
 
@@ -75,7 +77,8 @@ export class SgvtiLoginComponent implements OnInit {
 
     onPasswordRestablecida(usuario: UsuarioRecordado): void {
         this.snacionalidad = usuario.snacionalidad;
-        this.ncedulaIdentStr = String(usuario.ncedulaIdent);
+        this.usuarioAlias = usuario.saliasFuncionario || String(usuario.ncedulaIdent || '');
+        this.ncedulaIdentStr = String(usuario.ncedulaIdent || '');
         this.password = '';
         this.recordarAccesoEnEsteEquipo = false;
         if (this.esEscritorio) {
@@ -95,6 +98,7 @@ export class SgvtiLoginComponent implements OnInit {
             if (!credenciales) return;
 
             this.snacionalidad = credenciales.snacionalidad;
+            this.usuarioAlias = String(credenciales.ncedulaIdent || '');
             this.ncedulaIdentStr = String(credenciales.ncedulaIdent);
             this.password = credenciales.password;
             this.recordarAccesoEnEsteEquipo = true;
@@ -114,10 +118,11 @@ export class SgvtiLoginComponent implements OnInit {
     onLogin(): void {
         this.mensajeError = null;
         this.respuestaInicioPendiente = null;
-        const cedulaNum = parseInt(this.ncedulaIdentStr.replace(/\D/g, ''), 10);
+        const alias = (this.usuarioAlias || '').trim();
+        const cedulaNum = parseInt((this.ncedulaIdentStr || '').replace(/\D/g, ''), 10);
 
-        if (!cedulaNum || isNaN(cedulaNum)) {
-            this.mensajeError = 'Debe ingresar un número de documento válido (1 a 9 dígitos).';
+        if (!alias && !cedulaNum) {
+            this.mensajeError = 'Debe ingresar un usuario (alias) o un número de documento válido.';
             return;
         }
 
@@ -126,10 +131,13 @@ export class SgvtiLoginComponent implements OnInit {
             return;
         }
 
-        const dto: LoginDto = {
-            ncedulaIdent: cedulaNum,
-            password: this.password
-        };
+        const dto: LoginDto = { password: this.password };
+        if (alias) {
+            dto.saliasFuncionario = alias;
+        } else if (cedulaNum) {
+            dto.ncedulaIdent = cedulaNum;
+            dto.snacionalidad = this.snacionalidad;
+        }
 
         this.cargando = true;
         this.authService.login(dto).subscribe({
@@ -172,7 +180,7 @@ export class SgvtiLoginComponent implements OnInit {
                 if (puedeRecordarAcceso) {
                     await escritorio.guardarAccesoRecordado({
                         snacionalidad: nacionalidad,
-                        ncedulaIdent: dto.ncedulaIdent,
+                        ncedulaIdent: dto.ncedulaIdent ?? 0,
                         password: dto.password
                     });
                 } else {

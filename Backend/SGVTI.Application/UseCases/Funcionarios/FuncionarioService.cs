@@ -29,7 +29,7 @@ public class FuncionarioService : IFuncionarioService
         ICurrentUserService currentUserService,
         IDefaultPasswordProvider defaultPasswordProvider)
     {
-        _repository = repository;
+        _repository = repository; 
         _passwordHashService = passwordHashService;
         _currentUserService = currentUserService;
         _defaultPasswordProvider = defaultPasswordProvider;
@@ -69,7 +69,14 @@ public class FuncionarioService : IFuncionarioService
             Benabled = true
         };
 
-        entity.SpasswordHash = _passwordHashService.HashPassword(entity, dto.SpasswordHash);
+        string aliasGenerado = string.IsNullOrWhiteSpace(dto.SaliasFuncionario)
+            ? await _repository.GetSiguienteAliasAsync(dto.SalaId)
+            : dto.SaliasFuncionario.Trim();
+        entity.SaliasFuncionario = aliasGenerado;
+
+        entity.SpasswordHash = string.IsNullOrWhiteSpace(dto.SpasswordHash)
+            ? _passwordHashService.HashPassword(entity, _defaultPasswordProvider.GetDefaultResetPassword())
+            : _passwordHashService.HashPassword(entity, dto.SpasswordHash);
 
         await _repository.AddAsync(entity);
         await _repository.SaveChangesAsync();
@@ -90,6 +97,13 @@ public class FuncionarioService : IFuncionarioService
         entity.RolId = dto.RolId;
         entity.SalaId = dto.SalaId;
         entity.Benabled = dto.Benabled;
+
+        // Al editar: solo se actualiza el alias si se envía uno nuevo en el DTO.
+        // Si no se envía, se conserva el alias existente del funcionario.
+        if (!string.IsNullOrWhiteSpace(dto.SaliasFuncionario))
+        {
+            entity.SaliasFuncionario = dto.SaliasFuncionario.Trim();
+        }
 
         await _repository.UpdateAsync(entity);
         await _repository.SaveChangesAsync();

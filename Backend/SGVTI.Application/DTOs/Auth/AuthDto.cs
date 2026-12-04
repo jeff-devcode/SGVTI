@@ -40,6 +40,12 @@ public class RegisterFuncionarioDto
     [Range(1, int.MaxValue, ErrorMessage = "Debe asignar un rol válido.")]
     public int RolId { get; set; }
 
+    /// <summary>
+    /// Alias (usuario) del funcionario. Si se omite, se asigna automáticamente
+    /// a partir del nombre de la sala asignada.
+    /// </summary>
+    public string? SaliasFuncionario { get; set; }
+
     [Required(ErrorMessage = "El identificador de sala es requerido.")]
     [Range(1, int.MaxValue, ErrorMessage = "Debe asignar una sala válida.")]
     public int SalaId { get; set; }
@@ -50,9 +56,14 @@ public class LoginDto
     // Pista opcional para clientes antiguos; el login ya no la exige.
     public string? Snacionalidad { get; set; }
 
-    [Required(ErrorMessage = "La cédula de identidad es requerida.")]
     [Range(1, 999_999_999, ErrorMessage = "El número de cédula debe ser válido.")]
-    public int NcedulaIdent { get; set; }
+    public int? NcedulaIdent { get; set; }
+
+    /// <summary>
+    /// Alias (usuario) del funcionario. Si se envía, el inicio de sesión se
+    /// resuelve por alias; en caso contrario se usa la cédula de identidad.
+    /// </summary>
+    public string? SaliasFuncionario { get; set; }
 
     [Required(ErrorMessage = "La contraseña es requerida.")]
     public string Password { get; set; } = string.Empty;

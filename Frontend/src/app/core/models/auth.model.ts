@@ -6,7 +6,9 @@ import { PgFuncionarioResponseDto } from './funcionario.model';
 
 export interface LoginDto {
     snacionalidad?: string; // 'V', 'E' o 'J'
-    ncedulaIdent: number;
+    ncedulaIdent?: number;
+    /** Alias (usuario) del funcionario. Si se envía, el login se resuelve por alias. */
+    saliasFuncionario?: string;
     password: string;
 }
 
@@ -34,6 +36,7 @@ export interface ChangePasswordDto {
 export interface UsuarioRecordado {
     snacionalidad: string;
     ncedulaIdent: number;
+    saliasFuncionario?: string;
 }
 
 // =========================================================================

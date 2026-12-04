@@ -106,6 +106,7 @@ export class SesionFormComponent implements OnInit, OnChanges {
             confirmPassword: [''],
             rolId: [null as number | null, [Validators.required]],
             salaId: [{ value: null as number | null, disabled: true }],
+            saliasFuncionario: [''],
         }, {
             validators: this.modo === 'alta' ? [passwordMatchValidator] : []
         });
@@ -246,6 +247,7 @@ export class SesionFormComponent implements OnInit, OnChanges {
                 ssegundoApellido: this.funcionario.ssegundoApellido || '',
                 rolId: this.funcionario.rolId ? Number(this.funcionario.rolId) : null,
                 salaId: this.funcionario.salaId ? Number(this.funcionario.salaId) : null,
+                saliasFuncionario: this.funcionario.saliasFuncionario || '',
             });
 
             this.evaluarAsignacionSala(this.funcionario.rolId ? Number(this.funcionario.rolId) : null);
@@ -331,7 +333,8 @@ export class SesionFormComponent implements OnInit, OnChanges {
                 password: raw.password,
                 confirmPassword: raw.confirmPassword,
                 rolId: Number(raw.rolId),
-                salaId: this.esRolFuncionario() && raw.salaId ? Number(raw.salaId) : 11
+                salaId: this.esRolFuncionario() && raw.salaId ? Number(raw.salaId) : Number(this.salasDisponibles().find(s => s.benabled)?.idSala ?? 11),
+                saliasFuncionario: (raw.saliasFuncionario || '').trim() || undefined
             };
 
             this.authService.register(dto).subscribe({
@@ -374,7 +377,8 @@ export class SesionFormComponent implements OnInit, OnChanges {
                 sprimerApellido: (raw.sprimerApellido || '').trim(),
                 ssegundoApellido: raw.ssegundoApellido ? raw.ssegundoApellido.trim() : null,
                 rolId: Number(raw.rolId),
-                salaId: this.esRolFuncionario() && raw.salaId ? Number(raw.salaId) : 11
+                salaId: this.esRolFuncionario() && raw.salaId ? Number(raw.salaId) : Number(this.funcionario?.salaId ?? this.salasDisponibles().find(s => s.benabled)?.idSala ?? 11),
+                saliasFuncionario: (raw.saliasFuncionario || '').trim() || null
             };
 
             this.funcionariosService.actualizar(this.funcionario.idFuncionario, dto).subscribe({
