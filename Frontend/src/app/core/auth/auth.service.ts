@@ -75,9 +75,10 @@ export class AuthService {
             tap(res => {
                 if (res?.token) {
                     this.establecerSesion(res.token, res.funcionario || null);
-                    const esFuncionario = res.funcionario?.rolId === ROL_IDS.funcionario;
+                    const esAdmin = res.funcionario?.rolId === ROL_IDS.administrador;
+                    // Solo el Administrador debe cambiar la contraseña temporal.
                     this.establecerCambioContrasenaRequerido(
-                        !esFuncionario && dto.password === AuthService.DEFAULT_RESET_PASSWORD
+                        esAdmin && dto.password === AuthService.DEFAULT_RESET_PASSWORD
                     );
                     // Exigencia de preguntas de seguridad deshabilitada: el flag se mantiene en false.
                     this.establecerPreguntasSeguridadRequeridas(false);

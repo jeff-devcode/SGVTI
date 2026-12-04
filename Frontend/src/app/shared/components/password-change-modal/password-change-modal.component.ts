@@ -25,8 +25,8 @@ export class PasswordChangeModalComponent {
 
     readonly visible = computed(
         () =>
+            this.authService.isAdmin() &&
             this.authService.mustChangePassword() &&
-            !this.authService.isFuncionario() &&
             !this.url().includes('cambiar-contrasena') &&
             !this.url().includes('seguridad')
     );
