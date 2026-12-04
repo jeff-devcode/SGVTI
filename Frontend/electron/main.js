@@ -157,6 +157,7 @@ ipcMain.handle('acceso:leer', async () => {
         return {
             snacionalidad: String(credenciales.snacionalidad ?? 'V'),
             ncedulaIdent: Number(credenciales.ncedulaIdent),
+            saliasFuncionario: String(credenciales.saliasFuncionario ?? ''),
             password: String(credenciales.password ?? '')
         };
     } catch {
@@ -169,6 +170,7 @@ ipcMain.handle('acceso:guardar', async (_evento, credenciales) => {
     const datos = {
         snacionalidad: String(credenciales?.snacionalidad ?? 'V'),
         ncedulaIdent: Number(credenciales?.ncedulaIdent),
+        saliasFuncionario: String(credenciales?.saliasFuncionario ?? ''),
         password: String(credenciales?.password ?? '')
     };
 

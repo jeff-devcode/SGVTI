@@ -60,8 +60,8 @@ export class AuthService {
     /**
      * POST /Auth/register
      */
-    register(dto: RegisterFuncionarioDto): Observable<PgFuncionarioResponseDto> {
-        return this.http.post<PgFuncionarioResponseDto>(`${this.baseUrl}/Auth/register`, dto);
+    register(dto: RegisterFuncionarioDto): Observable<AuthResponseDto> {
+        return this.http.post<AuthResponseDto>(`${this.baseUrl}/Auth/register`, dto);
     }
 
     /**

@@ -1,6 +1,7 @@
 export interface CredencialesRecordadasDesktop {
     snacionalidad: string;
     ncedulaIdent: number;
+    saliasFuncionario?: string;
     password: string;
 }
 

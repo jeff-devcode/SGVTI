@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SGVTI.Infrastructure.Persistence;
 using SGVTI.Domain.Abstractions;
+using SGVTI.Domain.Common;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Infrastructure.Repositories;
@@ -69,7 +70,29 @@ public class FuncionarioRepository : Repository<Funcionario, int>, IFuncionarioR
         return await _dbSet.AsNoTracking()
             .Include(f => f.Rol)
             .Include(f => f.Sala)
-            .FirstOrDefaultAsync(f => f.SaliasFuncionario != null && f.SaliasFuncionario.Trim().ToLower() == aliasNormalizado.ToLower(), cancellationToken);
+            .Where(f => f.SaliasFuncionario != null && f.SaliasFuncionario.Trim().ToLower() == aliasNormalizado.ToLower())
+            .OrderByDescending(f => f.Benabled)
+            .ThenBy(f => f.IdFuncionario)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<bool> ExistsAliasAsync(
+        string alias,
+        int? excluirFuncionarioId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var aliasNormalizado = (alias ?? string.Empty).Trim().ToLower();
+        if (string.IsNullOrWhiteSpace(aliasNormalizado))
+        {
+            return false;
+        }
+
+        return await _dbSet.AsNoTracking()
+            .AnyAsync(f =>
+                f.SaliasFuncionario != null &&
+                f.SaliasFuncionario.Trim().ToLower() == aliasNormalizado &&
+                (!excluirFuncionarioId.HasValue || f.IdFuncionario != excluirFuncionarioId.Value),
+                cancellationToken);
     }
 
     public async Task<string> GetSiguienteAliasAsync(int salaId, CancellationToken cancellationToken = default)
@@ -77,27 +100,53 @@ public class FuncionarioRepository : Repository<Funcionario, int>, IFuncionarioR
         var sala = await _context.Set<Sala>().AsNoTracking()
             .FirstOrDefaultAsync(s => s.IdSala == salaId, cancellationToken);
 
-        var funcionarios = await _dbSet.AsNoTracking()
-            .Where(f => f.SalaId == salaId && !string.IsNullOrWhiteSpace(f.SaliasFuncionario))
+        var prefijo = AliasFuncionario.ObtenerPrefijo(sala?.Snombre);
+
+        var aliasExistentes = await _dbSet.AsNoTracking()
+            .Where(f => f.SaliasFuncionario != null && f.SaliasFuncionario != string.Empty)
+            .Select(f => f.SaliasFuncionario)
             .ToListAsync(cancellationToken);
 
-        string? prefijo = sala?.Snombre?.Trim();
-        int maxNumero = 0;
+        var ocupados = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var maxNumero = 0;
 
-        foreach (var f in funcionarios)
+        foreach (var aliasGuardado in aliasExistentes)
         {
-            var alias = (f.SaliasFuncionario ?? string.Empty).Trim();
+            var alias = (aliasGuardado ?? string.Empty).Trim();
+            if (alias.Length == 0)
+            {
+                continue;
+            }
+
+            ocupados.Add(alias);
+
             var indiceFinal = alias.Length - 1;
-            while (indiceFinal >= 0 && char.IsDigit(alias[indiceFinal])) indiceFinal--;
+            while (indiceFinal >= 0 && char.IsDigit(alias[indiceFinal]))
+            {
+                indiceFinal--;
+            }
 
             var digitos = indiceFinal + 1 < alias.Length ? alias[(indiceFinal + 1)..] : string.Empty;
-            if (int.TryParse(digitos, out var numero) && numero > maxNumero)
+            var prefijoAlias = alias[..(indiceFinal + 1)];
+
+            if (int.TryParse(digitos, out var numero) &&
+                string.Equals(prefijoAlias, prefijo, StringComparison.OrdinalIgnoreCase) &&
+                numero > maxNumero)
             {
                 maxNumero = numero;
-                prefijo = alias[..(indiceFinal + 1)];
             }
         }
 
-        return $"{prefijo ?? string.Empty}{(maxNumero + 1):D3}";
+        var siguiente = maxNumero + 1;
+        string candidato;
+
+        do
+        {
+            candidato = AliasFuncionario.GenerarCandidato(prefijo, siguiente);
+            siguiente++;
+        }
+        while (ocupados.Contains(candidato));
+
+        return candidato;
     }
 }

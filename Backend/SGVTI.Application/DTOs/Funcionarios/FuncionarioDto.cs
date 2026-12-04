@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace SGVTI.Application.DTOs.Funcionarios;
 
 public class FuncionarioResponseDto
@@ -31,6 +33,7 @@ public class FuncionarioCreateDto
     public string SpasswordHash { get; set; } = string.Empty;
     public int RolId { get; set; }
     public int SalaId { get; set; }
+    [StringLength(50, ErrorMessage = "El alias no puede superar 50 caracteres.")]
     public string? SaliasFuncionario { get; set; }
 }
 
@@ -42,7 +45,12 @@ public class FuncionarioUpdateDto
     public string? SsegundoApellido { get; set; }
     public int RolId { get; set; }
     public int SalaId { get; set; }
-    public bool Benabled { get; set; } = true;
+    public bool? Benabled { get; set; }
+    /// <summary>
+    /// Alias del funcionario. Si se omite o es null, se conserva el actual
+    /// (salvo que cambie la sala). Si es cadena vacía, se regenera.
+    /// </summary>
+    [StringLength(50, ErrorMessage = "El alias no puede superar 50 caracteres.")]
     public string? SaliasFuncionario { get; set; }
 }
 

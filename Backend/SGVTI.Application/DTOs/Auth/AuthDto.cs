@@ -44,6 +44,7 @@ public class RegisterFuncionarioDto
     /// Alias (usuario) del funcionario. Si se omite, se asigna automáticamente
     /// a partir del nombre de la sala asignada.
     /// </summary>
+    [StringLength(50, ErrorMessage = "El alias no puede superar 50 caracteres.")]
     public string? SaliasFuncionario { get; set; }
 
     [Required(ErrorMessage = "El identificador de sala es requerido.")]

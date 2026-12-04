@@ -98,8 +98,10 @@ export class SgvtiLoginComponent implements OnInit {
             if (!credenciales) return;
 
             this.snacionalidad = credenciales.snacionalidad;
-            this.usuarioAlias = String(credenciales.ncedulaIdent || '');
-            this.ncedulaIdentStr = String(credenciales.ncedulaIdent);
+            // Si el equipo guardó el alias, se usa; si no, se usa la cédula como
+            // respaldo (el backend también acepta la cédula en el campo usuario).
+            this.usuarioAlias = credenciales.saliasFuncionario || String(credenciales.ncedulaIdent || '');
+            this.ncedulaIdentStr = String(credenciales.ncedulaIdent || '');
             this.password = credenciales.password;
             this.recordarAccesoEnEsteEquipo = true;
         } catch (error) {
@@ -132,7 +134,18 @@ export class SgvtiLoginComponent implements OnInit {
         }
 
         const dto: LoginDto = { password: this.password };
-        if (alias) {
+        const aliasEsCedula = /^\d+$/.test(alias);
+
+        if (aliasEsCedula && Number(alias) <= 0) {
+            this.mensajeError = 'Ingrese un usuario o un número de documento válido.';
+            return;
+        }
+
+        if (aliasEsCedula) {
+            // El campo "Usuario" también acepta el número de documento.
+            dto.ncedulaIdent = Number(alias);
+            dto.snacionalidad = this.snacionalidad;
+        } else if (alias) {
             dto.saliasFuncionario = alias;
         } else if (cedulaNum) {
             dto.ncedulaIdent = cedulaNum;
@@ -168,9 +181,16 @@ export class SgvtiLoginComponent implements OnInit {
             dto.password !== AuthService.DEFAULT_RESET_PASSWORD;
         const recordarUsuario = escritorio ? puedeRecordarAcceso : this.checked;
         const nacionalidad = res.funcionario?.snacionalidad || this.snacionalidad || 'V';
+        const cedulaRecordada = res.funcionario?.ncedulaIdent ?? dto.ncedulaIdent ?? 0;
+        const aliasRecordado = res.funcionario?.saliasFuncionario || dto.saliasFuncionario;
 
         if (recordarUsuario) {
-            this.authService.recordarUsuario({ ...dto, snacionalidad: nacionalidad });
+            this.authService.recordarUsuario({
+                ...dto,
+                snacionalidad: nacionalidad,
+                ncedulaIdent: cedulaRecordada,
+                saliasFuncionario: aliasRecordado
+            });
         } else {
             this.authService.olvidarUsuario();
         }
@@ -180,7 +200,8 @@ export class SgvtiLoginComponent implements OnInit {
                 if (puedeRecordarAcceso) {
                     await escritorio.guardarAccesoRecordado({
                         snacionalidad: nacionalidad,
-                        ncedulaIdent: dto.ncedulaIdent ?? 0,
+                        ncedulaIdent: cedulaRecordada,
+                        saliasFuncionario: aliasRecordado || '',
                         password: dto.password
                     });
                 } else {

@@ -1,5 +1,6 @@
 using SGVTI.Application.DTOs.Auth;
 using SGVTI.Application.DTOs.Funcionarios;
+using SGVTI.Application.UseCases.Funcionarios;
 using SGVTI.Domain.Abstractions;
 using SGVTI.Domain.Entities;
 
@@ -52,6 +53,12 @@ public class AuthService : IAuthService
             throw new InvalidOperationException($"La sala con ID {dto.SalaId} no existe o no se encuentra activa.");
         }
 
+        var alias = await AliasFuncionarioResolver.ResolverAsync(
+            _repository,
+            sala.IdSala,
+            dto.SaliasFuncionario,
+            cancellationToken: cancellationToken);
+
         var funcionario = new Funcionario
         {
             Snacionalidad = nac,
@@ -63,9 +70,7 @@ public class AuthService : IAuthService
             RolId = dto.RolId,
             SalaId = dto.SalaId,
             Benabled = true,
-            SaliasFuncionario = string.IsNullOrWhiteSpace(dto.SaliasFuncionario)
-                ? await _repository.GetSiguienteAliasAsync(sala!.IdSala, cancellationToken)
-                : dto.SaliasFuncionario.Trim()
+            SaliasFuncionario = alias
         };
 
         funcionario.SpasswordHash = _passwordHashService.HashPassword(funcionario, dto.Password);
@@ -98,30 +103,23 @@ public class AuthService : IAuthService
         if (!string.IsNullOrWhiteSpace(alias))
         {
             funcionario = await _repository.GetByAliasAsync(alias, cancellationToken);
-        }
 
-        if (funcionario is null)
-        {
-            var candidatos = await _repository.GetByCedulaAsync(dto.NcedulaIdent ?? 0, cancellationToken);
-            if (candidatos.Count == 0)
+            // Compatibilidad: si el usuario escribió su cédula en el campo de alias,
+            // se intenta resolver también como documento de identidad.
+            if (funcionario is null &&
+                int.TryParse(alias, out var cedulaEnAlias) &&
+                cedulaEnAlias > 0)
             {
-                return null;
+                funcionario = await BuscarPorCedulaConPasswordAsync(cedulaEnAlias, dto, cancellationToken);
             }
-
-            // La nacionalidad es solo una pista de compatibilidad con clientes antiguos.
-            var pista = string.IsNullOrWhiteSpace(dto.Snacionalidad)
-                ? null
-                : dto.Snacionalidad.Trim().ToUpperInvariant();
-
-            funcionario = candidatos
-                .Where(f => f.Benabled)
-                .OrderByDescending(f => pista is not null && f.Snacionalidad == pista)
-                .ThenBy(f => f.Snacionalidad)
-                .ThenBy(f => f.IdFuncionario)
-                .FirstOrDefault(f => _passwordHashService.VerifyPassword(f, f.SpasswordHash, dto.Password));
         }
 
-        if (funcionario is null)
+        if (funcionario is null && dto.NcedulaIdent is > 0)
+        {
+            funcionario = await BuscarPorCedulaConPasswordAsync(dto.NcedulaIdent.Value, dto, cancellationToken);
+        }
+
+        if (funcionario is null || !funcionario.Benabled)
         {
             return null;
         }
@@ -151,6 +149,30 @@ public class AuthService : IAuthService
             RequiereConfigurarPreguntasSeguridad = requierePreguntas,
             TotalPreguntasSeguridadConfiguradas = preguntasCount
         };
+    }
+
+    private async Task<Funcionario?> BuscarPorCedulaConPasswordAsync(
+        int cedula,
+        LoginDto dto,
+        CancellationToken cancellationToken)
+    {
+        var candidatos = await _repository.GetByCedulaAsync(cedula, cancellationToken);
+        if (candidatos.Count == 0)
+        {
+            return null;
+        }
+
+        // La nacionalidad es solo una pista de compatibilidad con clientes antiguos.
+        var pista = string.IsNullOrWhiteSpace(dto.Snacionalidad)
+            ? null
+            : dto.Snacionalidad.Trim().ToUpperInvariant();
+
+        return candidatos
+            .Where(f => f.Benabled)
+            .OrderByDescending(f => pista is not null && f.Snacionalidad == pista)
+            .ThenBy(f => f.Snacionalidad)
+            .ThenBy(f => f.IdFuncionario)
+            .FirstOrDefault(f => _passwordHashService.VerifyPassword(f, f.SpasswordHash, dto.Password));
     }
 
     private static FuncionarioResponseDto MapToDto(Funcionario f) => new()

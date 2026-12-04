@@ -102,6 +102,12 @@ export class SesionDetallePanelComponent {
         if (!this.funcionario?.idFuncionario) return;
 
         this.funcionariosService.actualizar(this.funcionario.idFuncionario, {
+            sprimerNombre: this.funcionario.sprimerNombre,
+            ssegundoNombre: this.funcionario.ssegundoNombre ?? null,
+            sprimerApellido: this.funcionario.sprimerApellido,
+            ssegundoApellido: this.funcionario.ssegundoApellido ?? null,
+            rolId: this.funcionario.rolId,
+            salaId: this.funcionario.salaId,
             benabled: nuevoEstado
         }).subscribe({
             next: (actualizado) => {

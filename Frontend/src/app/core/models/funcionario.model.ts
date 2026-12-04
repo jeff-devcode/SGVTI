@@ -69,4 +69,5 @@ export interface PgFuncionarioCreateDto {
     spasswordHash?: string;
     rolId?: number;
     salaId?: number;
+    saliasFuncionario?: string | null;
 }

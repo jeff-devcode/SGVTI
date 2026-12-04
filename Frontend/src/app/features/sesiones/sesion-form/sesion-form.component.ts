@@ -73,6 +73,9 @@ export class SesionFormComponent implements OnInit, OnChanges {
     rolesDisponibles = signal<PgRolResponseDto[]>([]);
     salasDisponibles = signal<PgSalaResponseDto[]>([]);
 
+    // Evita que la carga inicial del formulario se interprete como un cambio de sala.
+    private aplicandoDatos = false;
+
     get nombreRolSala(): string {
         const rolId = Number(this.form?.get('rolId')?.value);
         return this.roles().find(rol => Number(rol.idRol) === rolId)?.sdescripcion || 'rol seleccionado';
@@ -117,6 +120,13 @@ export class SesionFormComponent implements OnInit, OnChanges {
         // Escuchar cambios en rolId para activar o desactivar salaId
         this.form.get('rolId')?.valueChanges.subscribe(rolId => {
             this.evaluarAsignacionSala(rolId);
+        });
+
+        // Al cambiar de sala en edición, se limpia el alias para que el backend
+        // lo regenere con el prefijo de la nueva sala.
+        this.form.get('salaId')?.valueChanges.subscribe(() => {
+            if (this.aplicandoDatos || this.modo !== 'edicion' || !this.esRolFuncionario()) return;
+            this.form.get('saliasFuncionario')?.setValue('');
         });
 
         this.aplicarDatos();
@@ -238,19 +248,24 @@ export class SesionFormComponent implements OnInit, OnChanges {
         if (this.modo === 'edicion' && this.funcionario) {
             this.verificarRestriccionesCoordinador();
 
-            this.form.patchValue({
-                snacionalidad: this.funcionario.snacionalidad || 'V',
-                ncedulaIdent: this.funcionario.ncedulaIdent ? String(this.funcionario.ncedulaIdent) : '',
-                sprimerNombre: this.funcionario.sprimerNombre || '',
-                ssegundoNombre: this.funcionario.ssegundoNombre || '',
-                sprimerApellido: this.funcionario.sprimerApellido || '',
-                ssegundoApellido: this.funcionario.ssegundoApellido || '',
-                rolId: this.funcionario.rolId ? Number(this.funcionario.rolId) : null,
-                salaId: this.funcionario.salaId ? Number(this.funcionario.salaId) : null,
-                saliasFuncionario: this.funcionario.saliasFuncionario || '',
-            });
+            this.aplicandoDatos = true;
+            try {
+                this.form.patchValue({
+                    snacionalidad: this.funcionario.snacionalidad || 'V',
+                    ncedulaIdent: this.funcionario.ncedulaIdent ? String(this.funcionario.ncedulaIdent) : '',
+                    sprimerNombre: this.funcionario.sprimerNombre || '',
+                    ssegundoNombre: this.funcionario.ssegundoNombre || '',
+                    sprimerApellido: this.funcionario.sprimerApellido || '',
+                    ssegundoApellido: this.funcionario.ssegundoApellido || '',
+                    rolId: this.funcionario.rolId ? Number(this.funcionario.rolId) : null,
+                    salaId: this.funcionario.salaId ? Number(this.funcionario.salaId) : null,
+                    saliasFuncionario: this.funcionario.saliasFuncionario || '',
+                });
 
-            this.evaluarAsignacionSala(this.funcionario.rolId ? Number(this.funcionario.rolId) : null);
+                this.evaluarAsignacionSala(this.funcionario.rolId ? Number(this.funcionario.rolId) : null);
+            } finally {
+                this.aplicandoDatos = false;
+            }
         } else {
             this.edicionBloqueada.set(false);
             this.motivoBloqueo.set('');
@@ -340,29 +355,24 @@ export class SesionFormComponent implements OnInit, OnChanges {
             this.authService.register(dto).subscribe({
                 next: (res) => {
                     this.guardando.set(false);
+                    const alias = res.funcionario?.saliasFuncionario;
                     this.messageService.add({
                         severity: 'success',
                         summary: 'Funcionario Registrado',
-                        detail: `Se registró con éxito al funcionario ${dto.sprimerNombre} ${dto.sprimerApellido}.`
+                        detail: `Se registró con éxito al funcionario ${dto.sprimerNombre} ${dto.sprimerApellido}.${alias ? ` Alias: ${alias}.` : ''}`
                     });
-                    this.guardado.emit(res);
+                    this.guardado.emit(res.funcionario);
                 },
                 error: (err) => {
                     this.guardando.set(false);
                     const detalle = getApiErrorMessage(err, 'No se pudo completar el registro del funcionario.');
-                    if (err.status === 409) {
-                        this.messageService.add({
-                            severity: 'warn',
-                            summary: 'Documento ya registrado',
-                            detail: 'El documento ingresado ya pertenece a un funcionario activo en el sistema.'
-                        });
-                    } else {
-                        this.messageService.add({
-                            severity: 'error',
-                            summary: 'Error al registrar',
-                            detail: detalle
-                        });
-                    }
+                    // Un 409 puede ser por cédula duplicada o por alias duplicado;
+                    // se muestra el mensaje del backend para no confundir al usuario.
+                    this.messageService.add({
+                        severity: err.status === 409 ? 'warn' : 'error',
+                        summary: err.status === 409 ? 'Registro duplicado' : 'Error al registrar',
+                        detail: detalle
+                    });
                 }
             });
         } else {
@@ -378,7 +388,9 @@ export class SesionFormComponent implements OnInit, OnChanges {
                 ssegundoApellido: raw.ssegundoApellido ? raw.ssegundoApellido.trim() : null,
                 rolId: Number(raw.rolId),
                 salaId: this.esRolFuncionario() && raw.salaId ? Number(raw.salaId) : Number(this.funcionario?.salaId ?? this.salasDisponibles().find(s => s.benabled)?.idSala ?? 11),
-                saliasFuncionario: (raw.saliasFuncionario || '').trim() || null
+                // Se envía cadena vacía (no null) para que el backend regenere el alias
+                // cuando el usuario lo borra o cambia de sala.
+                saliasFuncionario: (raw.saliasFuncionario || '').trim()
             };
 
             this.funcionariosService.actualizar(this.funcionario.idFuncionario, dto).subscribe({

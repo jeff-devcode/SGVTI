@@ -69,9 +69,11 @@ public class FuncionarioService : IFuncionarioService
             Benabled = true
         };
 
-        string aliasGenerado = string.IsNullOrWhiteSpace(dto.SaliasFuncionario)
-            ? await _repository.GetSiguienteAliasAsync(dto.SalaId)
-            : dto.SaliasFuncionario.Trim();
+        string aliasGenerado = await AliasFuncionarioResolver.ResolverAsync(
+            _repository,
+            dto.SalaId,
+            dto.SaliasFuncionario);
+
         entity.SaliasFuncionario = aliasGenerado;
 
         entity.SpasswordHash = string.IsNullOrWhiteSpace(dto.SpasswordHash)
@@ -90,20 +92,36 @@ public class FuncionarioService : IFuncionarioService
         var entity = await _repository.GetByIdAsync(id);
         if (entity is null) return null;
 
+        // Si el cliente no envía una sala válida (por ejemplo, roles que no operan
+        // desde sala), se conserva la sala actual para no romper la relación.
+        var salaDestino = dto.SalaId > 0 ? dto.SalaId : entity.SalaId;
+        var salaCambio = entity.SalaId != salaDestino;
+
         entity.SprimerNombre = dto.SprimerNombre.Trim();
         entity.SsegundoNombre = string.IsNullOrWhiteSpace(dto.SsegundoNombre) ? null : dto.SsegundoNombre.Trim();
         entity.SprimerApellido = dto.SprimerApellido.Trim();
         entity.SsegundoApellido = string.IsNullOrWhiteSpace(dto.SsegundoApellido) ? null : dto.SsegundoApellido.Trim();
         entity.RolId = dto.RolId;
-        entity.SalaId = dto.SalaId;
-        entity.Benabled = dto.Benabled;
+        entity.SalaId = salaDestino;
 
-        // Al editar: solo se actualiza el alias si se envía uno nuevo en el DTO.
-        // Si no se envía, se conserva el alias existente del funcionario.
-        if (!string.IsNullOrWhiteSpace(dto.SaliasFuncionario))
+        // Solo se modifica el estado si el cliente lo envía explícitamente.
+        // El formulario de edición no lo envía y así no se reactivan cuentas deshabilitadas.
+        if (dto.Benabled.HasValue)
         {
-            entity.SaliasFuncionario = dto.SaliasFuncionario.Trim();
+            entity.Benabled = dto.Benabled.Value;
         }
+
+        // Reglas del alias:
+        // - omitido: conservar (o regenerar si cambió la sala)
+        // - vacío: regenerar según la sala
+        // - con texto: validar formato y unicidad global
+        entity.SaliasFuncionario = await AliasFuncionarioResolver.ResolverAsync(
+            _repository,
+            salaDestino,
+            dto.SaliasFuncionario,
+            aliasActual: entity.SaliasFuncionario,
+            salaCambio: salaCambio,
+            excluirFuncionarioId: id);
 
         await _repository.UpdateAsync(entity);
         await _repository.SaveChangesAsync();
