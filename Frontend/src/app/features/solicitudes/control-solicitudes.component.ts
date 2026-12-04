@@ -58,7 +58,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     private realtimeSubs: Subscription[] = [];
     private recargaPendiente?: ReturnType<typeof setTimeout>;
 
-    // 2.c: Registro de contador de llamadas por idTurno (máximo 3) persistido localmente
+    // 2.c: Registro informativo de llamadas por idTurno, persistido localmente (sin límite)
     contadorLlamadas: Record<number, number> = {};
 
     // Evita que un doble clic dispare dos reclamos del siguiente turno.
@@ -95,7 +95,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
             const sala = this.authService.assignedSalaNombre() || `Sala #${this.authService.assignedSalaId()}`;
             return `Sala asignada: ${sala}. Llama al siguiente turno, inicia la atención o marca si no asistió.`;
         }
-        return 'Gestión del flujo de atención: orden de llegada (FIFO), regla de 3 llamados, atención y finalización de turnos.';
+        return 'Gestión del flujo de atención: orden de llegada (FIFO), llamados sin límite, atención y finalización de turnos.';
     }
 
     ngOnInit(): void {
@@ -329,10 +329,6 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     }
 
     get etiquetaAccionFIFO(): string {
-        const siguiente = this.turnosPendientesFIFO[0];
-        if (siguiente && this.getLlamadas(siguiente.idTurno) >= 3) {
-            return this.authService.isFuncionario() ? 'Marcar No Asistió' : 'Marcar No Asistió (4/4)';
-        }
         return this.authService.isFuncionario() ? 'Llamar siguiente turno' : 'Llamar Siguiente (FIFO)';
     }
 
@@ -597,7 +593,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      * 2.b y 2.c: Botón "Llamar":
      * - Toma AUTOMÁTICAMENTE el idFuncionario del usuario en sesión (GET /Profile/me).
      * - Llama PUT /Turnos/{id}/llamar con PgTurnoCambioEstadoDto: { funcionarioId, detalle: null, motivo: null }.
-     * - Contador de llamadas: al llegar a 3 llamados sin presentarse, llama automáticamente a PUT /Turnos/{id}/no-presentado.
+     * - No hay límite de llamados: el contador solo registra cuántas veces se ha llamado.
      */
     ejecutarLlamadoAutomatico(t: PgTurnoResponseDto): void {
         if (!t.idTurno) return;
@@ -623,47 +619,14 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
             return;
         }
 
-        // Quien ejecuta la acción (para el historial) y a quién se asigna el turno.
-        const ejecutorId = this.idFuncionarioSesion();
-        if (!ejecutorId) return;
+        // Valida que exista un usuario en sesión antes de llamar.
+        if (!this.idFuncionarioSesion()) return;
 
         const funcionarioId = this.funcionarioParaLlamado();
         if (!funcionarioId) return;
 
-        const llamadasPrevias = this.getLlamadas(t.idTurno);
-        const numeroLlamado = llamadasPrevias + 1;
-        const maximosLlamados = 3;
+        const numeroLlamado = this.getLlamadas(t.idTurno) + 1;
 
-        if (llamadasPrevias >= maximosLlamados) {
-            const dtoNoPresentado: PgTurnoCambioEstadoDto = {
-                funcionarioId: ejecutorId,
-                detalle: `Visitante no asistió después de ${maximosLlamados} llamados`,
-                motivo: `No presentado tras ${maximosLlamados} convocatorias consecutivas`
-            };
-
-            this.turnosService.marcarNoPresentado(t.idTurno, dtoNoPresentado).subscribe({
-                next: (actualizado) => {
-                    delete this.contadorLlamadas[t.idTurno!];
-                    this.persistirContadores();
-
-                    this.messageService.add({
-                        severity: 'warn',
-                        summary: 'Visitante No Asistió',
-                        detail: this.authService.isFuncionario()
-                            ? `El turno ${t.scodigo} fue llamado ${maximosLlamados} veces sin presentarse y se marcó como "No Presentado".`
-                            : `El solicitante ${t.nombreVisitante} (${t.scodigo}) fue llamado ${maximosLlamados} veces sin presentarse. Se marcó como "No Presentado".`
-                    });
-                    this.cargarDatos();
-                },
-                error: (err) => {
-                    const detalle = getApiErrorMessage(err, 'Error al marcar como no presentado');
-                    this.messageService.add({ severity: 'error', summary: 'Error', detail: detalle });
-                }
-            });
-            return;
-        }
-
-        // El cuarto intento del funcionario marca el turno como no presentado.
         const dtoLlamar: PgTurnoCambioEstadoDto = {
             funcionarioId,
             detalle: null,
@@ -676,7 +639,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
                 this.persistirContadores();
                 this.messageService.add({
                     severity: 'success',
-                    summary: `Llamado Registrado (${numeroLlamado}/3)`,
+                    summary: `Llamado Registrado (${numeroLlamado})`,
                     detail: this.authService.isFuncionario()
                         ? `Turno ${actualizado.scodigo || t.scodigo} llamado a ${actualizado.nombreSala || t.nombreSala}.`
                         : `Turno ${actualizado.scodigo || t.scodigo} (${actualizado.nombreVisitante || t.nombreVisitante}) llamado a ${actualizado.nombreSala || t.nombreSala}.`

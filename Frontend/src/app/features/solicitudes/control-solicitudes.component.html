@@ -75,7 +75,7 @@
                 </span>
                 <div class="agent-current-actions" *ngIf="permissionService.can('call_turno')">
                     <p-button
-                        *ngIf="turnoActualAgente.estado === 'Llamado' && getLlamadas(turnoActualAgente.idTurno) < 3"
+                        *ngIf="turnoActualAgente.estado === 'Llamado'"
                         label="Repetir llamado"
                         icon="pi pi-volume-up"
                         severity="info"
@@ -397,15 +397,17 @@
                     </div>
                 </td>
 
-                <!-- 2.c: Contador de Llamados (Regla de 3 llamados máx) -->
+                <!-- 2.c: Contador informativo de llamados (sin límite) -->
                 <td class="text-center">
                     <span [ngClass]="{
                         'bg-surface-100 text-surface-700 dark:bg-surface-800 dark:text-surface-300': getLlamadas(t.idTurno) === 0,
                         'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300': getLlamadas(t.idTurno) === 1,
                         'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300': getLlamadas(t.idTurno) === 2,
-                        'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 font-bold': getLlamadas(t.idTurno) >= 3
-                    }" class="text-xs px-2.5 py-1 rounded-full font-mono inline-block">
-                        {{ getLlamadas(t.idTurno) }} / 3
+                        'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 font-bold': getLlamadas(t.idTurno) >= 3
+                    }" class="text-xs px-2.5 py-1 rounded-full font-mono inline-block"
+                    [pTooltip]="'Llamados realizados: ' + getLlamadas(t.idTurno)"
+                    tooltipPosition="top">
+                        {{ getLlamadas(t.idTurno) }}
                     </span>
                 </td>
 
@@ -421,13 +423,13 @@
                     <div class="flex items-center justify-center gap-1">
                         <!-- 2.b: Botón Llamar: toma AUTOMÁTICAMENTE el idFuncionario del usuario en sesión (/Profile/me) sin preguntar ni mostrar input -->
                         <p-button 
-                            *ngIf="(t.estado === 'EnEspera' || t.estado === 'Llamado') && permissionService.can('call_turno') && puedeLlamarTurno(t) && getLlamadas(t.idTurno) < 3"
+                            *ngIf="(t.estado === 'EnEspera' || t.estado === 'Llamado') && permissionService.can('call_turno') && puedeLlamarTurno(t)"
                             [label]="authService.isFuncionario() ? 'Llamar' : ''"
                             icon="pi pi-volume-up" 
                             severity="info" 
                             size="small"
                             (onClick)="ejecutarLlamadoAutomatico(t)" 
-                            [pTooltip]="getLlamadas(t.idTurno) >= 3 ? 'Marcar No Asistió (4/4)' : 'Llamar turno (' + (getLlamadas(t.idTurno) + 1) + '/3)'"
+                            [pTooltip]="'Llamar turno (' + (getLlamadas(t.idTurno) + 1) + ')'"
                             tooltipPosition="top" />
 
                         <!-- Iniciar Atención: PUT /Turnos/{id}/iniciar-atencion -->
