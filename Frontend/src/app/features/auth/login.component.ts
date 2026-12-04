@@ -247,6 +247,7 @@ export class SgvtiLoginComponent implements OnInit {
         const rolId = res.funcionario?.rolId;
         const esFuncionario = rolId === ROL_IDS.funcionario;
         const esMonitor = rolId === ROL_IDS.monitor;
+        const esReceptor = rolId === ROL_IDS.receptor;
 
         this.messageService.add({
             severity: 'success',
@@ -258,7 +259,9 @@ export class SgvtiLoginComponent implements OnInit {
                 ? '/sgvti/turnos'
                 : esFuncionario || (this.esEscritorio && this.authService.isFuncionario())
                     ? '/sgvti/solicitudes'
-                    : '/sgvti/dashboard'
+                    : esReceptor
+                        ? '/sgvti/solicitudes/nueva'
+                        : '/sgvti/dashboard'
         ]);
     }
 }

@@ -43,11 +43,13 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: R
     console.warn(`Acceso denegado a ${state.url} para el rol "${rolActual}". Roles permitidos:`, rolesPermitidos);
     const destino = authService.isMonitor()
         ? '/sgvti/turnos'
-        : permissionService.can('control_solicitudes')
-            ? '/sgvti/solicitudes'
-            : permissionService.can('create_solicitud')
-                ? '/sgvti/solicitudes/nueva'
-                : '/sgvti/login';
+        : authService.isReceptor()
+            ? '/sgvti/solicitudes/nueva'
+            : permissionService.can('control_solicitudes')
+                ? '/sgvti/solicitudes'
+                : permissionService.can('create_solicitud')
+                    ? '/sgvti/solicitudes/nueva'
+                    : '/sgvti/login';
     router.navigate([destino]);
     return false;
 };
@@ -55,24 +57,32 @@ export const roleGuard: CanActivateFn = (route: ActivatedRouteSnapshot, state: R
 /**
  * Restringe a cada rol operativo a su única vista permitida:
  * - Agente de Atención: Control de Sala (/sgvti/solicitudes).
- * - Monitor: Monitor de Salas (/sgvti/turnos), además de sus páginas de cuenta.
+ * - Monitor: Monitor de Salas (/sgvti/turnos).
+ * - Receptor: Nueva Solicitud (/sgvti/solicitudes/nueva).
+ * Los tres conservan acceso a sus páginas de cuenta.
  */
 export const funcionarioControlSalaGuard: CanActivateChildFn = (_route, state) => {
     const authService = inject(AuthService);
     const router = inject(Router);
     const path = state.url.split('?')[0];
+    const rutasCuenta = ['/sgvti/cambiar-contrasena', '/sgvti/seguridad'];
 
     if (authService.isFuncionario()) {
-        return path === '/sgvti/solicitudes'
+        return path === '/sgvti/solicitudes' || rutasCuenta.includes(path)
             ? true
             : router.parseUrl('/sgvti/solicitudes');
     }
 
     if (authService.isMonitor()) {
-        const permitidas = ['/sgvti/turnos', '/sgvti/cambiar-contrasena', '/sgvti/seguridad'];
-        return permitidas.includes(path)
+        return path === '/sgvti/turnos' || rutasCuenta.includes(path)
             ? true
             : router.parseUrl('/sgvti/turnos');
+    }
+
+    if (authService.isReceptor()) {
+        return path === '/sgvti/solicitudes/nueva' || rutasCuenta.includes(path)
+            ? true
+            : router.parseUrl('/sgvti/solicitudes/nueva');
     }
 
     return true;

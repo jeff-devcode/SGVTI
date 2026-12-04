@@ -71,6 +71,27 @@ export class AppMenu {
             return;
         }
 
+        // El Receptor solo tiene acceso al registro de nuevas solicitudes y a sus páginas de cuenta.
+        if (this.authService.isReceptor()) {
+            this.model = [
+                {
+                    label: 'Atención & Solicitudes',
+                    items: [
+                        {
+                            label: 'Nueva Solicitud',
+                            icon: 'pi pi-fw pi-plus-circle',
+                            routerLink: ['/sgvti/solicitudes/nueva']
+                        }
+                    ]
+                },
+                {
+                    label: 'Cuenta & Sesión',
+                    items: cuentaItems
+                }
+            ];
+            return;
+        }
+
         const recepcionItems: MenuItem[] = [];
 
         recepcionItems.push({
@@ -79,8 +100,8 @@ export class AppMenu {
             routerLink: ['/sgvti/dashboard']
         });
 
-        // Nueva Solicitud: permitido para Administrador y Receptor.
-        if (rolId === ROL_IDS.administrador || rolId === ROL_IDS.receptor) {
+        // Nueva Solicitud: permitido para Administrador (el Receptor tiene su propio menú).
+        if (rolId === ROL_IDS.administrador) {
             recepcionItems.push({
                 label: 'Nueva Solicitud',
                 icon: 'pi pi-fw pi-plus-circle',
@@ -96,7 +117,7 @@ export class AppMenu {
             });
         }
 
-        if (!this.authService.isFuncionario()) {
+        if (rolId === ROL_IDS.administrador) {
             recepcionItems.push({
                 label: 'Monitor de Salas (TV)',
                 icon: 'pi pi-fw pi-desktop',

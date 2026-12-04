@@ -56,7 +56,7 @@ export const appRoutes: Routes = [
                 loadComponent: () =>
                     import('./features/turnos/pantalla-turnos.component').then(m => m.SgvtiPantallaTurnosComponent),
                 canActivate: [roleGuard],
-                data: { roles: [ROL_IDS.administrador, ROL_IDS.monitor, ROL_IDS.receptor] }
+                data: { roles: [ROL_IDS.administrador, ROL_IDS.monitor] }
             },
             {
                 path: 'sesiones',
