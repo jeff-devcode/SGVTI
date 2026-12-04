@@ -301,7 +301,7 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
      */
     private mostrarModalAlerta(turno: PgTurnoPublicoDto): void {
         this.reproducirAlerta();
-        this.turnoAlertaActual = turno;
+        this.turnoAlertaActual = this.resolverTurnoConDetalle(turno);
         this.modalAlertaVisible = true;
 
         if (this.timerAlerta) clearTimeout(this.timerAlerta);
@@ -361,6 +361,20 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
             this.recargaPendiente = undefined;
             this.cargarDatosMonitor();
         }, inmediata ? 0 : 300);
+    }
+
+    /**
+     * Enriquece el turno del modal de alerta con el detalle completo cuando existe,
+     * para conservar el alias (usuario) del agente que realizó el llamado.
+     */
+    private resolverTurnoConDetalle(turno: PgTurnoPublicoDto): PgTurnoPublicoDto {
+        const detalle = turno.scodigo
+            ? this.turnosDelDia.find(t => t.scodigo === turno.scodigo)
+            : undefined;
+
+        if (!detalle) return turno;
+
+        return { ...turno, ...detalle };
     }
 
     private normalizarEstado(estado?: string | null): string {

@@ -358,7 +358,10 @@
             <span class="text-2xl font-semibold text-surface-900 dark:text-surface-0 block mb-2">
                 {{ turnoAlertaActual?.nombreVisitante }}
             </span>
-            <span class="text-xl text-muted-color block">
+            <span *ngIf="turnoAlertaActual?.saliasFuncionario" class="text-xl font-semibold text-surface-900 dark:text-surface-0 block mb-2">
+                Agente: {{ turnoAlertaActual?.saliasFuncionario }}
+            </span>
+            <span class="text-3xl text-muted-color block">
                 {{ turnoAlertaActual?.nombreSala }}
             </span>
         </div>

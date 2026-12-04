@@ -48,6 +48,7 @@ export interface PgTurnoPublicoDto {
     sprioridad?: string;
     nombreVisitante?: string;
     documentoVisitante?: string;
+    saliasFuncionario?: string | null;
     dfechaCreadoEn?: string;
     dfechaLlamadoEn?: string;
 }
