@@ -79,12 +79,12 @@
 
                     <div class="mt-4">
                         <p-button
-                            label="Repetir Llamado por Voz"
+                            label="Repetir Alerta"
                             icon="pi pi-volume-up"
                             severity="primary"
                             [outlined]="true"
                             size="small"
-                            (onClick)="anunciarVoz(turnoDestacado)" />
+                            (onClick)="reproducirAlerta()" />
                     </div>
                 </ng-container>
 
@@ -205,7 +205,7 @@
                                     [outlined]="true"
                                     size="small"
                                     styleClass="mt-2"
-                                    (onClick)="anunciarVoz(actual)" /> -->
+                                    (onClick)="reproducirAlerta()" /> -->
                             </div>
                         </ng-container>
                         <ng-template #sinTurnoActual>
@@ -341,4 +341,26 @@
             <span>Sincronización en tiempo real</span>
         </div>
     </div>
+
+    <!-- Modal de alerta sonora: se despliega por cada llamado en el monitor de salas -->
+    <p-dialog
+        [(visible)]="modalAlertaVisible"
+        [modal]="true"
+        [closable]="false"
+        [position]="'center'"
+        header="Llamado en curso"
+        [style]="{ width: '420px', maxWidth: '92vw' }"
+        styleClass="sgvti-alerta-modal">
+        <div class="flex flex-col items-center justify-content-center text-center py-4">
+            <span class="font-mono text-6xl font-bold text-primary block mb-2">
+                {{ turnoAlertaActual?.scodigo }}
+            </span>
+            <span class="text-xl font-semibold text-surface-900 dark:text-surface-0 block mb-2">
+                {{ turnoAlertaActual?.nombreVisitante }}
+            </span>
+            <span class="text-sm text-muted-color block">
+                {{ turnoAlertaActual?.nombreSala }}
+            </span>
+        </div>
+    </p-dialog>
 </div>

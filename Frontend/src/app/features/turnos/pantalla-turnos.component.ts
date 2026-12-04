@@ -1,6 +1,7 @@
 import { Component, HostListener, OnInit, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
 import { TagModule } from 'primeng/tag';
 import { Subscription } from 'rxjs';
 import { TurnosService } from '@/core/services/turnos.service';
@@ -24,7 +25,7 @@ interface SalaMonitorGrupo {
 @Component({
     selector: 'app-sgvti-pantalla-turnos',
     standalone: true,
-    imports: [CommonModule, ButtonModule, TagModule, PageHeaderComponent],
+    imports: [CommonModule, ButtonModule, DialogModule, TagModule, PageHeaderComponent],
     templateUrl: './pantalla-turnos.component.html',
     styleUrl: './pantalla-turnos.component.css'
 })
@@ -42,6 +43,12 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
     // Turnos en cola de espera (GET /Turnos/cola-espera)
     colaEsperaTurnos: PgTurnoResponseDto[] = [];
     turnosDelDia: PgTurnoResponseDto[] = [];
+
+    // Modal de alerta sonora: se muestra por cada llamado detectado en el monitor.
+    modalAlertaVisible = false;
+    turnoAlertaActual: PgTurnoPublicoDto | null = null;
+    private timerAlerta?: ReturnType<typeof setTimeout>;
+    private turnoAlertaPendiente: PgTurnoPublicoDto | null = null;
 
     private ultimoCodigoAnunciadoPorSala: Record<string, string> = {};
     private timerInterval: any;
@@ -91,6 +98,7 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         if (this.timerInterval) clearInterval(this.timerInterval);
         if (this.pollInterval) clearInterval(this.pollInterval);
         if (this.recargaPendiente) clearTimeout(this.recargaPendiente);
+        if (this.timerAlerta) clearTimeout(this.timerAlerta);
         this.realtimeSubs.forEach(s => s.unsubscribe());
         this.pantallaCompletaSub?.();
         document.body.classList.remove('monitor-sala-activo');
@@ -286,6 +294,30 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         });
     }
 
+    /**
+     * Muestra el modal de alerta sonora por 5 segundos. Si llegó un nuevo llamado
+     * mientras el modal estaba visible, se agenda como turno pendiente para
+     * desplegarlo inmediatamente cuando el modal actual se cierre.
+     */
+    private mostrarModalAlerta(turno: PgTurnoPublicoDto): void {
+        this.reproducirAlerta();
+        this.turnoAlertaActual = turno;
+        this.modalAlertaVisible = true;
+
+        if (this.timerAlerta) clearTimeout(this.timerAlerta);
+        this.timerAlerta = setTimeout(() => {
+            this.timerAlerta = undefined;
+            this.modalAlertaVisible = false;
+
+            const siguiente = this.turnoAlertaPendiente;
+            this.turnoAlertaPendiente = null;
+
+            if (siguiente) {
+                this.mostrarModalAlerta(siguiente);
+            }
+        }, 5000);
+    }
+
     private procesarAnuncios(): void {
         const salasConLlamado = new Set<string>();
 
@@ -303,8 +335,15 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
             const claveTurno = `${turno.documentoVisitante || turno.scodigo}|${turno.dfechaLlamadoEn || ''}`;
 
             if (this.ultimoCodigoAnunciadoPorSala[claveSala] !== claveTurno) {
-                this.anunciarVoz(turno, false);
                 this.ultimoCodigoAnunciadoPorSala[claveSala] = claveTurno;
+
+                if (this.modalAlertaVisible) {
+                    // Ya hay una alerta en curso: la siguiente solicitud se agenda
+                    // como turno pendiente para que suene y muestre su modal al cerrar el actual.
+                    this.turnoAlertaPendiente = turno;
+                } else {
+                    this.mostrarModalAlerta(turno);
+                }
             }
         }
 
@@ -470,19 +509,33 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         }
     }
 
-    anunciarVoz(turno: PgTurnoPublicoDto, reemplazarAnuncioActual: boolean = true): void {
-        const identificacion = turno.documentoVisitante || turno.scodigo;
+    /**
+     * Reproduce el sonido de alerta (timbre tipo "tilin") para cada llamado detectado en el monitor.
+     */
+    reproducirAlerta(): void {
+        try {
+            const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+            const contexto = new AudioContextClass();
+            const oscilador = contexto.createOscillator();
+            const gain = contexto.createGain();
 
-        if ('speechSynthesis' in window && identificacion) {
-            const sala = turno.nombreSala || 'su sala de atención';
-            const nombre = turno.nombreVisitante ? `${turno.nombreVisitante}.` : '';
-            const mensaje = `Cédula ${identificacion}. ${nombre} Por favor dirigirse a ${sala}.`;
+            oscilador.connect(gain);
+            gain.connect(contexto.destination);
+            oscilador.type = 'sine';
 
-            const utterance = new SpeechSynthesisUtterance(mensaje);
-            utterance.lang = 'es-ES';
-            utterance.rate = 0.75;
-            if (reemplazarAnuncioActual) window.speechSynthesis.cancel();
-            window.speechSynthesis.speak(utterance);
+            // Nuevo timbre de alerta: campana con decaimiento.
+            const frecuencia = 1046;
+            const duracion = 2;
+            const tiempoActual = contexto.currentTime;
+
+            gain.gain.setValueAtTime(0.25, tiempoActual);
+            gain.gain.exponentialRampToValueAtTime(0.001, tiempoActual + duracion);
+            oscilador.frequency.setValueAtTime(frecuencia, tiempoActual);
+            oscilador.start(tiempoActual);
+            oscilador.stop(tiempoActual + duracion);
+            oscilador.onended = () => void contexto.close();
+        } catch (error) {
+            console.warn('No se pudo reproducir el sonido de alerta:', error);
         }
     }
 }
