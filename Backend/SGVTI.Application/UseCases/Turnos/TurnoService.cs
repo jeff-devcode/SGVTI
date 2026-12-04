@@ -572,6 +572,7 @@ public class TurnoService : ITurnoService
         DocumentoVisitante = t.Visita?.Visitante?.Documento ?? string.Empty,
         FuncionarioId = t.FuncionarioId,
         NombreFuncionario = t.Funcionario?.NombreCompleto ?? string.Empty,
+        SaliasFuncionario = t.Funcionario?.SaliasFuncionario ?? string.Empty,
         SmotivoCammbio = t.SmotivoCammbio,
         DfechaCreadoEn = t.DfechaCreadoEn,
         DfechaLlamadoEn = t.DfechaLlamadoEn,

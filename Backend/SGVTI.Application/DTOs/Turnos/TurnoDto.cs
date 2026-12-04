@@ -14,6 +14,7 @@ public class TurnoResponseDto
     public string DocumentoVisitante { get; set; } = string.Empty;
     public int FuncionarioId { get; set; }
     public string NombreFuncionario { get; set; } = string.Empty;
+    public string SaliasFuncionario { get; set; } = string.Empty;
     public string? SmotivoCammbio { get; set; }
     public DateTime DfechaCreadoEn { get; set; }
     public DateTime DfechaLlamadoEn { get; set; }
