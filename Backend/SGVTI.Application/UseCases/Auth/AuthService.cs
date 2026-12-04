@@ -161,7 +161,11 @@ public class AuthService : IAuthService
         var preguntasCount = await _funcionarioPreguntasRepo.CountByFuncionarioIdAsync(funcionario.IdFuncionario, cancellationToken);
         var requierePreguntas = false;
 
-        var token = _tokenService.GenerateToken(funcionario, out var expiresInSeconds, requierePreguntas);
+        var token = _tokenService.GenerateToken(
+            funcionario,
+            out var expiresInSeconds,
+            requierePreguntas,
+            dto.EsEscritorio);
 
         return new AuthResponseDto
         {

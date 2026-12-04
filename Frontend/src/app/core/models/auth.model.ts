@@ -10,6 +10,8 @@ export interface LoginDto {
     /** Alias (usuario) del funcionario. Si se envía, el login se resuelve por alias. */
     saliasFuncionario?: string;
     password: string;
+    /** Indica que el login viene de la aplicación de escritorio (token de larga duración). */
+    esEscritorio?: boolean;
 }
 
 export interface AuthResponseDto {

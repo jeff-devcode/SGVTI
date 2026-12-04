@@ -46,7 +46,7 @@
                         [(ngModel)]="usuarioAlias"
                         name="saliasFuncionario"
                         maxlength="50"
-                        autocomplete="off"
+                        [autocomplete]="esEscritorio ? 'off' : 'username'"
                         placeholder="Ej: Fuero001 o 12345678"
                         class="w-full"
                         required />
@@ -60,15 +60,19 @@
                         Contraseña <span class="text-red-500">*</span>
                     </label>
                     <p-password
-                        id="password"
+                        inputId="password"
                         [(ngModel)]="password"
                         name="password"
                         [feedback]="false"
                         [toggleMask]="true"
+                        [autocomplete]="esEscritorio ? 'off' : 'current-password'"
                         placeholder="••••••••"
                         styleClass="w-full"
                         inputStyleClass="w-full"
                         [required]="true"></p-password>
+                    <small *ngIf="!esEscritorio" class="text-[11px] text-muted-color block mt-1">
+                        Si marca “Recordarme”, el navegador puede guardar la contraseña para la próxima vez.
+                    </small>
                 </div>
 
                 <div *ngIf="!esEscritorio; else recordarAccesoDesktop" class="flex items-center justify-between text-sm pt-1">

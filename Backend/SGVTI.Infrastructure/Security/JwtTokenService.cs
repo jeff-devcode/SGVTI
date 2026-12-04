@@ -14,6 +14,7 @@ public class JwtTokenService : ITokenService
     private readonly string _issuer;
     private readonly string _audience;
     private readonly int _expirationHours;
+    private readonly int _desktopExpirationHours;
 
     public JwtTokenService(IConfiguration configuration)
     {
@@ -22,14 +23,23 @@ public class JwtTokenService : ITokenService
         _issuer = configuration["JwtSettings:Issuer"] ?? "SGVTI.Api";
         _audience = configuration["JwtSettings:Audience"] ?? "SGVTI.Client";
         _expirationHours = int.TryParse(configuration["JwtSettings:ExpirationHours"], out var h) ? h : 8;
+        // 87,600 horas = 10 años. El token sigue siendo un int de segundos.
+        _desktopExpirationHours = int.TryParse(configuration["JwtSettings:DesktopExpirationHours"], out var dh) && dh > 0
+            ? dh
+            : 87_600;
 
         _keyBytes = Encoding.UTF8.GetBytes(secret);
     }
 
-    public string GenerateToken(Funcionario funcionario, out int expiresInSeconds, bool requierePreguntasSeguridad = false)
+    public string GenerateToken(
+        Funcionario funcionario,
+        out int expiresInSeconds,
+        bool requierePreguntasSeguridad = false,
+        bool esEscritorio = false)
     {
         var now = DateTimeOffset.UtcNow;
-        var exp = now.AddHours(_expirationHours);
+        var horasVigencia = esEscritorio ? _desktopExpirationHours : _expirationHours;
+        var exp = now.AddHours(horasVigencia);
         expiresInSeconds = (int)(exp - now).TotalSeconds;
 
         var header = new Dictionary<string, object>

@@ -275,7 +275,7 @@
         [paginator]="true" 
         [rows]="10" 
         [rowsPerPageOptions]="[10, 20, 50]"
-        [globalFilterFields]="authService.isFuncionario() ? ['scodigo'] : ['scodigo', 'nombreVisitante', 'documentoVisitante', 'nombreSala', 'nombreFuncionario']"
+        [globalFilterFields]="authService.isFuncionario() ? ['scodigo'] : ['scodigo', 'nombreVisitante', 'documentoVisitante', 'nombreSala', 'saliasFuncionario']"
         responsiveLayout="scroll"
         styleClass="p-datatable-striped">
         
@@ -322,8 +322,8 @@
                 <th *ngIf="!authService.isFuncionario()" pSortableColumn="nombreSala" style="min-width: 12rem">
                     Sala <p-sortIcon field="nombreSala" />
                 </th>
-                <th *ngIf="!authService.isFuncionario()" pSortableColumn="nombreFuncionario" style="min-width: 12rem">
-                    Agente <p-sortIcon field="nombreFuncionario" />
+                <th *ngIf="!authService.isFuncionario()" pSortableColumn="saliasFuncionario" style="min-width: 12rem">
+                    Agente <p-sortIcon field="saliasFuncionario" />
                 </th>
                 <th pSortableColumn="dfechaCreadoEn" style="min-width: 9rem">
                     Llegada (FIFO) <p-sortIcon field="dfechaCreadoEn" />
@@ -371,13 +371,18 @@
                     </div>
                 </td>
 
-                <!-- Agente que llamó / atiende el turno -->
+                <!-- Agente que llamó / atiende el turno (alias + sala) -->
                 <td *ngIf="!authService.isFuncionario()">
                     <div
-                        class="font-medium text-surface-900 dark:text-surface-0"
-                        [pTooltip]="t.saliasFuncionario ? t.nombreFuncionario : ''"
+                        class="flex flex-col"
+                        [pTooltip]="t.nombreFuncionario || ''"
                         tooltipPosition="top">
-                        {{ t.saliasFuncionario || t.nombreFuncionario || 'Sin asignar' }}
+                        <span class="font-semibold text-surface-900 dark:text-surface-0">
+                            {{ t.saliasFuncionario || t.nombreFuncionario || 'Sin asignar' }}
+                        </span>
+                        <span *ngIf="t.saliasFuncionario && t.nombreSala" class="text-xs text-muted-color">
+                            {{ t.nombreSala }}
+                        </span>
                     </div>
                 </td>
 

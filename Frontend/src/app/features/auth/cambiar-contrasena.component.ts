@@ -58,10 +58,23 @@ export class SgvtiCambiarContrasenaComponent {
                 next: () => {
                     this.mensajeExito = 'Su contraseña se actualizó correctamente.';
                     this.passwordForm.reset();
+                    // La contraseña guardada en Electron ya no es válida.
+                    void this.limpiarAccesoRecordado();
                 },
                 error: (error: unknown) => {
                     this.mensajeError = getApiErrorMessage(error, 'No fue posible cambiar la contraseña.');
                 }
             });
+    }
+
+    private async limpiarAccesoRecordado(): Promise<void> {
+        const escritorio = window.sgvtiDesktop;
+        if (!escritorio) return;
+
+        try {
+            await escritorio.eliminarAccesoRecordado();
+        } catch (error) {
+            console.error('No se pudieron borrar las credenciales recordadas después del cambio de contraseña:', error);
+        }
     }
 }

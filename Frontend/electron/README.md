@@ -70,6 +70,27 @@ El servidor local usa el puerto fijo `45872` para que el `localStorage`
 sobrescribir con la variable `SGVTI_DESKTOP_PORT`, pero cambiar el puerto
 implica un origen distinto y obliga a iniciar sesión de nuevo.
 
+## Acceso recordado
+
+Todos los roles pueden marcar “Recordar acceso en este equipo”. Las credenciales
+se guardan cifradas con `safeStorage` (DPAPI en Windows) en:
+
+```
+%APPDATA%\SRCVI\acceso-recordado.bin
+```
+
+Ese archivo está ligado al usuario de Windows y al equipo, no al ejecutable. Por
+eso el portable no traslada el acceso recordado a otra máquina y las credenciales
+tampoco se pueden descifrar con otra cuenta de Windows. Si se cambia la
+contraseña desde la aplicación, las credenciales guardadas se eliminan para
+evitar un inicio automático con la clave anterior.
+
+La sesión también se conserva al cerrar y volver a abrir la aplicación. El login
+de escritorio solicita un token de larga duración (`JwtSettings:DesktopExpirationHours`,
+10 años por defecto) y la ventana principal abre `/sgvti/`, por lo que el
+`authGuard` reutiliza el token guardado en `localStorage`. El botón “Cerrar
+Sesión” sigue eliminando el token y devolviendo al login.
+
 ## Impresión
 
 `preload.js` expone `window.sgvtiDesktop.imprimir()`, que imprime el ticket en

@@ -84,7 +84,9 @@ async function crearVentana() {
         }
     });
 
-    await ventana.loadURL(`${ORIGEN}/sgvti/${KIOSCO ? 'turnos' : 'login'}`);
+    // En modo normal se abre la raíz: si ya hay una sesión guardada, el
+    // authGuard entra directo a la vista del rol. Si no, redirige al login.
+    await ventana.loadURL(`${ORIGEN}/sgvti/${KIOSCO ? 'turnos' : ''}`);
 }
 
 async function iniciar() {
@@ -160,8 +162,11 @@ ipcMain.handle('acceso:leer', async () => {
             saliasFuncionario: String(credenciales.saliasFuncionario ?? ''),
             password: String(credenciales.password ?? '')
         };
-    } catch {
+    } catch (error) {
         // Sin archivo cifrado o con datos corruptos: se asume que no hay acceso recordado.
+        if (error && error.code !== 'ENOENT') {
+            console.warn('No se pudo leer el acceso recordado:', error.message || error);
+        }
         return null;
     }
 });
@@ -179,7 +184,27 @@ ipcMain.handle('acceso:guardar', async (_evento, credenciales) => {
     }
 
     const cifrado = safeStorage.encryptString(JSON.stringify(datos));
-    await fs.promises.writeFile(rutaAccesoRecordadas(), cifrado, { mode: 0o600 });
+    const ruta = rutaAccesoRecordadas();
+    const rutaTemporal = `${ruta}.tmp`;
+
+    // La carpeta de datos puede no existir todavía en equipos recién configurados.
+    await fs.promises.mkdir(path.dirname(ruta), { recursive: true });
+    await fs.promises.writeFile(rutaTemporal, cifrado, { mode: 0o600 });
+
+    try {
+        // Escritura atómica: evita dejar un archivo corrupto si la app se cierra
+        // o el antivirus interrumpe la operación.
+        await fs.promises.rename(rutaTemporal, ruta);
+    } catch (error) {
+        // En Windows, rename puede fallar si el archivo destino ya existe.
+        if (error && ['EEXIST', 'EPERM', 'ENOTEMPTY'].includes(error.code)) {
+            await fs.promises.rm(ruta, { force: true });
+            await fs.promises.rename(rutaTemporal, ruta);
+        } else {
+            await fs.promises.rm(rutaTemporal, { force: true });
+            throw error;
+        }
+    }
 });
 
 ipcMain.handle('acceso:eliminar', async () => {

@@ -68,5 +68,11 @@ public class LoginDto
 
     [Required(ErrorMessage = "La contraseña es requerida.")]
     public string Password { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Indica que el inicio de sesión viene de la aplicación de escritorio.
+    /// Se usa para emitir un token de larga duración solo en ese cliente.
+    /// </summary>
+    public bool EsEscritorio { get; set; }
 }
 

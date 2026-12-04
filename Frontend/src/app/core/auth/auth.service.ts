@@ -131,8 +131,8 @@ export class AuthService {
     }
 
     /**
-     * Guarda la cédula del usuario en el navegador para autocompletar el login
-     * cuando el usuario marca "Recordarme".
+     * Guarda el alias (y la cédula como respaldo) en el navegador para
+     * autocompletar el login cuando el usuario marca "Recordarme".
      */
     recordarUsuario(dto: LoginDto): void {
         const usuario: UsuarioRecordado = {
@@ -149,7 +149,7 @@ export class AuthService {
     }
 
     /**
-     * Elimina la cédula recordada del navegador.
+     * Elimina el usuario recordado del navegador.
      */
     olvidarUsuario(): void {
         this.rememberedUser.set(null);

@@ -187,11 +187,21 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     }
 
     private etiquetaAgente(f: PgFuncionarioResponseDto): string {
-        const nombre = f.nombreCompleto?.trim()
-            || `${f.sprimerNombre ?? ''} ${f.sprimerApellido ?? ''}`.trim()
-            || `Funcionario #${f.idFuncionario}`;
+        // Se identifica al agente por su alias (usuario) y su sala, no por el nombre.
+        const alias = f.saliasFuncionario?.trim() || `Funcionario #${f.idFuncionario}`;
         const sala = f.nombreSala?.trim() || (f.salaId ? `Sala #${f.salaId}` : 'Sin sala');
-        return `${nombre} · ${sala}`;
+        return `${alias} · ${sala}`;
+    }
+
+    /**
+     * Identifica al agente de un turno por alias + sala (no por su nombre).
+     */
+    private etiquetaTurnoAgente(t: PgTurnoResponseDto): string {
+        const alias = t.saliasFuncionario?.trim();
+        if (!alias) return t.nombreFuncionario?.trim() || 'el agente seleccionado';
+
+        const sala = t.nombreSala?.trim();
+        return sala ? `${alias} · ${sala}` : alias;
     }
 
     /**
@@ -868,7 +878,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
                 this.messageService.add({
                     severity: 'success',
                     summary: 'Turno reasignado',
-                    detail: `El turno ${actualizado.scodigo || t.scodigo} fue asignado a ${actualizado.nombreFuncionario || 'el agente seleccionado'}.`
+                    detail: `El turno ${actualizado.scodigo || t.scodigo} fue asignado a ${this.etiquetaTurnoAgente(actualizado)}.`
                 });
                 this.cargarDatos();
             },

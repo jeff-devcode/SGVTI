@@ -18,7 +18,12 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
 
     return next(authReq).pipe(
         catchError((error: HttpErrorResponse) => {
-            if (error.status === 401) {
+            // Un 401 del propio login es credencial inválida, no una sesión
+            // expirada. Se deja que el formulario muestre el error y, si aplica,
+            // reintente con la cédula recordada.
+            const esIntentoDeLogin = req.url.includes('/Auth/login');
+
+            if (error.status === 401 && !esIntentoDeLogin) {
                 // Mantiene sincronizados el storage y los signals de sesión.
                 authService.clearSession();
                 router.navigate(['/sgvti/login'], { queryParams: { expired: 'true' } });
