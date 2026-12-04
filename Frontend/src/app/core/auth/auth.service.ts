@@ -89,8 +89,14 @@ export class AuthService {
     getProfileMe(): Observable<PgFuncionarioResponseDto> {
         return this.http.get<PgFuncionarioResponseDto>(`${this.baseUrl}/Profile/me`).pipe(
             tap(funcionario => {
-                this.currentUser.set(funcionario);
-                this.guardarSesion(funcionario);
+                // El perfil debe conservar el alias aunque el endpoint no lo devuelva,
+                // para que el menú superior siempre pueda mostrarlo.
+                const perfil: PgFuncionarioResponseDto = {
+                    ...funcionario,
+                    saliasFuncionario: funcionario.saliasFuncionario || this.currentUser()?.saliasFuncionario
+                };
+                this.currentUser.set(perfil);
+                this.guardarSesion(perfil);
             })
         );
     }
