@@ -11,8 +11,8 @@ import { TagModule } from 'primeng/tag';
 import { MessageService } from 'primeng/api';
 import { TurnosService } from '@/core/services/turnos.service';
 import { VisitantesService } from '@/core/services/visitantes.service';
-import { CatalogosService } from '@/core/services/catalogos.service';
 import { SalasService } from '@/core/services/salas.service';
+import { CatalogosService } from '@/core/services/catalogos.service';
 import { AuthService } from '@/core/auth/auth.service';
 import { PgVisitanteResponseDto } from '@/core/models/visitante.model';
 import { SaimePersonaDto } from '@/core/models/saime.model';
@@ -24,7 +24,7 @@ import { SaimeService } from '@/core/services/saime.service';
 import { SgvtiTicketDialogComponent } from '@/shared/components/ticket-dialog/ticket-dialog.component';
 import { PageHeaderComponent } from '@/shared/components/page-header/page-header.component';
 import { getApiErrorMessage } from '@/core/http/error.util';
-import { of, Observable } from 'rxjs';
+import { forkJoin, of, Observable } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 
 @Component({
@@ -62,8 +62,8 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
     turnoGenerado: PgTurnoResponseDto | null = null;
 
     salasDisponibles: PgSalaResponseDto[] = [];
-    tiposAtencionDisponibles: PgTipoAtencionResponseDto[] = [];
-
+    motivosDisponibles: PgTipoAtencionResponseDto[] = [];
+    private prioridadAnteriorALaRegla: boolean | null = null;
     // 1.a: Formulario con ncedulaIdent de 1 a 9 dígitos numéricos
     solicitudForm = new FormGroup({
         snacionalidad: new FormControl('V', [Validators.required]),
@@ -88,8 +88,8 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
     constructor(
         public turnosService: TurnosService,
         public visitantesService: VisitantesService,
-        public catalogosService: CatalogosService,
         public salasService: SalasService,
+        public catalogosService: CatalogosService,
         public authService: AuthService,
         private saimeService: SaimeService,
         private messageService: MessageService
@@ -100,35 +100,96 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
     }
 
     cargarCatalogos(): void {
-        this.salasService.listar(true).subscribe(salas => {
-            this.salasDisponibles = salas;
-            if (salas.length > 0 && !this.solicitudForm.get('salaId')?.value) {
-                this.solicitudForm.patchValue({ salaId: salas[0].idSala });
-            }
-        });
-
-        this.catalogosService.listarTiposAtencion(true).subscribe(tipos => {
-            this.tiposAtencionDisponibles = tipos;
-            if (tipos.length > 0 && !this.solicitudForm.get('tipoAtencionId')?.value) {
-                this.solicitudForm.patchValue({ tipoAtencionId: tipos[0].idTipoAtencion });
+        forkJoin({
+            salas: this.salasService.listar(true),
+            motivos: this.catalogosService.listarTiposAtencion(true)
+        }).subscribe({
+            next: ({ salas, motivos }) => {
+                this.salasDisponibles = salas;
+                this.motivosDisponibles = motivos;
+                if (salas.length > 0 && !this.solicitudForm.get('salaId')?.value) {
+                    const salaId = salas[0].idSala ?? null;
+                    this.solicitudForm.patchValue({
+                        salaId,
+                        tipoAtencionId: this.motivoInicial(salaId)
+                    });
+                    this.aplicarPrioridadObligatoria();
+                }
+            },
+            error: (error: unknown) => {
+                console.error('Error al cargar salas y motivos:', error);
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Error al cargar catálogo',
+                    detail: getApiErrorMessage(error, 'No se pudieron cargar las salas y sus motivos.')
+                });
             }
         });
     }
 
     get tiposAtencionFiltrados(): PgTipoAtencionResponseDto[] {
         const salaSeleccionada = this.solicitudForm.get('salaId')?.value;
-        if (!salaSeleccionada) return this.tiposAtencionDisponibles;
-
-        const porSala = this.tiposAtencionDisponibles.filter(t => t.salaId === salaSeleccionada || !t.salaId);
-        return porSala.length > 0 ? porSala : this.tiposAtencionDisponibles;
+        return this.motivosDisponibles.filter(motivo =>
+            Number(motivo.salaId) === Number(salaSeleccionada) &&
+            motivo.benabled !== false
+        );
     }
 
     onSalaCambiada(): void {
         const opciones = this.tiposAtencionFiltrados;
         const actual = this.solicitudForm.get('tipoAtencionId')?.value;
-        if (opciones.length > 0 && (!actual || !opciones.some(o => o.idTipoAtencion === actual))) {
-            this.solicitudForm.patchValue({ tipoAtencionId: opciones[0].idTipoAtencion });
+        if (!actual || !opciones.some(o => o.idTipoAtencion === actual)) {
+            this.solicitudForm.patchValue({ tipoAtencionId: opciones[0]?.idTipoAtencion ?? null });
         }
+        this.aplicarPrioridadObligatoria();
+    }
+
+    onTipoAtencionCambiado(): void {
+        this.aplicarPrioridadObligatoria();
+    }
+
+    get esPrioridadObligatoria(): boolean {
+        const salaId = this.solicitudForm.get('salaId')?.value;
+        const tipoAtencionId = this.solicitudForm.get('tipoAtencionId')?.value;
+        const sala = this.salasDisponibles.find(item => Number(item.idSala) === Number(salaId));
+        const motivo = this.tiposAtencionFiltrados.find(item =>
+            item.idTipoAtencion === tipoAtencionId
+        );
+
+        return this.esSalaReclamo(sala?.snombre) &&
+            (motivo?.idTipoAtencion === 12 || this.esMotivoCalidadTestigos(motivo?.snombre));
+    }
+
+    private motivoInicial(salaId: number | null): number | null {
+        return this.motivosDisponibles.find(motivo =>
+            Number(motivo.salaId) === Number(salaId) &&
+            motivo.benabled !== false
+        )?.idTipoAtencion ?? null;
+    }
+
+    private aplicarPrioridadObligatoria(): void {
+        const control = this.solicitudForm.get('prioridad');
+        if (this.esPrioridadObligatoria) {
+            if (this.prioridadAnteriorALaRegla === null) {
+                this.prioridadAnteriorALaRegla = control?.value === true;
+            }
+            control?.patchValue(true);
+            return;
+        }
+
+        if (this.prioridadAnteriorALaRegla !== null) {
+            control?.patchValue(this.prioridadAnteriorALaRegla);
+            this.prioridadAnteriorALaRegla = null;
+        }
+    }
+
+    private esMotivoCalidadTestigos(nombre?: string): boolean {
+        return (nombre || '').trim().toLocaleLowerCase() === 'calidad de testigos';
+    }
+
+    private esSalaReclamo(nombre?: string): boolean {
+        const salaNormalizada = (nombre || '').trim().toLocaleLowerCase();
+        return salaNormalizada === 'reclamo' || salaNormalizada === 'reclamos';
     }
 
     onBusquedaCedulaInput(event: Event): void {
@@ -362,6 +423,7 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
     limpiarTodo(): void {
         this.limpiarFormularioVisitante();
         this.submitted = false;
+        this.prioridadAnteriorALaRegla = null;
         this.solicitudForm.reset({
             snacionalidad: 'V',
             ncedulaIdent: '',
@@ -371,12 +433,13 @@ export class SgvtiNuevaSolicitudComponent implements OnInit {
             ssegundoApellido: '',
             telefono: '',
             salaId: this.salasDisponibles.length > 0 ? this.salasDisponibles[0].idSala : null,
-            tipoAtencionId: this.tiposAtencionDisponibles.length > 0 ? this.tiposAtencionDisponibles[0].idTipoAtencion : null,
+            tipoAtencionId: this.motivoInicial(this.salasDisponibles[0]?.idSala ?? null),
             prioridad: false,
             bingresoEquipo: false,
             sserialEquipo: '',
             observaciones: ''
         });
+        this.aplicarPrioridadObligatoria();
     }
 
     /**

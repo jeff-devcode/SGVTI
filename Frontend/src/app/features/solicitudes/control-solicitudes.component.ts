@@ -10,14 +10,17 @@ import { InputIconModule } from 'primeng/inputicon';
 import { TagModule } from 'primeng/tag';
 import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
+import { CheckboxModule } from 'primeng/checkbox';
 import { TooltipModule } from 'primeng/tooltip';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { Subscription } from 'rxjs';
 import { TurnosService } from '@/core/services/turnos.service';
 import { SalasService } from '@/core/services/salas.service';
+import { CatalogosService } from '@/core/services/catalogos.service';
 import { FuncionariosService } from '@/core/services/funcionarios.service';
 import { RealtimeService } from '@/core/realtime/realtime.service';
 import { PgTurnoResponseDto, PgTurnoCambioEstadoDto } from '@/core/models/turno.model';
+import { PgTipoAtencionResponseDto } from '@/core/models/tipo-atencion.model';
 import { PgFuncionarioResponseDto } from '@/core/models/funcionario.model';
 import { SgvtiTicketDialogComponent } from '@/shared/components/ticket-dialog/ticket-dialog.component';
 import { PageHeaderComponent } from '@/shared/components/page-header/page-header.component';
@@ -42,6 +45,7 @@ const STORAGE_KEY_CONTADOR = 'sgvti_contador_llamadas';
         TagModule,
         DialogModule,
         SelectModule,
+        CheckboxModule,
         TooltipModule,
         SgvtiTicketDialogComponent,
         PageHeaderComponent
@@ -54,6 +58,13 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     filtroSalaSeleccionada: string = 'TODAS';
     modalComprobanteVisible: boolean = false;
     turnoSeleccionado: PgTurnoResponseDto | null = null;
+    modalReasignacionVisible = false;
+    turnoParaReasignar: PgTurnoResponseDto | null = null;
+    salaDestinoId: number | null = null;
+    tipoAtencionDestinoId: number | null = null;
+    prioridadTransferencia = false;
+    transferenciaEnCurso = false;
+    motivosDisponibles: PgTipoAtencionResponseDto[] = [];
 
     private realtimeSubs: Subscription[] = [];
     private recargaPendiente?: ReturnType<typeof setTimeout>;
@@ -76,6 +87,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     constructor(
         public turnosService: TurnosService,
         public salasService: SalasService,
+        public catalogosService: CatalogosService,
         public funcionariosService: FuncionariosService,
         public authService: AuthService,
         public permissionService: PermissionService,
@@ -101,6 +113,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     ngOnInit(): void {
         this.cargarContadoresAlmacenados();
         this.cargarSalasDisponibles();
+        this.cargarMotivosDisponibles();
         if (!this.authService.isFuncionario() && this.permissionService.can('call_turno')) {
             this.cargarAgentes();
         }
@@ -161,6 +174,19 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
                     value: s.idSala ? String(s.idSala) : (s.snombre || '')
                 }))
             ];
+        });
+    }
+
+    private cargarMotivosDisponibles(): void {
+        this.catalogosService.listarTiposAtencion(true).subscribe({
+            next: motivos => this.motivosDisponibles = motivos,
+            error: err => {
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Error al cargar motivos',
+                    detail: getApiErrorMessage(err, 'No se pudieron cargar los motivos de las salas.')
+                });
+            }
         });
     }
 
@@ -300,7 +326,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * 2.c: Lista ordenada estrictamente por llegada (FIFO) mediante dfechaCreadoEn asc
+     * Prioriza los turnos preferenciales y conserva FIFO entre turnos del mismo nivel.
      */
     get turnosEnEsperaFIFO(): PgTurnoResponseDto[] {
         return this.turnosFiltradosPorSala
@@ -365,6 +391,98 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
     private esPrioritario(turno: PgTurnoResponseDto): boolean {
         return turno.sprioridad?.trim().toLowerCase() === 'prioritario';
+    }
+
+    puedeReasignarAtencion(turno: PgTurnoResponseDto): boolean {
+        const estado = (turno.estado || '').replace(/[\s_-]/g, '').toLowerCase();
+        return estado === 'enespera' || estado === 'llamado';
+    }
+
+    salasDestino(turno: PgTurnoResponseDto) {
+        return this.salasService.salas().filter(sala => Number(sala.idSala) !== Number(turno.salaId));
+    }
+
+    get motivosDestino(): PgTipoAtencionResponseDto[] {
+        if (!this.salaDestinoId) return [];
+
+        return this.motivosDisponibles.filter(motivo =>
+            motivo.benabled !== false &&
+            Number(motivo.salaId) === Number(this.salaDestinoId)
+        );
+    }
+
+    cambiarSalaDestino(salaId: number | null): void {
+        this.salaDestinoId = salaId;
+        this.tipoAtencionDestinoId = null;
+    }
+
+    prioridadObligatoriaEnDestino(): boolean {
+        const salaDestino = this.salasService.salas().find(
+            sala => Number(sala.idSala) === Number(this.salaDestinoId)
+        );
+        const motivoDestino = this.motivosDestino.find(
+            motivo => Number(motivo.idTipoAtencion) === Number(this.tipoAtencionDestinoId)
+        );
+        const nombreSala = (salaDestino?.snombre || '').trim().toLocaleLowerCase();
+        const esSalaReclamo = nombreSala === 'reclamo' || nombreSala === 'reclamos';
+        const esMotivoPrioritario =
+            motivoDestino?.idTipoAtencion === 12 ||
+            (motivoDestino?.snombre || '').trim().toLocaleLowerCase() === 'calidad de testigos';
+
+        return esSalaReclamo && esMotivoPrioritario;
+    }
+
+    abrirDialogoReasignacion(turno: PgTurnoResponseDto): void {
+        if (!this.puedeReasignarAtencion(turno)) return;
+        this.turnoParaReasignar = turno;
+        this.salaDestinoId = null;
+        this.tipoAtencionDestinoId = null;
+        this.prioridadTransferencia = this.esPrioritario(turno);
+        this.modalReasignacionVisible = true;
+    }
+
+    confirmarReasignacion(): void {
+        const turno = this.turnoParaReasignar;
+        const salaId = this.salaDestinoId;
+        const tipoAtencionId = this.tipoAtencionDestinoId;
+        if (!turno?.idTurno || !salaId || this.authService.isFuncionario() ||
+            !this.puedeReasignarAtencion(turno) || Number(salaId) === Number(turno.salaId) ||
+            !tipoAtencionId || !this.motivosDestino.some(
+                motivo => Number(motivo.idTipoAtencion) === Number(tipoAtencionId)
+            )) {
+            return;
+        }
+
+        this.transferenciaEnCurso = true;
+        this.turnosService.reasignarAtencion(turno.idTurno, {
+            salaId: Number(salaId),
+            tipoAtencionId: Number(tipoAtencionId),
+            prioritario: this.prioridadTransferencia || this.prioridadObligatoriaEnDestino()
+        }).subscribe({
+            next: nuevoTurno => {
+                this.modalReasignacionVisible = false;
+                this.turnoParaReasignar = null;
+                this.salaDestinoId = null;
+                this.tipoAtencionDestinoId = null;
+                this.messageService.add({
+                    severity: 'success',
+                    summary: 'Solicitud transferida',
+                    detail: `El turno ${turno.scodigo} fue marcado como Transferido. Se creó el turno ${nuevoTurno.scodigo || ''} en ${nuevoTurno.nombreSala || 'la sala seleccionada'} con motivo ${nuevoTurno.nombreTipoAtencion || 'seleccionado'}${nuevoTurno.sprioridad === 'Prioritario' ? ' y prioridad' : ''}.`
+                });
+                this.cargarDatos();
+                this.transferenciaEnCurso = false;
+            },
+            error: err => {
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Error al transferir',
+                    detail: err?.status === 404
+                        ? 'No se encontró el turno o la API activa aún no tiene publicada la operación de transferencia. Verifique el turno y despliegue/reinicie el backend actualizado.'
+                        : getApiErrorMessage(err, 'No se pudo transferir el turno.')
+                });
+                this.transferenciaEnCurso = false;
+            }
+        });
     }
 
     /** Indica si el turno pertenece a una sala distinta a la del funcionario. */
@@ -436,6 +554,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
             case 'EnAtencion':
                 return 'success';
             case 'Atendido':
+            case 'Transferido':
                 return 'secondary';
             case 'NoPresentado':
             case 'Cancelado':
@@ -460,6 +579,8 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
                 return 'No Presentado';
             case 'cancelado':
                 return 'Cancelado';
+            case 'transferido':
+                return 'Transferido';
             default:
                 return estado || 'En Espera';
         }

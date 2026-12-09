@@ -18,6 +18,8 @@ export interface PgTurnoResponseDto {
     sprioridad?: string;
     salaId?: number;
     nombreSala?: string;
+    tipoAtencionId?: number;
+    nombreTipoAtencion?: string;
     visitaId?: number;
     nombreVisitante?: string;
     documentoVisitante?: string;
@@ -36,6 +38,12 @@ export interface PgTurnoCambioEstadoDto {
     funcionarioId?: number;
     detalle?: string | null;
     motivo?: string | null;
+}
+
+export interface PgTurnoReasignarAtencionDto {
+    salaId: number;
+    tipoAtencionId: number;
+    prioritario: boolean;
 }
 
 export interface PgTurnoPublicoDto {
@@ -66,4 +74,4 @@ export interface PgResumenDiarioDto {
     turnosPorSala?: { [key: string]: number };
 }
 
-export type EstadoTurnoStr = 'EnEspera' | 'Llamado' | 'EnAtencion' | 'Atendido' | 'NoPresentado' | 'Cancelado';
+export type EstadoTurnoStr = 'EnEspera' | 'Llamado' | 'EnAtencion' | 'Atendido' | 'NoPresentado' | 'Cancelado' | 'Transferido';

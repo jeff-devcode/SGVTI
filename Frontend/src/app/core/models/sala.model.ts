@@ -9,16 +9,25 @@ export interface PgSalaResponseDto {
     sdescripcion?: string | null;
     benabled?: boolean;
     dfechaCreacion?: string;
+    motivos?: PgSalaMotivoDto[];
+}
+
+export interface PgSalaMotivoDto {
+    idTipoAtencion?: number;
+    snombre?: string;
+    benabled?: boolean;
 }
 
 export interface PgSalaCreateDto {
     snombre?: string;
     sdescripcion?: string | null;
+    motivoIds?: number[];
 }
 
 export interface PgSalaUpdateDto {
     snombre?: string;
     sdescripcion?: string | null;
     benabled?: boolean;
+    motivoIds?: number[];
 }
 

@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
@@ -32,7 +32,7 @@ export class CatalogosService {
             tap(data => this.tiposAtencion.set(data || [])),
             catchError(err => {
                 console.error('Error al cargar tipos de atención:', err);
-                return of([]);
+                return throwError(() => err);
             })
         );
     }

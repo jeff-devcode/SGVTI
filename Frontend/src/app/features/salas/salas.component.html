@@ -2,8 +2,8 @@
 <app-page-header
     icon="pi pi-building"
     eyebrow="Administración & Gestión"
-    title="Salas y Espacios de Atención"
-    subtitle="Estado de las salas y turnos asociados, según la información registrada en el sistema.">
+    title="Salas y Motivos de Atención"
+    subtitle="Las salas son fijas. Consulte su estado y gestione los motivos asociados a cada una.">
     <p-button
         label="Refrescar"
         icon="pi pi-refresh"
@@ -12,6 +12,10 @@
         [loading]="cargando"
         [disabled]="cargando"
         (onClick)="refrescar()" />
+    <p-button
+        label="Nuevo motivo"
+        icon="pi pi-plus"
+        (onClick)="nuevoMotivo()" />
 </app-page-header>
 
 <div class="card mt-6">
@@ -63,6 +67,42 @@
                         [severity]="getEstadoSeverity(sala)" />
                 </div>
 
+                <p *ngIf="sala.sdescripcion" class="text-sm text-muted-color mt-0 mb-4">
+                    {{ sala.sdescripcion }}
+                </p>
+
+                <div class="mb-4">
+                    <span class="text-[11px] font-semibold text-muted-color uppercase block mb-2">Motivos de atención</span>
+                    <div *ngIf="getMotivosSala(sala).length; else sinMotivos" class="flex flex-wrap gap-2">
+                        <div *ngFor="let motivo of getMotivosSala(sala)" class="inline-flex items-center gap-1">
+                            <p-tag
+                                [value]="motivo.benabled === false ? (motivo.snombre || 'Motivo') + ' (Inhabilitado)' : (motivo.snombre || 'Motivo')"
+                                [severity]="motivo.benabled === false ? 'danger' : 'secondary'" />
+                            <p-button
+                                *ngIf="motivo.idTipoAtencion !== undefined"
+                                icon="pi pi-pencil"
+                                severity="secondary"
+                                [text]="true"
+                                size="small"
+                                [attr.aria-label]="'Editar motivo ' + (motivo.snombre || '')"
+                                (onClick)="editarMotivo(motivo)" />
+                            <p-button
+                                *ngIf="motivo.idTipoAtencion !== undefined"
+                                [icon]="motivo.benabled === false ? 'pi pi-check' : 'pi pi-ban'"
+                                [severity]="motivo.benabled === false ? 'success' : 'danger'"
+                                [text]="true"
+                                size="small"
+                                [loading]="cambiandoEstadoMotivoId === motivo.idTipoAtencion"
+                                [disabled]="cambiandoEstadoMotivoId !== null"
+                                [attr.aria-label]="(motivo.benabled === false ? 'Habilitar ' : 'Inhabilitar ') + (motivo.snombre || 'motivo')"
+                                (onClick)="cambiarEstadoMotivo(motivo)" />
+                        </div>
+                    </div>
+                    <ng-template #sinMotivos>
+                        <span class="text-xs text-muted-color italic">Sin motivos configurados.</span>
+                    </ng-template>
+                </div>
+
                 <div class="rounded-xl border border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/60 p-3 mb-4">
                     <div class="flex justify-between items-center text-xs mb-2">
                         <span class="text-muted-color">Turnos en atención</span>
@@ -97,6 +137,7 @@
                     <i class="pi pi-calendar"></i>
                     <span>Registrada el {{ sala.dfechaCreacion | date:'dd/MM/yyyy' }}</span>
                 </div>
+
             </article>
         </div>
     </div>
@@ -109,3 +150,53 @@
         </div>
     </ng-template>
 </div>
+
+<p-dialog
+    [(visible)]="editorVisible"
+    [modal]="true"
+    [draggable]="false"
+    [style]="{ width: 'min(42rem, 95vw)' }"
+    [header]="motivoEditandoId === null ? 'Agregar motivo' : 'Editar motivo'">
+    <div class="flex flex-col gap-4">
+        <div>
+            <label for="motivo-sala" class="block text-sm font-medium mb-1">Sala</label>
+            <p-select
+                inputId="motivo-sala"
+                [options]="salasActivas"
+                [(ngModel)]="salaIdNueva"
+                optionLabel="snombre"
+                optionValue="idSala"
+                appendTo="body"
+                scrollHeight="360px"
+                [filter]="true"
+                filterPlaceholder="Buscar sala"
+                placeholder="Seleccione la sala"
+                styleClass="w-full" />
+        </div>
+
+        <div>
+            <label for="nuevo-motivo" class="block text-sm font-medium mb-1">Nombre del motivo</label>
+            <input
+                id="nuevo-motivo"
+                pInputText
+                [(ngModel)]="motivoNuevo"
+                (keyup.enter)="guardarMotivo()"
+                class="w-full"
+                maxlength="150"
+                placeholder="Ej.: Calidad de Testigos" />
+            <small *ngIf="salasActivas.length === 0" class="text-red-500 block mt-1">
+                No hay salas activas disponibles para asignar el motivo.
+            </small>
+        </div>
+    </div>
+
+    <ng-template #footer>
+        <p-button label="Cancelar" severity="secondary" [text]="true" (onClick)="editorVisible = false" />
+        <p-button
+            [label]="motivoEditandoId === null ? 'Crear motivo' : 'Guardar cambios'"
+            icon="pi pi-check"
+            [loading]="guardandoMotivo"
+            [disabled]="guardandoMotivo || salasActivas.length === 0"
+            (onClick)="guardarMotivo()" />
+    </ng-template>
+</p-dialog>

@@ -223,10 +223,14 @@
                             optionLabel="snombre"
                             optionValue="idTipoAtencion"
                             formControlName="tipoAtencionId"
+                            (onChange)="onTipoAtencionCambiado()"
                             placeholder="Seleccione el tipo de trámite / atención"
                             styleClass="w-full" />
                         <small *ngIf="solicitudForm.get('tipoAtencionId')?.invalid && (solicitudForm.get('tipoAtencionId')?.touched || submitted)" class="text-red-500 block mt-1">
                             Debe seleccionar el tipo de atención.
+                        </small>
+                        <small *ngIf="tiposAtencionFiltrados.length === 0" class="text-amber-600 block mt-1">
+                            Esta sala aún no tiene motivos configurados.
                         </small>
                     </div>
 
@@ -236,11 +240,15 @@
                             <p-checkbox
                                 formControlName="prioridad"
                                 [binary]="true"
+                                [disabled]="esPrioridadObligatoria"
                                 inputId="prioridadCheck" />
                             <label for="prioridadCheck" class="text-sm font-medium cursor-pointer">
                                 ¿Atención Prioritaria / Preferencial? (Adulto mayor, discapacidad, embarazo)
                             </label>
                         </div>
+                        <small *ngIf="esPrioridadObligatoria" class="text-amber-700 block mt-1">
+                            Este motivo en la sala Reclamo requiere atención prioritaria.
+                        </small>
                     </div>
 
                     <!-- 1.c: Campo existente "si posee algo de valor" -> bingresoEquipo & sserialEquipo en PgVisitaCreateDto -->

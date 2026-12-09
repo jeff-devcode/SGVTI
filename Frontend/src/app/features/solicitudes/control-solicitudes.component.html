@@ -334,7 +334,7 @@
                 <th pSortableColumn="estado" style="min-width: 8rem">
                     Estatus <p-sortIcon field="estado" />
                 </th>
-                <th style="min-width: 13rem; text-align: center">Acciones de Flujo</th>
+                <th style="min-width: 23rem; text-align: center">Acciones de Flujo</th>
             </tr>
         </ng-template>
 
@@ -368,6 +368,9 @@
                 <td *ngIf="!authService.isFuncionario()">
                     <div class="font-medium text-surface-900 dark:text-surface-0">
                         {{ t.nombreSala || ('Sala ' + t.salaId) }}
+                    </div>
+                    <div *ngIf="t.nombreTipoAtencion" class="text-xs text-muted-color">
+                        {{ t.nombreTipoAtencion }}
                     </div>
                 </td>
 
@@ -466,6 +469,17 @@
                             pTooltip="Marcar No Presentado" 
                             tooltipPosition="top" />
 
+                        <p-button
+                            *ngIf="!authService.isFuncionario() && permissionService.can('call_turno') && puedeReasignarAtencion(t)"
+                            label="Reasignar"
+                            icon="pi pi-share-alt"
+                            severity="secondary"
+                            size="small"
+                            [outlined]="true"
+                            (onClick)="abrirDialogoReasignacion(t)"
+                            pTooltip="Transferir solicitud a otra sala"
+                            tooltipPosition="top" />
+
                         <!-- Reasignar: solo administrador, turnos llamados -->
                         <div *ngIf="!authService.isFuncionario() && permissionService.can('call_turno') && opcionesAgentes.length && t.estado === 'Llamado'" class="flex items-center gap-1">
                             <p-select
@@ -519,3 +533,75 @@
     [(visible)]="modalComprobanteVisible" 
     [turno]="turnoSeleccionado"
     [showNuevaBtn]="false" />
+
+<p-dialog
+    header="Reasignar solicitud"
+    [(visible)]="modalReasignacionVisible"
+    [modal]="true"
+    [closable]="!transferenciaEnCurso"
+    [closeOnEscape]="!transferenciaEnCurso"
+    [style]="{ width: 'min(32rem, 92vw)' }">
+    <div *ngIf="turnoParaReasignar as turno" class="flex flex-col gap-4">
+        <p class="m-0">
+            El turno <strong>{{ turno.scodigo }}</strong> se marcará como Transferido y se creará uno nuevo.
+        </p>
+        <div class="flex flex-col gap-2">
+            <label for="sala-destino">Sala destino</label>
+            <p-select
+                inputId="sala-destino"
+                [options]="salasDestino(turno)"
+                [(ngModel)]="salaDestinoId"
+                (ngModelChange)="cambiarSalaDestino($event)"
+                optionLabel="snombre"
+                optionValue="idSala"
+                placeholder="Seleccione la sala"
+                [disabled]="transferenciaEnCurso"
+                appendTo="body"
+                styleClass="w-full" />
+        </div>
+        <div class="flex flex-col gap-2">
+            <label for="motivo-atencion-destino">Motivo de atención</label>
+            <p-select
+                inputId="motivo-atencion-destino"
+                [options]="motivosDestino"
+                [(ngModel)]="tipoAtencionDestinoId"
+                optionLabel="snombre"
+                optionValue="idTipoAtencion"
+                placeholder="Seleccione el motivo"
+                [disabled]="!salaDestinoId || transferenciaEnCurso"
+                appendTo="body"
+                styleClass="w-full" />
+            <small *ngIf="salaDestinoId && motivosDestino.length === 0" class="text-amber-600 dark:text-amber-400">
+                La sala seleccionada no tiene motivos activos configurados.
+            </small>
+        </div>
+        <div class="flex flex-col gap-1">
+            <div class="flex items-center gap-2">
+                <p-checkbox
+                    inputId="prioridad-transferencia"
+                    [ngModel]="prioridadTransferencia || prioridadObligatoriaEnDestino()"
+                    (ngModelChange)="prioridadTransferencia = $event"
+                    [binary]="true"
+                    [disabled]="transferenciaEnCurso || prioridadObligatoriaEnDestino()" />
+                <label for="prioridad-transferencia" class="cursor-pointer">Solicitud prioritaria</label>
+            </div>
+            <small *ngIf="prioridadObligatoriaEnDestino()" class="text-amber-600 dark:text-amber-400">
+                Esta solicitud debe ser prioritaria en Reclamos por el motivo seleccionado.
+            </small>
+        </div>
+    </div>
+    <ng-template #footer>
+        <p-button
+            label="Cancelar"
+            severity="secondary"
+            [text]="true"
+            [disabled]="transferenciaEnCurso"
+            (onClick)="modalReasignacionVisible = false" />
+        <p-button
+            label="Transferir"
+            icon="pi pi-share-alt"
+            [loading]="transferenciaEnCurso"
+            [disabled]="!salaDestinoId || !tipoAtencionDestinoId || transferenciaEnCurso"
+            (onClick)="confirmarReasignacion()" />
+    </ng-template>
+</p-dialog>

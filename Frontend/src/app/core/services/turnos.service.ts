@@ -8,7 +8,8 @@ import {
     PgTurnoCreateDto,
     PgTurnoCambioEstadoDto,
     PgTurnoPublicoDto,
-    PgResumenDiarioDto
+    PgResumenDiarioDto,
+    PgTurnoReasignarAtencionDto
 } from '../models/turno.model';
 
 /**
@@ -169,6 +170,33 @@ export class TurnosService {
         }).pipe(
             tap(actualizado => {
                 this.turnos.update(list => list.map(t => (t.idTurno === id ? actualizado : t)));
+            })
+        );
+    }
+
+    reasignarAtencion(id: number, dto: PgTurnoReasignarAtencionDto): Observable<PgTurnoResponseDto> {
+        return this.http.put<PgTurnoResponseDto>(
+            `${this.baseUrl}/Turnos/${id}/reasignar-atencion`,
+            dto
+        ).pipe(
+            tap(nuevoTurno => {
+                this.turnos.update(list => {
+                    if (nuevoTurno.idTurno === id) {
+                        return list.map(turno => turno.idTurno === id ? nuevoTurno : turno);
+                    }
+
+                    const transferenciaReflejada = list.map(turno =>
+                        turno.idTurno === id ? { ...turno, estado: 'Transferido' } : turno
+                    );
+                    const nuevoTurnoYaExiste = transferenciaReflejada.some(
+                        turno => turno.idTurno === nuevoTurno.idTurno
+                    );
+                    return nuevoTurnoYaExiste
+                        ? transferenciaReflejada.map(turno =>
+                            turno.idTurno === nuevoTurno.idTurno ? nuevoTurno : turno
+                        )
+                        : [...transferenciaReflejada, nuevoTurno];
+                });
             })
         );
     }
