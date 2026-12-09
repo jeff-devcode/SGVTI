@@ -60,10 +60,10 @@
 
                     <div class="mb-3">
                         <span [ngClass]="{
-                            'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300': turnoDestacado.sprioridad !== 'Prioritario',
-                            'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300': turnoDestacado.sprioridad === 'Prioritario'
+                            'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300': !esPrioritario(turnoDestacado),
+                            'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300': esPrioritario(turnoDestacado)
                         }" class="text-xs font-bold px-3 py-1 rounded-full uppercase">
-                            {{ turnoDestacado.sprioridad === 'Prioritario' ? 'Atención Prioritaria' : 'Atención General' }}
+                            {{ esPrioritario(turnoDestacado) ? 'Atención Prioritaria' : 'Atención General' }}
                         </span>
                     </div>
 
@@ -137,7 +137,7 @@
                         <div class="text-right">
                             <p-tag 
                                 [value]="getEstadoLabel(t.estado)" 
-                                [severity]="t.estado === 'EnAtencion' ? 'success' : 'info'" 
+                                [severity]="getEstadoLabel(t.estado) === 'En Atención' ? 'success' : 'info'"
                                 styleClass="text-[10px]" />
                             <div class="text-[10px] text-muted-color mt-1 font-mono" *ngIf="t.dfechaLlamadoEn">
                                 {{ t.dfechaLlamadoEn | date:'HH:mm:ss' }}
@@ -192,7 +192,7 @@
                                 <div class="flex items-center gap-2 mt-1">
                                     <p-tag
                                         [value]="getEstadoLabel(actual.estado)"
-                                        [severity]="actual.estado === 'EnAtencion' ? 'success' : 'info'" />
+                                        [severity]="getEstadoLabel(actual.estado) === 'En Atención' ? 'success' : 'info'" />
                                     <span *ngIf="actual.dfechaLlamadoEn" class="text-[11px] font-mono text-muted-color">
                                         {{ actual.dfechaLlamadoEn | date:'HH:mm:ss' }}
                                     </span>
@@ -235,7 +235,7 @@
                                         {{ t.nombreVisitante }}
                                     </span>
                                 </div>
-                                <span *ngIf="t.sprioridad === 'Prioritario'" class="text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-1.5 py-0.5 rounded whitespace-nowrap">
+                                <span *ngIf="esPrioritario(t)" class="text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-1.5 py-0.5 rounded whitespace-nowrap">
                                     Prioritario
                                 </span>
                             </div>
@@ -315,7 +315,7 @@
                                     {{ t.nombreVisitante }}
                                 </div>
                             </div>
-                            <span *ngIf="t.sprioridad === 'Prioritario'" class="text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-1.5 py-0.5 rounded">
+                            <span *ngIf="esPrioritario(t)" class="text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-1.5 py-0.5 rounded">
                                 Prioritario
                             </span>
                         </div>
@@ -359,7 +359,7 @@
                 {{ turnoAlertaActual?.nombreVisitante }}
             </span>
             <span *ngIf="turnoAlertaActual?.saliasFuncionario" class="text-xl font-semibold text-surface-900 dark:text-surface-0 block mb-2">
-                Agente: {{ turnoAlertaActual?.saliasFuncionario }}
+                Llamado por: {{ turnoAlertaActual?.saliasFuncionario }}
             </span>
             <span class="text-3xl text-muted-color block">
                 {{ turnoAlertaActual?.nombreSala }}

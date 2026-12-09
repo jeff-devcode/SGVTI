@@ -33,7 +33,7 @@
                 "watch",
                 "run",
                 "--project",
-                "${workspaceFolder}/Backend/TestProject/TestProject.csproj"
+                "${workspaceFolder}/Backend/SGVTI.Api/SGVTI.Api.csproj"
             ],
             "problemMatcher": "$msCompile"
         }

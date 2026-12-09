@@ -119,5 +119,19 @@ public class TurnosController : ControllerBase
         var result = await _service.ReasignarTurnoAsync(id, dto);
         return result is null ? NotFound() : Ok(result);
     }
+
+    /// <summary>
+    /// Marca el turno actual como transferido y crea un turno nuevo en la sala destino.
+    /// Requiere un motivo activo asociado a la sala destino y permite indicar si el turno es prioritario.
+    /// Solo administradores.
+    /// </summary>
+    [HttpPut("{id:int}/reasignar-atencion")]
+    public async Task<ActionResult<TurnoResponseDto>> ReasignarAtencion(
+        int id,
+        [FromBody] TurnoReasignarAtencionDto dto)
+    {
+        var result = await _service.ReasignarAtencionAsync(id, dto);
+        return result is null ? NotFound() : Ok(result);
+    }
 }
 

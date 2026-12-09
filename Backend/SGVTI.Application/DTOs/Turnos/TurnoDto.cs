@@ -9,6 +9,8 @@ public class TurnoResponseDto
     public string Sprioridad { get; set; } = string.Empty;
     public int SalaId { get; set; }
     public string NombreSala { get; set; } = string.Empty;
+    public int TipoAtencionId { get; set; }
+    public string NombreTipoAtencion { get; set; } = string.Empty;
     public int VisitaId { get; set; }
     public string NombreVisitante { get; set; } = string.Empty;
     public string DocumentoVisitante { get; set; } = string.Empty;
@@ -44,6 +46,13 @@ public class TurnoReasignarDto
     public string? Detalle { get; set; }
 }
 
+public class TurnoReasignarAtencionDto
+{
+    public int SalaId { get; set; }
+    public int TipoAtencionId { get; set; }
+    public bool Prioritario { get; set; }
+}
+
 public class TurnoPublicoDto
 {
     public int IdTurno { get; set; }
@@ -55,6 +64,7 @@ public class TurnoPublicoDto
     public string Sprioridad { get; set; } = string.Empty;
     public string NombreVisitante { get; set; } = string.Empty;
     public string DocumentoVisitante { get; set; } = string.Empty;
+    public string? SaliasFuncionario { get; set; }
     public DateTime DfechaCreadoEn { get; set; }
     public DateTime DfechaLlamadoEn { get; set; }
 }

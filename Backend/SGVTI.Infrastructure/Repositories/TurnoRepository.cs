@@ -45,6 +45,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .Include(t => t.Sala)
             .Include(t => t.Funcionario)
             .Include(t => t.Visita).ThenInclude(v => v.Visitante)
+            .Include(t => t.Visita).ThenInclude(v => v.TipoAtencion)
             .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia);
 
         // El funcionario necesita ver los turnos de su sala y, además, los que
@@ -77,15 +78,17 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
         var query = _dbSet.AsNoTracking()
             .Include(t => t.Sala)
             .Include(t => t.Visita).ThenInclude(v => v.Visitante)
+            .Include(t => t.Visita).ThenInclude(v => v.TipoAtencion)
             .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
-            .Where(t => t.Estado == "EnEspera" || t.Estado == "EN_ESPERA" ||
-                t.Estado == "Llamado" || t.Estado == "LLAMADO");
+            // Solo los turnos que siguen en espera; los Llamado/EnAtencion ya se atienden.
+            .Where(t => t.Estado == "EnEspera" || t.Estado == "EN_ESPERA");
 
         if (salaId.HasValue)
             query = query.Where(t => t.SalaId == salaId.Value);
 
         return await query
-            .OrderByDescending(t => t.Sprioridad == "Preferencial" || t.Sprioridad == "PREFERENCIAL")
+            .OrderByDescending(t => t.Sprioridad == "Prioritario" || t.Sprioridad == "PRIORITARIO" ||
+                t.Sprioridad == "Preferencial" || t.Sprioridad == "PREFERENCIAL")
             .ThenBy(t => t.DfechaCreadoEn)
             .ToListAsync(cancellationToken);
     }
@@ -108,7 +111,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<(int Total, int EnEspera, int Llamados, int Atendidos, int EnAtencion, int NoPresentados, Dictionary<string, int> PorSala)> GetResumenDiarioAsync(DateTime? fecha, CancellationToken cancellationToken = default)
+    public async Task<(int Total, int EnEspera, int Llamados, int Atendidos, int EnAtencion, int NoPresentados, int Transferidos, Dictionary<string, int> PorSala)> GetResumenDiarioAsync(DateTime? fecha, CancellationToken cancellationToken = default)
     {
         var dia = (fecha ?? CaracasTime.Hoy).Date;
         var inicioDia = dia;
@@ -125,12 +128,13 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
         var atendidos = turnos.Count(t => t.Estado == "ATENDIDO" || t.Estado == "Atendido");
         var enAtencion = turnos.Count(t => t.Estado == "EN_ATENCION" || t.Estado == "EnAtencion");
         var noPresentados = turnos.Count(t => t.Estado == "NO_PRESENTADO" || t.Estado == "NoPresentado");
+        var transferidos = turnos.Count(t => t.Estado == "TRANSFERIDO" || t.Estado == "Transferido");
 
         var porSala = turnos
             .GroupBy(t => t.Sala.Snombre)
             .ToDictionary(g => g.Key, g => g.Count());
 
-        return (total, enEspera, llamados, atendidos, enAtencion, noPresentados, porSala);
+        return (total, enEspera, llamados, atendidos, enAtencion, noPresentados, transferidos, porSala);
     }
 
     public async Task<Turno?> GetByIdWithDetailsAsync(int id, CancellationToken cancellationToken = default)
@@ -139,6 +143,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .Include(t => t.Sala)
             .Include(t => t.Funcionario)
             .Include(t => t.Visita).ThenInclude(v => v.Visitante)
+            .Include(t => t.Visita).ThenInclude(v => v.TipoAtencion)
             .Include(t => t.HistorialTurnos)
             .FirstOrDefaultAsync(t => t.IdTurno == id, cancellationToken);
     }
@@ -192,6 +197,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
         return await _dbSet.AsNoTracking()
             .Include(t => t.Sala)
             .Include(t => t.Visita).ThenInclude(v => v.Visitante)
+            .Include(t => t.Visita).ThenInclude(v => v.TipoAtencion)
             .Where(t => t.SalaId == salaId)
             .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
             .Where(t => t.Estado == "EnEspera" || t.Estado == "EN_ESPERA")
@@ -259,6 +265,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .Include(t => t.Sala)
             .Include(t => t.Funcionario)
             .Include(t => t.Visita).ThenInclude(v => v.Visitante)
+            .Include(t => t.Visita).ThenInclude(v => v.TipoAtencion)
             .FirstOrDefaultAsync(t => t.IdTurno == id, cancellationToken);
     }
 

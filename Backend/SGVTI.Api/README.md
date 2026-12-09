@@ -133,7 +133,7 @@ El contexto `ApplicationDbContext` mapea de manera exacta y sin modificaciones l
 | :--- | :--- | :--- |
 | **`Rol`** | `sgvti.roles` | Perfiles de usuario en el sistema (`Administrador`, `Operador`, etc.). |
 | **`Sala`** | `sgvti.salas` | Espacios físicos o taquillas de atención al público. |
-| **`TipoAtencion`** | `sgvti.tipos_atencion` | Trámites ofrecidos (ej. Asesoría, Reclamo, Denuncia). Vinculado a Sala. |
+| **`TipoAtencion`** | `sgvti.tipos_atencion` | Motivos seleccionables asociados a una Sala (ej. Reclamos, Calidad de Testigos). |
 | **`EstadoTurno`** | `sgvti.estados_turno` | Estados del flujo de turnos (`En Espera`, `Llamado`, `Atendido`, etc.). |
 | **`Funcionario`** | `sgvti.funcionarios` | Usuarios operativos e inspectores (cédula, contraseña hash, rol y sala). |
 | **`Visitante`** | `sgvti.visitantes` | Ciudadanos que acuden a la sede (nacionalidad, cédula, nombres, contacto). |
@@ -147,6 +147,10 @@ El contexto `ApplicationDbContext` mapea de manera exacta y sin modificaciones l
 Todas las entidades del dominio implementan `IAuditableEntity`, asegurando el seguimiento uniforme de:
 * `NusuarioCreacion` y `DfechaCreacion`
 * `NusuarioActualizacion` y `DfechaActualizacion`
+
+El motivo **Calidad de Testigos** genera siempre un turno prioritario. Los administradores pueden reasignar turnos en espera o llamados a otra sala y establecer su prioridad mediante `PUT /Turnos/{id}/reasignar-atencion`; una reasignación de un turno llamado lo devuelve a la cola de espera de la sala destino.
+
+Para registrar inicialmente **Calidad de Testigos** en la sala existente de Reclamos y asegurar el estado de catálogo **Transferido**, ejecutar una vez `Backend/scripts/actualizar-motivo-calidad-testigos.sql` contra PostgreSQL. El script es idempotente y solo actualiza datos del catálogo, sin modificar el esquema.
 
 ---
 
@@ -275,7 +279,7 @@ Todas las rutas operan bajo el prefijo base `/sgvti/api`:
 | :--- | :--- | :--- |
 | `GET` | `/turnos` | Turnos del día filtrados por fecha, sala o estado. |
 | `GET` | `/turnos/{id}` | Detalle integral de un turno e historial asociado. |
-| `GET` | `/turnos/cola-espera` | Cola de espera activa por sala. |
+| `GET` | `/turnos/cola-espera` | Turnos en espera activa por sala (excluye llamados y en atención). |
 | `GET` | `/turnos/pantalla-publica` | Feed anónimo de turnos para pantallas de TV. |
 | `GET` | `/turnos/resumen-diario` | Resumen cuantitativo de turnos emitidos y atendidos en el día. |
 | `POST` | `/turnos` | Emite un turno asignando número correlativo diario. |
@@ -284,6 +288,7 @@ Todas las rutas operan bajo el prefijo base `/sgvti/api`:
 | `PUT` | `/turnos/{id}/finalizar` | Finaliza la atención del turno. |
 | `PUT` | `/turnos/{id}/no-presentado` | Registra inasistencia del ciudadano tras el llamado. |
 | `PUT` | `/turnos/{id}/cancelar` | Cancela el turno en cola. |
+| `PUT` | `/turnos/{id}/reasignar-atencion` | Transfiere el turno a otra sala con un motivo destino y crea un turno nuevo (**Solo Administradores**). |
 
 ---
 

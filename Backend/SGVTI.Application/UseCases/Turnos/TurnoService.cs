@@ -21,6 +21,7 @@ public interface ITurnoService
     Task<TurnoResponseDto?> MarcarNoPresentadoAsync(int id, TurnoCambioEstadoDto dto);
     Task<TurnoResponseDto?> CancelarTurnoAsync(int id, TurnoCambioEstadoDto dto);
     Task<TurnoResponseDto?> ReasignarTurnoAsync(int id, TurnoReasignarDto dto);
+    Task<TurnoResponseDto?> ReasignarAtencionAsync(int id, TurnoReasignarAtencionDto dto);
 }
 
 public class TurnoService : ITurnoService
@@ -29,10 +30,12 @@ public class TurnoService : ITurnoService
     private static readonly string[] EstadosLlamado = { "Llamado", "LLAMADO" };
     private static readonly string[] EstadosEnAtencion = { "EnAtencion", "EN_ATENCION" };
     private static readonly string[] EstadosCancelables = { "EnEspera", "EN_ESPERA", "Llamado", "LLAMADO" };
+    private static readonly string[] EstadosTransferibles = { "EnEspera", "EN_ESPERA", "Llamado", "LLAMADO" };
 
     private readonly ITurnoRepository _repository;
     private readonly ISalaRepository _salas;
     private readonly IVisitaRepository _visitas;
+    private readonly ITipoAtencionRepository _tiposAtencion;
     private readonly IFuncionarioRepository _funcionarios;
     private readonly ITurnoNotifier _notifier;
     private readonly IClock _clock;
@@ -43,6 +46,7 @@ public class TurnoService : ITurnoService
         ITurnoRepository repository,
         ISalaRepository salas,
         IVisitaRepository visitas,
+        ITipoAtencionRepository tiposAtencion,
         IFuncionarioRepository funcionarios,
         ITurnoNotifier notifier,
         IClock clock,
@@ -52,6 +56,7 @@ public class TurnoService : ITurnoService
         _repository = repository;
         _salas = salas;
         _visitas = visitas;
+        _tiposAtencion = tiposAtencion;
         _funcionarios = funcionarios;
         _notifier = notifier;
         _clock = clock;
@@ -85,6 +90,7 @@ public class TurnoService : ITurnoService
             Sprioridad = t.Sprioridad,
             NombreVisitante = t.Visita?.Visitante?.NombreCompleto ?? string.Empty,
             DocumentoVisitante = t.Visita?.Visitante?.Documento ?? string.Empty,
+            SaliasFuncionario = t.Funcionario?.SaliasFuncionario,
             DfechaCreadoEn = t.DfechaCreadoEn,
             DfechaLlamadoEn = t.DfechaLlamadoEn
         });
@@ -93,7 +99,8 @@ public class TurnoService : ITurnoService
     public async Task<ResumenDiarioDto> GetResumenDiarioAsync(DateTime? fecha)
     {
         var dia = (fecha ?? CaracasTime.Hoy).Date;
-        var (total, enEspera, llamados, atendidos, enAtencion, noPresentados, porSala) = await _repository.GetResumenDiarioAsync(fecha);
+        var (total, enEspera, llamados, atendidos, enAtencion, noPresentados, transferidos, porSala) =
+            await _repository.GetResumenDiarioAsync(fecha);
 
         return new ResumenDiarioDto
         {
@@ -104,6 +111,7 @@ public class TurnoService : ITurnoService
             Atendidos = atendidos,
             EnAtencion = enAtencion,
             NoPresentados = noPresentados,
+            Transferidos = transferidos,
             TurnosPorSala = porSala
         };
     }
@@ -119,7 +127,7 @@ public class TurnoService : ITurnoService
         var hoy = CaracasTime.Hoy;
 
         // 1) La visita debe existir (evita que una FK inválida llegue como 500)
-        var visita = await _visitas.GetByIdAsync(dto.VisitaId)
+        var visita = await _visitas.GetByIdWithDetailsAsync(dto.VisitaId)
             ?? throw new ReglaNegocioException(
                 $"La visita {dto.VisitaId} no existe.", TipoErrorNegocio.Validacion);
 
@@ -137,10 +145,23 @@ public class TurnoService : ITurnoService
         // 3) Recién ahora se calcula el número y el código
         var sala = await _salas.GetByIdAsync(dto.SalaId)
             ?? throw new InvalidOperationException($"La Sala {dto.SalaId} no existe.");
+        var tipoAtencion = visita.TipoAtencion;
+        if (tipoAtencion is null ||
+            !tipoAtencion.Benabled ||
+            (tipoAtencion.SalaId.HasValue && tipoAtencion.SalaId.Value != dto.SalaId))
+        {
+            throw new ReglaNegocioException(
+                "El motivo seleccionado no está disponible en la sala indicada.",
+                TipoErrorNegocio.Validacion);
+        }
+
         var prefijo = SalaPrefijos.Obtener(sala.Snombre);
         var nuevoNumero = await _repository.GetSiguienteNumeroAsync(dto.SalaId, hoy);
         var codigo = $"T{prefijo}-{nuevoNumero:D3}";
         var ahora = _clock.UtcNow;
+        var prioridad = EsPrioridadObligatoriaEnReclamo(sala, tipoAtencion)
+            ? "Prioritario"
+            : dto.Sprioridad;
 
         var turno = new Turno
         {
@@ -150,7 +171,7 @@ public class TurnoService : ITurnoService
             FuncionarioId = dto.FuncionarioId,
             Nnumero = nuevoNumero,
             Scodigo = codigo,
-            Sprioridad = dto.Sprioridad,
+            Sprioridad = prioridad,
             Estado = "EnEspera",
             DfechaCreadoEn = ahora,
             DfechaLlamadoEn = ahora,
@@ -471,6 +492,183 @@ public class TurnoService : ITurnoService
         return resultado;
     }
 
+    public async Task<TurnoResponseDto?> ReasignarAtencionAsync(int id, TurnoReasignarAtencionDto dto)
+    {
+        if (!_currentUser.IsAdmin)
+        {
+            throw new ReglaNegocioException(
+                "Solo un administrador puede reasignar turnos a otra sala.",
+                TipoErrorNegocio.NoAutorizado);
+        }
+
+        if (_currentUser.IdFuncionario is not > 0)
+        {
+            throw new ReglaNegocioException(
+                "No se pudo identificar al administrador para registrar la reasignación.",
+                TipoErrorNegocio.Validacion);
+        }
+
+        if (dto.SalaId <= 0)
+        {
+            throw new ReglaNegocioException(
+                "Debe indicar la sala de destino.",
+                TipoErrorNegocio.Validacion);
+        }
+
+        if (dto.TipoAtencionId <= 0)
+        {
+            throw new ReglaNegocioException(
+                "Debe seleccionar el motivo de atención para la sala destino.",
+                TipoErrorNegocio.Validacion);
+        }
+
+        var turno = await _repository.GetByIdNoTrackingAsync(id);
+        if (turno is null) return null;
+
+        var estadoTurno = NormalizarEstado(turno.Estado);
+        if (estadoTurno != "enespera" && estadoTurno != "llamado")
+        {
+            throw new ReglaNegocioException(
+                $"El turno {turno.Scodigo} no está en espera ni llamado; no puede transferirse.",
+                TipoErrorNegocio.Conflicto);
+        }
+
+        var salaDestino = await _salas.GetByIdAsync(dto.SalaId);
+        if (salaDestino is null || !salaDestino.Benabled)
+        {
+            throw new ReglaNegocioException(
+                "La sala de destino no existe o está inactiva.",
+                TipoErrorNegocio.Validacion);
+        }
+
+        if (turno.SalaId == dto.SalaId)
+        {
+            throw new ReglaNegocioException(
+                "La sala de destino debe ser distinta a la sala actual.",
+                TipoErrorNegocio.Validacion);
+        }
+
+        var tipoAtencionDestino = await _tiposAtencion.GetByIdWithSalaAsync(dto.TipoAtencionId);
+        if (tipoAtencionDestino is null ||
+            !tipoAtencionDestino.Benabled ||
+            tipoAtencionDestino.SalaId != salaDestino.IdSala)
+        {
+            throw new ReglaNegocioException(
+                "El motivo seleccionado no está disponible para la sala destino.",
+                TipoErrorNegocio.Validacion);
+        }
+
+        var turnoActivo = await _repository.GetTurnoActivoPorVisitanteAsync(
+            turno.Visita.VisitanteId,
+            CaracasTime.Hoy);
+        if (turnoActivo is not null && turnoActivo.IdTurno != turno.IdTurno)
+        {
+            throw new ReglaNegocioException(
+                $"El visitante ya tiene el turno activo {turnoActivo.Scodigo} y no puede recibir otra transferencia.",
+                TipoErrorNegocio.Conflicto);
+        }
+
+        var prioridadObligatoria = EsPrioridadObligatoriaEnReclamo(
+            salaDestino,
+            tipoAtencionDestino);
+        var prioridad = dto.Prioritario || prioridadObligatoria ? "Prioritario" : "Normal";
+
+        var hoy = CaracasTime.Hoy;
+        var ahora = _clock.UtcNow;
+        var nuevoNumero = await _repository.GetSiguienteNumeroAsync(salaDestino.IdSala, hoy);
+        var codigoNuevo = $"T{SalaPrefijos.Obtener(salaDestino.Snombre)}-{nuevoNumero:D3}";
+        var detalleTransferencia =
+            $"Transferido de {turno.Sala?.Snombre ?? $"sala {turno.SalaId}"} a {salaDestino.Snombre}; " +
+            $"nuevo turno {codigoNuevo}. Motivo: {tipoAtencionDestino.Snombre}. Prioritario: {prioridad}.";
+        var detalleNuevoTurno =
+            $"Creado por transferencia del turno {turno.Scodigo}. Motivo: {tipoAtencionDestino.Snombre}. Prioritario: {prioridad}.";
+
+        await using var transaction = await _transactionManager.BeginTransactionAsync();
+        var cambiado = await _repository.TryCambiarEstadoAsync(
+            id,
+            EstadosTransferibles,
+            "Transferido",
+            funcionarioId: null,
+            fechaFinalizado: ahora,
+            motivo: $"Transferido con motivo: {tipoAtencionDestino.Snombre}");
+
+        if (!cambiado)
+        {
+            throw new ReglaNegocioException(
+                $"El turno {turno.Scodigo} fue actualizado por otro usuario. Actualice la cola e intente nuevamente.",
+                TipoErrorNegocio.Conflicto);
+        }
+
+        var nuevaVisita = new Visita
+        {
+            VisitanteId = turno.Visita.VisitanteId,
+            TipoAtencionId = tipoAtencionDestino.IdTipoAtencion,
+            ReceptorId = turno.Visita.ReceptorId,
+            DfechaIngreso = ahora,
+            Sobservacion = turno.Visita.Sobservacion,
+            BingresoEquipo = turno.Visita.BingresoEquipo,
+            SserialEquipo = turno.Visita.SserialEquipo
+        };
+        await _visitas.AddAsync(nuevaVisita);
+        await _visitas.SaveChangesAsync();
+
+        var nuevoTurno = new Turno
+        {
+            VisitaId = nuevaVisita.IdVisita,
+            SalaId = salaDestino.IdSala,
+            SalaOrigenId = turno.SalaId,
+            // Se conserva el receptor original de la visita; el administrador solo autoriza la transferencia.
+            FuncionarioId = turno.Visita.ReceptorId,
+            Nnumero = nuevoNumero,
+            Scodigo = codigoNuevo,
+            Sprioridad = prioridad,
+            Estado = "EnEspera",
+            SmotivoCammbio = $"Transferido con motivo: {tipoAtencionDestino.Snombre}",
+            DfechaCreadoEn = ahora,
+            DfechaLlamadoEn = ahora,
+            DfechaInicioAtencionEn = ahora,
+            DfechaFinalizadoEn = ahora
+        };
+
+        await _repository.AddAsync(nuevoTurno);
+        await _repository.SaveChangesAsync();
+
+        await _repository.AddHistorialAsync(new HistorialTurno
+        {
+            TurnoId = turno.IdTurno,
+            FuncionarioId = _currentUser.IdFuncionario.Value,
+            Saccion = "TRANSFERIDO",
+            SestadoAnterior = turno.Estado ?? string.Empty,
+            SestadoNuevo = "Transferido",
+            Sdetalle = detalleTransferencia,
+            DfechaEvento = ahora
+        });
+        await _repository.AddHistorialAsync(new HistorialTurno
+        {
+            TurnoId = nuevoTurno.IdTurno,
+            FuncionarioId = _currentUser.IdFuncionario.Value,
+            Saccion = "RECIBIDO_TRANSFERENCIA",
+            SestadoAnterior = string.Empty,
+            SestadoNuevo = "EnEspera",
+            Sdetalle = detalleNuevoTurno,
+            DfechaEvento = ahora
+        });
+        await _repository.SaveChangesAsync();
+
+        var turnoTransferido = await _repository.GetByIdNoTrackingAsync(id)
+            ?? throw new InvalidOperationException($"No se pudo recuperar el turno {id} transferido.");
+        var nuevoTurnoCreado = await _repository.GetByIdNoTrackingAsync(nuevoTurno.IdTurno)
+            ?? throw new InvalidOperationException($"No se pudo recuperar el turno nuevo {nuevoTurno.IdTurno}.");
+
+        await transaction.CommitAsync();
+
+        var transferidoDto = MapToDto(turnoTransferido);
+        var nuevoDto = MapToDto(nuevoTurnoCreado);
+        await _notifier.NotificarTurnoActualizadoAsync(transferidoDto);
+        await _notifier.NotificarTurnoActualizadoAsync(nuevoDto);
+        return nuevoDto;
+    }
+
     /// <summary>
     /// Aplica un cambio de estado de forma atómica y registra el historial en la misma transacción.
     /// Lanza <see cref="ReglaNegocioException"/> de tipo Conflicto si otro agente ya cambió el turno.
@@ -558,6 +756,20 @@ public class TurnoService : ITurnoService
     private static string NormalizarEstado(string? estado) =>
         (estado ?? string.Empty).Replace("_", string.Empty).Trim().ToLowerInvariant();
 
+    private static bool EsPrioridadObligatoriaEnReclamo(Sala? sala, TipoAtencion? motivo)
+    {
+        var nombreSala = (sala?.Snombre ?? string.Empty)
+            .Replace(" ", string.Empty)
+            .ToLowerInvariant();
+        var esSalaReclamo = nombreSala.Contains("reclamo");
+
+        var nombreMotivo = (motivo?.Snombre ?? string.Empty).Trim();
+        var esMotivoCalidadTestigos =
+            string.Equals(nombreMotivo, "Calidad de Testigos", StringComparison.OrdinalIgnoreCase);
+
+        return esSalaReclamo && esMotivoCalidadTestigos;
+    }
+
     private static TurnoResponseDto MapToDto(Turno t) => new()
     {
         IdTurno = t.IdTurno,
@@ -567,6 +779,8 @@ public class TurnoService : ITurnoService
         Sprioridad = t.Sprioridad,
         SalaId = t.SalaId,
         NombreSala = t.Sala?.Snombre ?? string.Empty,
+        TipoAtencionId = t.Visita?.TipoAtencionId ?? 0,
+        NombreTipoAtencion = t.Visita?.TipoAtencion?.Snombre ?? string.Empty,
         VisitaId = t.VisitaId,
         NombreVisitante = t.Visita?.Visitante?.NombreCompleto ?? string.Empty,
         DocumentoVisitante = t.Visita?.Visitante?.Documento ?? string.Empty,

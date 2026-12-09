@@ -10,9 +10,9 @@
             "request": "launch",
             "preLaunchTask": "build",
             // Si ha cambiado las plataformas de destino, asegúrese de actualizar la ruta de acceso del programa.
-            "program": "${workspaceFolder}/Backend/TestProject/bin/Debug/net10.0/SGVTI.Api.dll",
+            "program": "${workspaceFolder}/Backend/SGVTI.Api/bin/Debug/net10.0/SGVTI.Api.dll",
             "args": [],
-            "cwd": "${workspaceFolder}/Backend/TestProject",
+            "cwd": "${workspaceFolder}/Backend/SGVTI.Api",
             "stopAtEntry": false,
             // Habilite el inicio de un explorador web cuando se inicie ASP.NET Core. Para obtener más información: https://aka.ms/VSCode-CS-LaunchJson-WebBrowser
             "serverReadyAction": {

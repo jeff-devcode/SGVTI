@@ -1,5 +1,6 @@
 using SGVTI.Application.DTOs.TiposAtencion;
 using SGVTI.Domain.Abstractions;
+using SGVTI.Domain.Common;
 using SGVTI.Domain.Entities;
 
 namespace SGVTI.Application.UseCases.TiposAtencion;
@@ -39,23 +40,36 @@ public class TipoAtencionService : ITipoAtencionService
 
     public async Task<TipoAtencionResponseDto> CreateAsync(TipoAtencionCreateDto dto)
     {
+        ValidarNombre(dto.Snombre);
+        if (!dto.SalaId.HasValue)
+        {
+            throw new ReglaNegocioException(
+                "Debe seleccionar la sala a la que pertenece el motivo.",
+                TipoErrorNegocio.Validacion);
+        }
+
+        var sala = await _salaRepository.GetByIdAsync(dto.SalaId.Value);
+        if (sala is null || !sala.Benabled)
+        {
+            throw new ReglaNegocioException(
+                "La sala seleccionada no existe o está inactiva.",
+                TipoErrorNegocio.Validacion);
+        }
+
         var entity = new TipoAtencion
         {
             Snombre = dto.Snombre.Trim(),
             Sdescripcion = dto.Sdescripcion?.Trim(),
-            SalaId = dto.SalaId,
+            SalaId = sala.IdSala,
             Benabled = true
         };
 
         await _repository.AddAsync(entity);
         await _repository.SaveChangesAsync();
 
-        if (entity.Sala is null && entity.SalaId.HasValue && entity.SalaId.Value > 0)
-        {
-            entity.Sala = await _salaRepository.GetByIdAsync(entity.SalaId.Value);
-        }
-
-        return MapToDto(entity);
+        // Se reconsulta con la sala incluida para no depender del seguimiento del contexto.
+        var creado = await _repository.GetByIdWithSalaAsync(entity.IdTipoAtencion);
+        return MapToDto(creado ?? entity);
     }
 
     public async Task<TipoAtencionResponseDto?> UpdateAsync(int id, TipoAtencionUpdateDto dto)
@@ -63,20 +77,44 @@ public class TipoAtencionService : ITipoAtencionService
         var entity = await _repository.GetByIdWithSalaAsync(id);
         if (entity is null) return null;
 
+        ValidarNombre(dto.Snombre);
+        if (!dto.SalaId.HasValue)
+        {
+            throw new ReglaNegocioException(
+                "Debe seleccionar la sala a la que pertenece el motivo.",
+                TipoErrorNegocio.Validacion);
+        }
+
+        var sala = await _salaRepository.GetByIdAsync(dto.SalaId.Value);
+        if (sala is null || !sala.Benabled)
+        {
+            throw new ReglaNegocioException(
+                "La sala seleccionada no existe o está inactiva.",
+                TipoErrorNegocio.Validacion);
+        }
+
         entity.Snombre = dto.Snombre.Trim();
         entity.Sdescripcion = dto.Sdescripcion?.Trim();
         entity.Benabled = dto.Benabled;
-        entity.SalaId = dto.SalaId;
+        entity.SalaId = sala.IdSala;
 
         await _repository.UpdateAsync(entity);
         await _repository.SaveChangesAsync();
 
-        if (entity.SalaId.HasValue && (entity.Sala is null || entity.Sala.IdSala != entity.SalaId.Value))
-        {
-            entity.Sala = await _salaRepository.GetByIdAsync(entity.SalaId.Value);
-        }
+        // Se reconsulta con la sala incluida para reflejar el cambio de sala sin arrastrar
+        // una entidad de sala ajena al seguimiento del contexto.
+        var actualizado = await _repository.GetByIdWithSalaAsync(id);
+        return MapToDto(actualizado ?? entity);
+    }
 
-        return MapToDto(entity);
+    private static void ValidarNombre(string nombre)
+    {
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            throw new ReglaNegocioException(
+                "El nombre del motivo es obligatorio.",
+                TipoErrorNegocio.Validacion);
+        }
     }
 
     private static TipoAtencionResponseDto MapToDto(TipoAtencion t) => new()

@@ -235,3 +235,14 @@ Accept: application/json
   "funcionarioId": 1,
   "motivo": "Solicitud cancelada por el usuario"
 }
+
+### 6.11 Reasignar un turno a otra sala y establecer prioridad (solo administrador)
+PUT {{baseUrl}}/Turnos/1/reasignar-atencion
+Content-Type: application/json
+Accept: application/json
+
+{
+  "salaId": 2,
+  "tipoAtencionId": 5,
+  "prioritario": true
+}

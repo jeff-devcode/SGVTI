@@ -13,7 +13,6 @@
 *.pdb
 *.exe
 *.xml
-!**/TestProject/*.xml  # Preservar si hay configuración explícita, ignorar generados
 
 # Archivos de depuración y estado de compilación
 *.user
@@ -84,7 +83,10 @@ ehthumbs.db
 *.crt
 .env
 .env.*
-!.env.exampleBackend/publish/
+!.env.example
+
+Backend/publish/
+Backend/TestProject/
 
 
 .markdown-collab/

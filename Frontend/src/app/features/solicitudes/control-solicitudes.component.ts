@@ -423,10 +423,11 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
         const motivoDestino = this.motivosDestino.find(
             motivo => Number(motivo.idTipoAtencion) === Number(this.tipoAtencionDestinoId)
         );
-        const nombreSala = (salaDestino?.snombre || '').trim().toLocaleLowerCase();
-        const esSalaReclamo = nombreSala === 'reclamo' || nombreSala === 'reclamos';
+        const nombreSala = (salaDestino?.snombre || '')
+            .replace(/\s+/g, '')
+            .toLocaleLowerCase();
+        const esSalaReclamo = nombreSala.includes('reclamo');
         const esMotivoPrioritario =
-            motivoDestino?.idTipoAtencion === 12 ||
             (motivoDestino?.snombre || '').trim().toLocaleLowerCase() === 'calidad de testigos';
 
         return esSalaReclamo && esMotivoPrioritario;

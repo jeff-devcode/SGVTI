@@ -48,7 +48,7 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
     modalAlertaVisible = false;
     turnoAlertaActual: PgTurnoPublicoDto | null = null;
     private timerAlerta?: ReturnType<typeof setTimeout>;
-    private turnoAlertaPendiente: PgTurnoPublicoDto | null = null;
+    private turnosAlertaPendientes: PgTurnoPublicoDto[] = [];
 
     private ultimoCodigoAnunciadoPorSala: Record<string, string> = {};
     private timerInterval: any;
@@ -164,8 +164,11 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         // Cargar turnos llamados / en atención
         this.turnosService.obtenerPantallaPublica(20).subscribe({
             next: (turnos) => {
-                this.turnosPublicos = turnos || [];
+                this.turnosPublicos = (turnos || []).map(turno => this.enriquecerTurnoPublico(turno));
                 this.turnoDestacado = this.turnosPublicos[0] || {};
+                for (const turno of this.turnosPublicos) {
+                    if (turno.idTurno) this.solicitarDetalleSiFalta(turno.idTurno);
+                }
                 this.procesarAnuncios();
             }
         });
@@ -177,11 +180,19 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
             }
         });
 
-        // Busca el detalle completo del turno como respaldo: el llamado conserva
-        // el documento del visitante aunque el endpoint publico no lo haya enviado.
+        // El detalle también aporta el alias del agente si aún no llegó en el
+        // payload público del llamado.
         this.turnosService.listar().subscribe({
             next: (turnos) => {
                 this.turnosDelDia = turnos || [];
+                this.turnosPublicos = this.turnosPublicos.map(turno => this.enriquecerTurnoPublico(turno));
+                this.turnoDestacado = this.turnosPublicos[0] || {};
+                if (this.turnoAlertaActual) {
+                    this.turnoAlertaActual = this.enriquecerTurnoPublico(this.turnoAlertaActual);
+                }
+                this.turnosAlertaPendientes = this.turnosAlertaPendientes.map(
+                    turno => this.enriquecerTurnoPublico(turno)
+                );
             }
         });
     }
@@ -245,7 +256,7 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
             this.colaEsperaTurnos = this.colaEsperaTurnos.filter(t => t.idTurno !== id);
         }
 
-        // 3) Si el evento público no trae el documento, se pide una sola vez.
+        // 3) Si faltan el documento o el alias, se pide el detalle una sola vez.
         if (enPantalla || enCola) {
             this.solicitarDetalleSiFalta(id);
         }
@@ -266,13 +277,17 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * El DTO público no incluye `documentoVisitante`. Cuando aparece un turno
-     * nuevo por SignalR se consulta su detalle una única vez para conservar
-     * el documento que ya mostraba la pantalla.
+     * Consulta el detalle si la pantalla pública no trae el documento o el alias
+     * del funcionario que llamó el turno.
      */
     private solicitarDetalleSiFalta(id: number): void {
         const detalle = this.turnosDelDia.find(t => t.idTurno === id);
-        if (detalle?.documentoVisitante || this.detalleSolicitado.has(id)) return;
+        const turnoPublico = this.turnosPublicos.find(t => t.idTurno === id);
+        if (
+            (turnoPublico?.documentoVisitante && turnoPublico?.saliasFuncionario) ||
+            (detalle?.documentoVisitante && detalle?.saliasFuncionario) ||
+            this.detalleSolicitado.has(id)
+        ) return;
 
         this.detalleSolicitado.add(id);
 
@@ -290,6 +305,12 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
                     this.turnosPublicos[indicePantalla] = { ...this.turnosPublicos[indicePantalla], ...completo };
                     this.turnoDestacado = this.turnosPublicos[0] || {};
                 }
+                if (this.turnoAlertaActual?.idTurno === id) {
+                    this.turnoAlertaActual = { ...this.turnoAlertaActual, ...completo };
+                }
+                this.turnosAlertaPendientes = this.turnosAlertaPendientes.map(turno =>
+                    turno.idTurno === id ? { ...turno, ...completo } : turno
+                );
             },
             error: () => this.detalleSolicitado.delete(id)
         });
@@ -309,14 +330,18 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         this.timerAlerta = setTimeout(() => {
             this.timerAlerta = undefined;
             this.modalAlertaVisible = false;
-
-            const siguiente = this.turnoAlertaPendiente;
-            this.turnoAlertaPendiente = null;
-
-            if (siguiente) {
-                this.mostrarModalAlerta(siguiente);
-            }
+            this.mostrarSiguienteAlertaPendiente();
         }, 5000);
+    }
+
+    private mostrarSiguienteAlertaPendiente(): void {
+        while (this.turnosAlertaPendientes.length > 0) {
+            const siguiente = this.turnosAlertaPendientes.shift()!;
+            // Si el turno dejó de estar llamado mientras esperaba, no se anuncia.
+            if (this.normalizarEstado(siguiente.estado) !== 'llamado') continue;
+            this.mostrarModalAlerta(siguiente);
+            return;
+        }
     }
 
     private procesarAnuncios(): void {
@@ -333,15 +358,17 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
             const claveSala = this.normalizarNombreSala(grupo.nombreSala);
             salasConLlamado.add(claveSala);
 
-            const claveTurno = `${turno.documentoVisitante || turno.scodigo}|${turno.dfechaLlamadoEn || ''}`;
+            const claveTurno = `${turno.scodigo || turno.documentoVisitante}|${turno.dfechaLlamadoEn || ''}`;
 
             if (this.ultimoCodigoAnunciadoPorSala[claveSala] !== claveTurno) {
                 this.ultimoCodigoAnunciadoPorSala[claveSala] = claveTurno;
 
                 if (this.modalAlertaVisible) {
-                    // Ya hay una alerta en curso: la siguiente solicitud se agenda
-                    // como turno pendiente para que suene y muestre su modal al cerrar el actual.
-                    this.turnoAlertaPendiente = turno;
+                    // Ya hay una alerta en curso: la siguiente solicitud se encola para
+                    // sonar y mostrarse cuando cierre la alerta actual.
+                    if (!this.turnosAlertaPendientes.some(t => t.idTurno === turno.idTurno)) {
+                        this.turnosAlertaPendientes.push(turno);
+                    }
                 } else {
                     this.mostrarModalAlerta(turno);
                 }
@@ -433,7 +460,8 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         };
 
         for (const turno of this.turnosPublicos) {
-            if (turno.estado !== 'Llamado' && turno.estado !== 'EnAtencion') continue;
+            const estado = this.normalizarEstado(turno.estado);
+            if (estado !== 'llamado' && estado !== 'enatencion') continue;
             const turnoCompleto = this.enriquecerTurnoPublico(turno);
             const sala = turnoCompleto.nombreSala || 'Sala General';
             const grupo = obtenerGrupo(sala);
@@ -459,7 +487,7 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
     }
 
     private enriquecerTurnoPublico(turno: PgTurnoPublicoDto): PgTurnoPublicoDto {
-        if (turno.documentoVisitante && turno.nombreVisitante) return turno;
+        if (turno.documentoVisitante && turno.nombreVisitante && turno.saliasFuncionario) return turno;
 
         const detalle = this.turnosDelDia.find(t =>
             t.scodigo === turno.scodigo
@@ -470,7 +498,8 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         return {
             ...turno,
             documentoVisitante: turno.documentoVisitante || detalle.documentoVisitante,
-            nombreVisitante: turno.nombreVisitante || detalle.nombreVisitante
+            nombreVisitante: turno.nombreVisitante || detalle.nombreVisitante,
+            saliasFuncionario: turno.saliasFuncionario || detalle.saliasFuncionario
         };
     }
 
@@ -482,7 +511,8 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         candidato: PgTurnoPublicoDto,
         actual: PgTurnoPublicoDto
     ): boolean {
-        const prioridadEstado = (estado?: string | null): number => estado === 'Llamado' ? 2 : 1;
+        const prioridadEstado = (estado?: string | null): number =>
+            this.normalizarEstado(estado) === 'llamado' ? 2 : 1;
         if (prioridadEstado(candidato.estado) !== prioridadEstado(actual.estado)) {
             return prioridadEstado(candidato.estado) > prioridadEstado(actual.estado);
         }
@@ -509,6 +539,10 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
 
     get totalTurnosEnEspera(): number {
         return this.colaEsperaTurnos.length;
+    }
+
+    esPrioritario(turno?: { sprioridad?: string | null } | null): boolean {
+        return (turno?.sprioridad || '').trim().toLowerCase() === 'prioritario';
     }
 
     getEstadoLabel(estado?: string | null): string {

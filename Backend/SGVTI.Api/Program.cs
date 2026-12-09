@@ -28,9 +28,7 @@ var envCandidates = new[]
 {
     Path.Combine(Directory.GetCurrentDirectory(), ".env"),
     Path.Combine(AppContext.BaseDirectory, ".env"),
-    Path.Combine(Directory.GetCurrentDirectory(), "Backend", "SGVTI.Api", ".env"),
-    // Compatibilidad con la ubicación anterior del proyecto.
-    Path.Combine(Directory.GetCurrentDirectory(), "Backend", "TestProject", ".env")
+    Path.Combine(Directory.GetCurrentDirectory(), "Backend", "SGVTI.Api", ".env")
 };
 
 foreach (var envFile in envCandidates)

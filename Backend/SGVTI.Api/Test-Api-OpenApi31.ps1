@@ -8,7 +8,7 @@ Write-Host "=================================================================" -
 
 # 1. Iniciar el servidor backend en segundo plano
 Write-Host "`n[1/4] Iniciando servidor ASP.NET Core en $BaseUrl ..." -ForegroundColor Yellow
-$projectPath = "C:\laragon\www\SGVTI\Backend\TestProject\TestProject.csproj"
+$projectPath = Join-Path $PSScriptRoot "SGVTI.Api.csproj"
 $serverProc = Start-Process -FilePath "dotnet" -ArgumentList "run --no-build --project `"$projectPath`"" -PassThru
 
 # Esperar a que el servidor esté activo
