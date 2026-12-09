@@ -18,6 +18,7 @@ public class TurnoResponseDto
     public string NombreFuncionario { get; set; } = string.Empty;
     public string SaliasFuncionario { get; set; } = string.Empty;
     public string? SmotivoCammbio { get; set; }
+    public int CantidadLlamados { get; set; }
     public DateTime DfechaCreadoEn { get; set; }
     public DateTime DfechaLlamadoEn { get; set; }
     public DateTime DfechaInicioAtencionEn { get; set; }

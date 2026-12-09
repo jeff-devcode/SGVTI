@@ -28,8 +28,6 @@ import { AuthService, ROL_IDS } from '@/core/auth/auth.service';
 import { PermissionService } from '@/core/auth/permission.service';
 import { getApiErrorMessage } from '@/core/http/error.util';
 
-const STORAGE_KEY_CONTADOR = 'sgvti_contador_llamadas';
-
 @Component({
     selector: 'app-sgvti-control-solicitudes',
     standalone: true,
@@ -68,9 +66,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
     private realtimeSubs: Subscription[] = [];
     private recargaPendiente?: ReturnType<typeof setTimeout>;
-
-    // 2.c: Registro informativo de llamadas por idTurno, persistido localmente (sin límite)
-    contadorLlamadas: Record<number, number> = {};
+    private pollRespaldo?: ReturnType<typeof setInterval>;
 
     // Evita que un doble clic dispare dos reclamos del siguiente turno.
     llamadaEnCurso = false;
@@ -111,7 +107,6 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     }
 
     ngOnInit(): void {
-        this.cargarContadoresAlmacenados();
         this.cargarSalasDisponibles();
         this.cargarMotivosDisponibles();
         if (!this.authService.isFuncionario() && this.permissionService.can('call_turno')) {
@@ -122,14 +117,22 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
         void this.realtime.conectar();
 
         this.realtimeSubs.push(
-            this.realtime.turnoCreado$.subscribe(() => this.programarRecarga()),
-            this.realtime.turnoActualizado$.subscribe(() => this.programarRecarga()),
-            this.realtime.reconectado$.subscribe(() => this.programarRecarga())
+            this.realtime.turnoCreado$.subscribe(turno => this.procesarTurnoCreado(turno)),
+            this.realtime.turnoActualizado$.subscribe(turno => this.procesarTurnoActualizado(turno)),
+            this.realtime.reconectado$.subscribe(() => this.programarRecarga(true))
         );
+
+        // Red de seguridad: si SignalR se cae, refresca los contadores periódicamente.
+        this.pollRespaldo = setInterval(() => {
+            if (!this.realtime.conectado) {
+                this.cargarDatos();
+            }
+        }, 15000);
     }
 
     ngOnDestroy(): void {
         if (this.recargaPendiente) clearTimeout(this.recargaPendiente);
+        if (this.pollRespaldo) clearInterval(this.pollRespaldo);
         this.realtimeSubs.forEach(s => s.unsubscribe());
     }
 
@@ -137,32 +140,35 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      * Refresco con debounce: varios eventos seguidos producen una sola consulta.
      * Se vuelve a consultar para respetar los filtros de rol/sala/estado.
      */
-    private programarRecarga(): void {
+    private programarRecarga(inmediata = false): void {
         if (this.recargaPendiente) clearTimeout(this.recargaPendiente);
 
         this.recargaPendiente = setTimeout(() => {
             this.recargaPendiente = undefined;
             this.cargarDatos();
-        }, 250);
+        }, inmediata ? 0 : 250);
     }
 
-    private cargarContadoresAlmacenados(): void {
-        if (typeof window !== 'undefined' && window.localStorage) {
-            const raw = localStorage.getItem(STORAGE_KEY_CONTADOR);
-            if (raw) {
-                try {
-                    this.contadorLlamadas = JSON.parse(raw);
-                } catch {
-                    this.contadorLlamadas = {};
-                }
-            }
-        }
+    /**
+     * Refleja un turno nuevo de inmediato y deja la recarga como reconciliación.
+     */
+    private procesarTurnoCreado(turno: PgTurnoResponseDto): void {
+        this.turnosService.aplicarTurno(turno);
+        this.programarRecarga();
     }
 
-    private persistirContadores(): void {
-        if (typeof window !== 'undefined' && window.localStorage) {
-            localStorage.setItem(STORAGE_KEY_CONTADOR, JSON.stringify(this.contadorLlamadas));
+    /**
+     * Actualiza el turno en el signal compartido. En particular, refresca
+     * `cantidadLlamados` sin mostrar avisos a los demás agentes.
+     */
+    private procesarTurnoActualizado(turno: PgTurnoResponseDto): void {
+        if (!turno?.idTurno) {
+            this.programarRecarga(true);
+            return;
         }
+
+        this.turnosService.aplicarTurno(turno);
+        this.programarRecarga();
     }
 
     cargarSalasDisponibles(): void {
@@ -252,6 +258,27 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
         this.cargarDatos();
     }
 
+    private normalizarEstado(estado?: string | null): string {
+        return (estado || '').replace(/[\s_-]/g, '').toLowerCase();
+    }
+
+    /** Compara estados tolerando `Llamado`, `LLAMADO`, `llamado`, etc. */
+    esEstado(turno: { estado?: string | null } | null | undefined, estado: string): boolean {
+        return this.normalizarEstado(turno?.estado) === this.normalizarEstado(estado);
+    }
+
+    esEnEspera(turno: PgTurnoResponseDto): boolean {
+        return this.esEstado(turno, 'EnEspera');
+    }
+
+    esLlamado(turno: PgTurnoResponseDto): boolean {
+        return this.esEstado(turno, 'Llamado');
+    }
+
+    esEnAtencion(turno: PgTurnoResponseDto): boolean {
+        return this.esEstado(turno, 'EnAtencion');
+    }
+
     /**
      * Turnos filtrados según la sala.
      * Un funcionario también ve los turnos que le reasignaron desde otra sala.
@@ -286,7 +313,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
         const base = this.turnosFiltradosPorSala;
         const filtrados = this.filtroEstado === 'TODOS'
             ? base
-            : base.filter(t => t.estado === this.filtroEstado);
+            : base.filter(t => this.esEstado(t, this.filtroEstado));
 
         if (!this.authService.isFuncionario()) return filtrados;
 
@@ -330,7 +357,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      */
     get turnosEnEsperaFIFO(): PgTurnoResponseDto[] {
         return this.turnosFiltradosPorSala
-            .filter(t => t.estado === 'EnEspera')
+            .filter(t => this.esEnEspera(t))
             .sort((a, b) => {
                 const prioridadA = this.esPrioritario(a) ? 1 : 0;
                 const prioridadB = this.esPrioritario(b) ? 1 : 0;
@@ -374,7 +401,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     }
 
     puedeIniciarAtencion(turno: PgTurnoResponseDto): boolean {
-        if (turno.estado !== 'Llamado') return false;
+        if (!this.esLlamado(turno)) return false;
         return this.puedeOperarTurno(turno);
     }
 
@@ -389,7 +416,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
         return !!miId && Number(turno.funcionarioId) === Number(miId);
     }
 
-    private esPrioritario(turno: PgTurnoResponseDto): boolean {
+    esPrioritario(turno: PgTurnoResponseDto): boolean {
         return turno.sprioridad?.trim().toLowerCase() === 'prioritario';
     }
 
@@ -493,15 +520,15 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     }
 
     get turnosEnEsperaCount(): number {
-        return this.turnosFiltradosPorSala.filter(t => t.estado === 'EnEspera').length;
+        return this.turnosFiltradosPorSala.filter(t => this.esEnEspera(t)).length;
     }
 
     get turnosLlamadosCount(): number {
-        return this.turnosFiltradosPorSala.filter(t => t.estado === 'Llamado').length;
+        return this.turnosFiltradosPorSala.filter(t => this.esLlamado(t)).length;
     }
 
     get turnosEnAtencionCount(): number {
-        return this.turnosFiltradosPorSala.filter(t => t.estado === 'EnAtencion').length;
+        return this.turnosFiltradosPorSala.filter(t => this.esEnAtencion(t)).length;
     }
 
     /**
@@ -514,22 +541,22 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
         const activos = this.turnosFiltradosPorSala.filter(t =>
             Number(t.funcionarioId) === Number(miId) &&
-            (t.estado === 'Llamado' || t.estado === 'EnAtencion')
+            (this.esLlamado(t) || this.esEnAtencion(t))
         );
 
         const enAtencion = activos
-            .filter(t => t.estado === 'EnAtencion')
+            .filter(t => this.esEnAtencion(t))
             .sort((a, b) => this.fechaTurno(b.dfechaInicioAtencionEn) - this.fechaTurno(a.dfechaInicioAtencionEn));
         if (enAtencion.length) return enAtencion[0];
 
         const llamados = activos
-            .filter(t => t.estado === 'Llamado')
+            .filter(t => this.esLlamado(t))
             .sort((a, b) => this.fechaTurno(b.dfechaLlamadoEn) - this.fechaTurno(a.dfechaLlamadoEn));
         return llamados[0] || null;
     }
 
     get colaEsperaFuncionario(): PgTurnoResponseDto[] {
-        return this.turnosPendientesFIFO.filter(t => t.estado === 'EnEspera');
+        return this.turnosPendientesFIFO.filter(t => this.esEnEspera(t));
     }
 
     private fechaTurno(fecha?: string): number {
@@ -537,9 +564,18 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
         return Number.isFinite(tiempo) ? tiempo : 0;
     }
 
-    getLlamadas(turnoId?: number): number {
-        if (!turnoId) return 0;
-        return this.contadorLlamadas[turnoId] || 0;
+    /** Cantidad real de llamados registrada por el backend para el turno. */
+    getCantidadLlamados(turno?: PgTurnoResponseDto | null): number {
+        return turno?.cantidadLlamados ?? 0;
+    }
+
+    /**
+     * El nombre del visitante se muestra al agente recién después del primer
+     * llamado, para no exponer datos personales antes de que le toque.
+     */
+    puedeMostrarNombreVisitante(turno?: PgTurnoResponseDto | null): boolean {
+        if (!turno) return false;
+        return (turno.cantidadLlamados || 0) > 0 || this.esLlamado(turno) || this.esEnAtencion(turno);
     }
 
     onGlobalFilter(table: any, event: Event): void {
@@ -547,18 +583,18 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     }
 
     getSeverity(estado?: string | null): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
-        switch (estado) {
-            case 'EnEspera':
+        switch (this.normalizarEstado(estado)) {
+            case 'enespera':
                 return 'warn';
-            case 'Llamado':
+            case 'llamado':
                 return 'info';
-            case 'EnAtencion':
+            case 'enatencion':
                 return 'success';
-            case 'Atendido':
-            case 'Transferido':
+            case 'atendido':
+            case 'transferido':
                 return 'secondary';
-            case 'NoPresentado':
-            case 'Cancelado':
+            case 'nopresentado':
+            case 'cancelado':
                 return 'danger';
             default:
                 return 'info';
@@ -685,11 +721,6 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
         this.turnosService.llamarSiguiente(salaId, dto).subscribe({
             next: (actualizado) => {
                 this.llamadaEnCurso = false;
-                if (actualizado.idTurno) {
-                    this.contadorLlamadas[actualizado.idTurno] =
-                        (this.contadorLlamadas[actualizado.idTurno] || 0) + 1;
-                    this.persistirContadores();
-                }
 
                 this.messageService.add({
                     severity: 'success',
@@ -747,7 +778,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
         const funcionarioId = this.funcionarioParaLlamado();
         if (!funcionarioId) return;
 
-        const numeroLlamado = this.getLlamadas(t.idTurno) + 1;
+        const numeroLlamado = this.getCantidadLlamados(t) + 1;
 
         const dtoLlamar: PgTurnoCambioEstadoDto = {
             funcionarioId,
@@ -757,11 +788,10 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
         this.turnosService.llamar(t.idTurno, dtoLlamar).subscribe({
             next: (actualizado) => {
-                this.contadorLlamadas[t.idTurno!] = numeroLlamado;
-                this.persistirContadores();
+                const totalLlamados = actualizado.cantidadLlamados ?? numeroLlamado;
                 this.messageService.add({
                     severity: 'success',
-                    summary: `Llamado Registrado (${numeroLlamado})`,
+                    summary: `Llamado Registrado (${totalLlamados})`,
                     detail: this.authService.isFuncionario()
                         ? `Turno ${actualizado.scodigo || t.scodigo} llamado a ${actualizado.nombreSala || t.nombreSala}.`
                         : `Turno ${actualizado.scodigo || t.scodigo} (${actualizado.nombreVisitante || t.nombreVisitante}) llamado a ${actualizado.nombreSala || t.nombreSala}.`
@@ -784,7 +814,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      */
     iniciarAtencion(t: PgTurnoResponseDto): void {
         if (!t.idTurno) return;
-        if (t.estado !== 'Llamado') {
+        if (!this.esLlamado(t)) {
             this.messageService.add({
                 severity: 'warn',
                 summary: 'Turno no llamado',
@@ -810,9 +840,6 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
         this.turnosService.iniciarAtencion(t.idTurno, dto).subscribe({
             next: (actualizado) => {
-                delete this.contadorLlamadas[t.idTurno!];
-                this.persistirContadores();
-
                 this.messageService.add({
                     severity: 'success',
                     summary: 'Atención Iniciada',
@@ -860,9 +887,6 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
                 this.turnosService.finalizar(t.idTurno!, dto).subscribe({
                     next: (actualizado) => {
-                        delete this.contadorLlamadas[t.idTurno!];
-                        this.persistirContadores();
-
                         this.messageService.add({
                             severity: 'success',
                             summary: 'Atención Finalizada',
@@ -913,9 +937,6 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
                 this.turnosService.marcarNoPresentado(t.idTurno!, dto).subscribe({
                     next: (actualizado) => {
-                        delete this.contadorLlamadas[t.idTurno!];
-                        this.persistirContadores();
-
                         this.messageService.add({
                             severity: 'warn',
                             summary: 'No Presentado',

@@ -27,6 +27,7 @@ export interface PgTurnoResponseDto {
     nombreFuncionario?: string;
     saliasFuncionario?: string | null;
     smotivoCammbio?: string | null;
+    cantidadLlamados?: number;
     dfechaCreadoEn?: string;
     dfechaLlamadoEn?: string;
     dfechaInicioAtencionEn?: string;

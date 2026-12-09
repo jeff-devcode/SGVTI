@@ -241,6 +241,26 @@
     font-weight: 600;
 }
 
+.agent-current-visitor {
+    margin-top: 0.15rem;
+    color: var(--agent-text);
+    font-size: 1rem;
+    font-weight: 650;
+}
+
+.agent-current-calls {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.45rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--agent-primary) 12%, transparent);
+    color: var(--agent-primary);
+    font-size: 0.75rem;
+    font-weight: 650;
+}
+
 .agent-current-meta {
     display: flex;
     align-items: center;
@@ -344,6 +364,15 @@
 .agent-ticket-priority {
     color: #b45309;
     font-size: 0.72rem;
+}
+
+.agent-ticket-calls {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--agent-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
 }
 
 .agent-ticket-time {

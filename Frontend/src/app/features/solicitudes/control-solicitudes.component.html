@@ -47,8 +47,8 @@
             <div class="agent-current-heading">
                 <h2>Solicitud actual</h2>
                 <span *ngIf="turnoActualAgente" class="agent-current-state"
-                    [class.state-called]="turnoActualAgente.estado === 'Llamado'"
-                    [class.state-serving]="turnoActualAgente.estado === 'EnAtencion'">
+                    [class.state-called]="esLlamado(turnoActualAgente)"
+                    [class.state-serving]="esEnAtencion(turnoActualAgente)">
                     {{ getEstadoLabel(turnoActualAgente.estado) }}
                 </span>
             </div>
@@ -61,39 +61,47 @@
                     </ng-container>
                     <ng-template #noVisitorDocument>Nro de documento no disponible</ng-template>
                 </span>
+                <span *ngIf="puedeMostrarNombreVisitante(turnoActualAgente) && turnoActualAgente.nombreVisitante" class="agent-current-visitor">
+                    {{ turnoActualAgente.nombreVisitante }}
+                </span>
+                <span class="agent-current-calls">
+                    <i class="pi pi-volume-up" aria-hidden="true"></i>
+                    {{ getCantidadLlamados(turnoActualAgente) }}
+                    {{ getCantidadLlamados(turnoActualAgente) === 1 ? 'llamado' : 'llamados' }}
+                </span>
                 <span class="agent-current-meta">
                     <i class="pi pi-clock" aria-hidden="true"></i>
-                    <ng-container *ngIf="turnoActualAgente.estado === 'EnAtencion'; else calledTime">
+                    <ng-container *ngIf="esEnAtencion(turnoActualAgente); else calledTime">
                         Atención iniciada {{ turnoActualAgente.dfechaInicioAtencionEn | date:'HH:mm' }}
                     </ng-container>
                     <ng-template #calledTime>
                         Llamado {{ turnoActualAgente.dfechaLlamadoEn | date:'HH:mm' }}
                     </ng-template>
                 </span>
-                <span *ngIf="turnoActualAgente.sprioridad === 'Prioritario'" class="agent-priority-label">
+                <span *ngIf="esPrioritario(turnoActualAgente)" class="agent-priority-label">
                     <i class="pi pi-star-fill" aria-hidden="true"></i> Prioritario
                 </span>
                 <div class="agent-current-actions" *ngIf="permissionService.can('call_turno')">
                     <p-button
-                        *ngIf="turnoActualAgente.estado === 'Llamado'"
+                        *ngIf="esLlamado(turnoActualAgente)"
                         label="Repetir llamado"
                         icon="pi pi-volume-up"
                         severity="info"
                         (onClick)="ejecutarLlamadoAutomatico(turnoActualAgente)" />
                     <p-button
-                        *ngIf="turnoActualAgente.estado === 'Llamado'"
+                        *ngIf="esLlamado(turnoActualAgente)"
                         label="Iniciar atención"
                         icon="pi pi-play"
                         severity="success"
                         (onClick)="iniciarAtencion(turnoActualAgente)" />
                     <p-button
-                        *ngIf="turnoActualAgente.estado === 'EnAtencion'"
+                        *ngIf="esEnAtencion(turnoActualAgente)"
                         label="Finalizar atención"
                         icon="pi pi-check"
                         severity="success"
                         (onClick)="finalizarAtencion(turnoActualAgente)" />
                     <p-button
-                        *ngIf="turnoActualAgente.estado === 'Llamado'"
+                        *ngIf="esLlamado(turnoActualAgente)"
                         label="No se presentó"
                         icon="pi pi-user-minus"
                         severity="danger"
@@ -120,11 +128,14 @@
                 *ngFor="let turno of colaEsperaFuncionario"
                 type="button"
                 class="agent-queue-ticket"
-                [class.ticket-priority]="turno.sprioridad === 'Prioritario'"
+                [class.ticket-priority]="esPrioritario(turno)"
                 [disabled]="!permissionService.can('call_turno') || !!turnoActualAgente || !puedeLlamarTurno(turno)"
                 (click)="ejecutarLlamadoAutomatico(turno)">
                 <strong>{{ turno.scodigo || ('#' + turno.idTurno) }}</strong>
-                <span *ngIf="turno.sprioridad === 'Prioritario'" class="agent-ticket-priority">Prioritario</span>
+                <span *ngIf="esPrioritario(turno)" class="agent-ticket-priority">Prioritario</span>
+                <span *ngIf="getCantidadLlamados(turno) > 0" class="agent-ticket-calls">
+                    <i class="pi pi-volume-up" aria-hidden="true"></i> {{ getCantidadLlamados(turno) }}
+                </span>
                 <span class="agent-ticket-time">{{ (turno.dfechaCreadoEn || turno.dfechaCreacion) | date:'HH:mm:ss' }}</span>
                 <i class="pi pi-volume-up" aria-hidden="true"></i>
             </button>
@@ -345,7 +356,7 @@
                     <div class="font-mono font-bold text-base text-primary bg-primary/10 px-2.5 py-1 rounded-md inline-block">
                         {{ t.scodigo || ('#' + t.idTurno) }}
                     </div>
-                    <div *ngIf="t.sprioridad === 'Prioritario'" class="text-[10px] uppercase font-bold text-amber-600 dark:text-amber-400 mt-0.5">
+                    <div *ngIf="esPrioritario(t)" class="text-[10px] uppercase font-bold text-amber-600 dark:text-amber-400 mt-0.5">
                         Prioritario
                     </div>
                     <div *ngIf="authService.isFuncionario() && esTurnoDeOtraSala(t)" class="text-[10px] uppercase font-bold text-blue-600 dark:text-blue-400 mt-0.5">
@@ -403,14 +414,14 @@
                 <!-- 2.c: Contador informativo de llamados (sin límite) -->
                 <td class="text-center">
                     <span [ngClass]="{
-                        'bg-surface-100 text-surface-700 dark:bg-surface-800 dark:text-surface-300': getLlamadas(t.idTurno) === 0,
-                        'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300': getLlamadas(t.idTurno) === 1,
-                        'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300': getLlamadas(t.idTurno) === 2,
-                        'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 font-bold': getLlamadas(t.idTurno) >= 3
+                        'bg-surface-100 text-surface-700 dark:bg-surface-800 dark:text-surface-300': getCantidadLlamados(t) === 0,
+                        'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300': getCantidadLlamados(t) === 1,
+                        'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300': getCantidadLlamados(t) === 2,
+                        'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 font-bold': getCantidadLlamados(t) >= 3
                     }" class="text-xs px-2.5 py-1 rounded-full font-mono inline-block"
-                    [pTooltip]="'Llamados realizados: ' + getLlamadas(t.idTurno)"
+                    [pTooltip]="'Llamados realizados: ' + getCantidadLlamados(t)"
                     tooltipPosition="top">
-                        {{ getLlamadas(t.idTurno) }}
+                        {{ getCantidadLlamados(t) }}
                     </span>
                 </td>
 
@@ -426,18 +437,18 @@
                     <div class="flex items-center justify-center gap-1">
                         <!-- 2.b: Botón Llamar: toma AUTOMÁTICAMENTE el idFuncionario del usuario en sesión (/Profile/me) sin preguntar ni mostrar input -->
                         <p-button 
-                            *ngIf="(t.estado === 'EnEspera' || t.estado === 'Llamado') && permissionService.can('call_turno') && puedeLlamarTurno(t)"
+                            *ngIf="(esEnEspera(t) || esLlamado(t)) && permissionService.can('call_turno') && puedeLlamarTurno(t)"
                             [label]="authService.isFuncionario() ? 'Llamar' : ''"
                             icon="pi pi-volume-up" 
                             severity="info" 
                             size="small"
                             (onClick)="ejecutarLlamadoAutomatico(t)" 
-                            [pTooltip]="'Llamar turno (' + (getLlamadas(t.idTurno) + 1) + ')'"
+                            [pTooltip]="'Llamar turno (' + (getCantidadLlamados(t) + 1) + ')'"
                             tooltipPosition="top" />
 
                         <!-- Iniciar Atención: PUT /Turnos/{id}/iniciar-atencion -->
                         <p-button 
-                            *ngIf="t.estado === 'Llamado' && permissionService.can('call_turno') && puedeIniciarAtencion(t)"
+                            *ngIf="esLlamado(t) && permissionService.can('call_turno') && puedeIniciarAtencion(t)"
                             [label]="authService.isFuncionario() ? 'Iniciar atención' : ''"
                             icon="pi pi-play" 
                             severity="success" 
@@ -448,7 +459,7 @@
 
                         <!-- Finalizar Atención: PUT /Turnos/{id}/finalizar -->
                         <p-button 
-                            *ngIf="t.estado === 'EnAtencion' && permissionService.can('call_turno') && puedeOperarTurno(t)"
+                            *ngIf="esEnAtencion(t) && permissionService.can('call_turno') && puedeOperarTurno(t)"
                             [label]="authService.isFuncionario() ? 'Finalizar' : ''"
                             icon="pi pi-check" 
                             severity="warn" 
@@ -459,7 +470,7 @@
 
                         <!-- Marcar No Presentado: PUT /Turnos/{id}/no-presentado -->
                         <p-button 
-                            *ngIf="t.estado === 'Llamado' && permissionService.can('call_turno') && puedeOperarTurno(t)"
+                            *ngIf="esLlamado(t) && permissionService.can('call_turno') && puedeOperarTurno(t)"
                             [label]="authService.isFuncionario() ? 'No asistió' : ''"
                             icon="pi pi-user-minus" 
                             severity="danger" 
@@ -481,7 +492,7 @@
                             tooltipPosition="top" />
 
                         <!-- Reasignar: solo administrador, turnos llamados -->
-                        <div *ngIf="!authService.isFuncionario() && permissionService.can('call_turno') && opcionesAgentes.length && t.estado === 'Llamado'" class="flex items-center gap-1">
+                        <div *ngIf="!authService.isFuncionario() && permissionService.can('call_turno') && opcionesAgentes.length && esLlamado(t)" class="flex items-center gap-1">
                             <p-select
                                 [options]="opcionesAgentes"
                                 [(ngModel)]="agenteAsignado[t.idTurno || 0]"

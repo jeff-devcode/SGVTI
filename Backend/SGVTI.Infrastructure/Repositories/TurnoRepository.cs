@@ -35,6 +35,33 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
     {
     }
 
+    /// <summary>
+    /// Completa la cantidad de llamados de cada turno consultando el historial.
+    /// Se hace en una sola consulta agrupada para evitar N+1.
+    /// </summary>
+    private async Task CargarCantidadLlamadosAsync(
+        IReadOnlyCollection<Turno> turnos,
+        CancellationToken cancellationToken)
+    {
+        if (turnos.Count == 0) return;
+
+        var ids = turnos.Select(t => t.IdTurno).ToList();
+        var conteos = await _context.HistorialTurnos
+            .AsNoTracking()
+            .Where(h => ids.Contains(h.TurnoId) &&
+                (h.Saccion == "LLAMADO" || h.Saccion == "Llamado"))
+            .GroupBy(h => h.TurnoId)
+            .Select(g => new { TurnoId = g.Key, Cantidad = g.Count() })
+            .ToDictionaryAsync(x => x.TurnoId, x => x.Cantidad, cancellationToken);
+
+        foreach (var turno in turnos)
+        {
+            turno.CantidadLlamados = conteos.TryGetValue(turno.IdTurno, out var cantidad)
+                ? cantidad
+                : 0;
+        }
+    }
+
     public async Task<IEnumerable<Turno>> GetTurnosDiaAsync(DateTime? fecha, int? salaId, string? estado, int? funcionarioId = null, CancellationToken cancellationToken = default)
     {
         var dia = (fecha ?? CaracasTime.Hoy).Date;
@@ -66,7 +93,9 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
         if (!string.IsNullOrWhiteSpace(estado))
             query = query.Where(t => t.Estado == estado);
 
-        return await query.OrderBy(t => t.DfechaCreadoEn).ToListAsync(cancellationToken);
+        var turnos = await query.OrderBy(t => t.DfechaCreadoEn).ToListAsync(cancellationToken);
+        await CargarCantidadLlamadosAsync(turnos, cancellationToken);
+        return turnos;
     }
 
     public async Task<IEnumerable<Turno>> GetColaEsperaAsync(int? salaId, CancellationToken cancellationToken = default)
@@ -86,11 +115,14 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
         if (salaId.HasValue)
             query = query.Where(t => t.SalaId == salaId.Value);
 
-        return await query
+        var turnos = await query
             .OrderByDescending(t => t.Sprioridad == "Prioritario" || t.Sprioridad == "PRIORITARIO" ||
                 t.Sprioridad == "Preferencial" || t.Sprioridad == "PREFERENCIAL")
             .ThenBy(t => t.DfechaCreadoEn)
             .ToListAsync(cancellationToken);
+
+        await CargarCantidadLlamadosAsync(turnos, cancellationToken);
+        return turnos;
     }
 
     public async Task<IEnumerable<Turno>> GetPantallaPublicaAsync(int limite = 20, CancellationToken cancellationToken = default)
@@ -139,13 +171,21 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
 
     public async Task<Turno?> GetByIdWithDetailsAsync(int id, CancellationToken cancellationToken = default)
     {
-        return await _dbSet
+        var turno = await _dbSet
             .Include(t => t.Sala)
             .Include(t => t.Funcionario)
             .Include(t => t.Visita).ThenInclude(v => v.Visitante)
             .Include(t => t.Visita).ThenInclude(v => v.TipoAtencion)
             .Include(t => t.HistorialTurnos)
             .FirstOrDefaultAsync(t => t.IdTurno == id, cancellationToken);
+
+        if (turno is not null)
+        {
+            turno.CantidadLlamados = turno.HistorialTurnos.Count(h =>
+                h.Saccion == "LLAMADO" || h.Saccion == "Llamado");
+        }
+
+        return turno;
     }
 
     public async Task<int> GetSiguienteNumeroAsync(int salaId, DateTime fecha, CancellationToken cancellationToken = default)
@@ -261,12 +301,17 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
 
     public async Task<Turno?> GetByIdNoTrackingAsync(int id, CancellationToken cancellationToken = default)
     {
-        return await _dbSet.AsNoTracking()
+        var turno = await _dbSet.AsNoTracking()
             .Include(t => t.Sala)
             .Include(t => t.Funcionario)
             .Include(t => t.Visita).ThenInclude(v => v.Visitante)
             .Include(t => t.Visita).ThenInclude(v => v.TipoAtencion)
             .FirstOrDefaultAsync(t => t.IdTurno == id, cancellationToken);
+
+        if (turno is not null)
+            await CargarCantidadLlamadosAsync(new[] { turno }, cancellationToken);
+
+        return turno;
     }
 
     public async Task AddHistorialAsync(HistorialTurno historial, CancellationToken cancellationToken = default)

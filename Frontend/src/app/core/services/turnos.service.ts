@@ -30,12 +30,39 @@ export class TurnosService {
     readonly resumenDiario = signal<PgResumenDiarioDto | null>(null);
     readonly loading = signal<boolean>(false);
 
-    readonly turnosEnEspera = computed(() => this.turnos().filter(t => t.estado === 'EnEspera'));
-    readonly turnosLlamados = computed(() => this.turnos().filter(t => t.estado === 'Llamado'));
-    readonly turnosEnAtencion = computed(() => this.turnos().filter(t => t.estado === 'EnAtencion'));
-    readonly turnosAtendidos = computed(() => this.turnos().filter(t => t.estado === 'Atendido'));
+    readonly turnosEnEspera = computed(() => this.turnos().filter(t => this.tieneEstado(t, 'EnEspera')));
+    readonly turnosLlamados = computed(() => this.turnos().filter(t => this.tieneEstado(t, 'Llamado')));
+    readonly turnosEnAtencion = computed(() => this.turnos().filter(t => this.tieneEstado(t, 'EnAtencion')));
+    readonly turnosAtendidos = computed(() => this.turnos().filter(t => this.tieneEstado(t, 'Atendido')));
 
     constructor(private http: HttpClient) {}
+
+    /** Normaliza las variantes `EnEspera`, `EN_ESPERA`, `en-espera`, etc. */
+    normalizarEstado(estado?: string | null): string {
+        return (estado || '').replace(/[\s_-]/g, '').toLowerCase();
+    }
+
+    tieneEstado(turno: { estado?: string | null } | null | undefined, estado: string): boolean {
+        return this.normalizarEstado(turno?.estado) === this.normalizarEstado(estado);
+    }
+
+    /**
+     * Inserta o actualiza un turno en el estado compartido sin esperar una recarga.
+     * Se usa para reflejar los eventos de SignalR en tiempo real.
+     */
+    aplicarTurno(turno: PgTurnoResponseDto): void {
+        if (!turno?.idTurno) return;
+
+        this.turnos.update(lista => {
+            const indice = lista.findIndex(t => t.idTurno === turno.idTurno);
+            if (indice >= 0) {
+                const copia = [...lista];
+                copia[indice] = { ...copia[indice], ...turno };
+                return copia;
+            }
+            return [turno, ...lista];
+        });
+    }
 
     /**
      * GET /Turnos?fecha=&salaId=&estado=&funcionarioId=

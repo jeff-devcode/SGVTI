@@ -788,6 +788,7 @@ public class TurnoService : ITurnoService
         NombreFuncionario = t.Funcionario?.NombreCompleto ?? string.Empty,
         SaliasFuncionario = t.Funcionario?.SaliasFuncionario ?? string.Empty,
         SmotivoCammbio = t.SmotivoCammbio,
+        CantidadLlamados = t.CantidadLlamados,
         DfechaCreadoEn = t.DfechaCreadoEn,
         DfechaLlamadoEn = t.DfechaLlamadoEn,
         DfechaInicioAtencionEn = t.DfechaInicioAtencionEn,

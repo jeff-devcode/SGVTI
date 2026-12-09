@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using SGVTI.Domain.Abstractions;
 
 namespace SGVTI.Domain.Entities;
@@ -35,6 +36,12 @@ public class Turno : IAuditableEntity
     public int SalaOrigenId { get; set; }
 
     public string? SmotivoCammbio { get; set; }
+
+    /// <summary>
+    /// Cantidad de llamados registrados en el historial. No se persiste en la tabla.
+    /// </summary>
+    [NotMapped]
+    public int CantidadLlamados { get; set; }
 
     public int NusuarioCreacion { get; set; } = 1;
 
