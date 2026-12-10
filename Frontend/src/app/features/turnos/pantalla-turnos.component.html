@@ -140,7 +140,7 @@
                                 [severity]="'info'"
                                 styleClass="text-[10px]" />
                             <div class="text-[10px] text-muted-color mt-1 font-mono" *ngIf="t.dfechaLlamadoEn">
-                                {{ t.dfechaLlamadoEn | date:'HH:mm:ss' }}
+                                {{ t.dfechaLlamadoEn | date:'hh:mm:ss a' }}
                             </div>
                         </div>
                     </div>
@@ -194,7 +194,7 @@
                                         [value]="getEstadoLabel(actual.estado)"
                                         [severity]="'info'" />
                                     <span *ngIf="actual.dfechaLlamadoEn" class="text-[11px] font-mono text-muted-color">
-                                        {{ actual.dfechaLlamadoEn | date:'HH:mm:ss' }}
+                                        {{ actual.dfechaLlamadoEn | date:'hh:mm:ss a' }}
                                     </span>
                                 </div>
                                 <!-- <p-button

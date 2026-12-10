@@ -57,14 +57,16 @@ export class TurnosExportService {
         { key: 'agente', label: 'Agente', width: 20 },
         { key: 'llamados', label: 'Llamados', width: 10 },
         { key: 'estado', label: 'Estado', width: 15 },
-        { key: 'inicio', label: 'Inicio atención', width: 20 },
-        { key: 'fin', label: 'Fin', width: 20 }
+        { key: 'inicio', label: 'Inicio', width: 16 },
+        { key: 'fin', label: 'Fin', width: 16 }
     ];
 
     /** Columnas reducidas para que el PDF horizontal sea legible. */
     private readonly columnasPdf: ColumnaExport[] = [
         { key: 'codigo', label: 'Código', width: 0 },
         { key: 'llegada', label: 'Llegada', width: 0 },
+        { key: 'inicio', label: 'Inicio', width: 0 },
+        { key: 'fin', label: 'Fin', width: 0 },
         { key: 'visitante', label: 'Visitante', width: 0 },
         { key: 'documento', label: 'Documento', width: 0 },
         { key: 'sala', label: 'Sala', width: 0 },
@@ -77,7 +79,7 @@ export class TurnosExportService {
     buildRows(turnos: PgTurnoResponseDto[]): TurnoExportRow[] {
         return (turnos || []).map(turno => ({
             codigo: turno.scodigo || (turno.idTurno ? `#${turno.idTurno}` : ''),
-            llegada: this.formatearFechaHora(turno.dfechaCreadoEn || turno.dfechaCreacion),
+            llegada: this.formatearHora12(turno.dfechaCreadoEn || turno.dfechaCreacion),
             visitante: turno.nombreVisitante || '',
             documento: turno.documentoVisitante || '',
             sala: turno.nombreSala || (turno.salaId ? `Sala #${turno.salaId}` : ''),
@@ -86,8 +88,8 @@ export class TurnosExportService {
             agente: turno.saliasFuncionario || turno.nombreFuncionario || 'Sin asignar',
             llamados: Number(turno.cantidadLlamados ?? 0),
             estado: this.etiquetaEstado(turno.estado),
-            inicio: this.formatearFechaHora(turno.dfechaInicioAtencionEn),
-            fin: this.formatearFechaHora(turno.dfechaFinalizadoEn)
+            inicio: this.formatearHora12(turno.dfechaInicioAtencionEn),
+            fin: this.formatearHora12(turno.dfechaFinalizadoEn)
         }));
     }
 
@@ -231,10 +233,15 @@ export class TurnosExportService {
             ),
             startY: meta.busqueda ? 72 : 60,
             margin: { left: 30, right: 30, top: 58, bottom: 42 },
-            styles: { font: 'helvetica', fontSize: 7.5, cellPadding: 3, overflow: 'linebreak' },
+            styles: { font: 'helvetica', fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' },
             headStyles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold', halign: 'center' },
             alternateRowStyles: { fillColor: [243, 244, 246] },
-            columnStyles: { 7: { halign: 'center' } }
+            columnStyles: {
+                1: { halign: 'center' },
+                2: { halign: 'center' },
+                3: { halign: 'center' },
+                9: { halign: 'center' }
+            }
         });
 
         const totalPaginas = doc.getNumberOfPages();
@@ -279,6 +286,20 @@ export class TurnosExportService {
             default:
                 return estado || '';
         }
+    }
+
+    /** Formatea solo la hora en formato 12 horas (hh:mm:ss AM/PM). */
+    private formatearHora12(valor?: string): string {
+        if (!valor) return '';
+        const fecha = new Date(valor);
+        if (Number.isNaN(fecha.getTime())) return '';
+        const sufijo = fecha.getHours() >= 12 ? 'PM' : 'AM';
+        let hora = fecha.getHours() % 12;
+        if (hora === 0) hora = 12;
+        const hh = String(hora).padStart(2, '0');
+        const minuto = String(fecha.getMinutes()).padStart(2, '0');
+        const segundo = String(fecha.getSeconds()).padStart(2, '0');
+        return `${hh}:${minuto}:${segundo} ${sufijo}`;
     }
 
     private formatearFechaHora(valor?: string): string {

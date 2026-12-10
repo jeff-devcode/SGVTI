@@ -72,10 +72,10 @@
                 <span class="agent-current-meta">
                     <i class="pi pi-clock" aria-hidden="true"></i>
                     <ng-container *ngIf="esEnAtencion(turnoActualAgente); else calledTime">
-                        Atención iniciada {{ turnoActualAgente.dfechaInicioAtencionEn | date:'HH:mm' }}
+                        Atención iniciada {{ turnoActualAgente.dfechaInicioAtencionEn | date:'hh:mm a' }}
                     </ng-container>
                     <ng-template #calledTime>
-                        Llamado {{ turnoActualAgente.dfechaLlamadoEn | date:'HH:mm' }}
+                        Llamado {{ turnoActualAgente.dfechaLlamadoEn | date:'hh:mm a' }}
                     </ng-template>
                 </span>
                 <span *ngIf="esPrioritario(turnoActualAgente)" class="agent-priority-label">
@@ -136,7 +136,7 @@
                 <span *ngIf="getCantidadLlamados(turno) > 0" class="agent-ticket-calls">
                     <i class="pi pi-volume-up" aria-hidden="true"></i> {{ getCantidadLlamados(turno) }}
                 </span>
-                <span class="agent-ticket-time">{{ (turno.dfechaCreadoEn || turno.dfechaCreacion) | date:'HH:mm:ss' }}</span>
+                <span class="agent-ticket-time">{{ (turno.dfechaCreadoEn || turno.dfechaCreacion) | date:'hh:mm:ss a' }}</span>
                 <i class="pi pi-volume-up" aria-hidden="true"></i>
             </button>
         </div>
@@ -457,12 +457,12 @@
 
                 <!-- Horas de ciclo / Orden de llegada (dfechaCreadoEn) -->
                 <td>
-                    <div class="text-xs font-medium">{{ (t.dfechaCreadoEn || t.dfechaCreacion) | date:(esVistaHistorica ? 'dd/MM/yy HH:mm:ss' : 'HH:mm:ss') }}</div>
+                    <div class="text-xs font-medium">{{ (t.dfechaCreadoEn || t.dfechaCreacion) | date:(esVistaHistorica ? 'dd/MM/yy hh:mm:ss a' : 'hh:mm:ss a') }}</div>
                     <div *ngIf="t.dfechaInicioAtencionEn" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                        Inició: {{ t.dfechaInicioAtencionEn | date:'HH:mm:ss' }}
+                        Inició: {{ t.dfechaInicioAtencionEn | date:'hh:mm:ss a' }}
                     </div>
                     <div *ngIf="t.dfechaFinalizadoEn" class="text-[11px] text-surface-500">
-                        Fin: {{ t.dfechaFinalizadoEn | date:'HH:mm:ss' }}
+                        Fin: {{ t.dfechaFinalizadoEn | date:'hh:mm:ss a' }}
                     </div>
                 </td>
 

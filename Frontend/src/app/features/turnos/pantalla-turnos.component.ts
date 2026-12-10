@@ -151,7 +151,7 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
 
     private actualizarReloj(): void {
         const ahora = new Date();
-        this.horaActual = ahora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        this.horaActual = ahora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
         this.fechaActual = ahora.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     }
 
