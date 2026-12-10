@@ -250,14 +250,14 @@
                 [ngClass]="filtroEstado === 'Atendido' ? 'bg-surface-600 text-white' : 'bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300'"
                 class="px-3.5 py-1.5 rounded-lg text-sm font-medium border-none cursor-pointer transition-colors flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full bg-surface-400"></span>
-                Atendidos
+                Atendidos ({{ turnosAtendidosCount }})
             </button>
             <button 
                 (click)="filtroEstado = 'NoPresentado'" 
                 [ngClass]="filtroEstado === 'NoPresentado' ? 'bg-red-600 text-white' : 'bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300'"
                 class="px-3.5 py-1.5 rounded-lg text-sm font-medium border-none cursor-pointer transition-colors flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full bg-red-300"></span>
-                No Presentados
+                No Presentados ({{ turnosNoPresentadosCount }})
             </button>
             <button 
                 (click)="filtroEstado = 'Transferido'" 
@@ -284,6 +284,49 @@
                 placeholder="Filtrar por Sala"
                 styleClass="w-56 text-xs" />
         </div>
+    </div>
+
+    <!-- Selector de fecha operativa (solo administrador) -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-muted-color">Fecha:</span>
+
+            <button
+                (click)="seleccionarDia(0)"
+                [ngClass]="etiquetaFechaConsulta === 'Hoy' ? 'bg-primary text-white' : 'bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300'"
+                class="px-3.5 py-1.5 rounded-lg text-sm font-medium border-none cursor-pointer transition-colors">
+                Hoy
+            </button>
+            <button
+                (click)="seleccionarDia(-1)"
+                [ngClass]="etiquetaFechaConsulta === 'Ayer' ? 'bg-primary text-white' : 'bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300'"
+                class="px-3.5 py-1.5 rounded-lg text-sm font-medium border-none cursor-pointer transition-colors">
+                Ayer
+            </button>
+            <button
+                (click)="seleccionarDia(-2)"
+                [ngClass]="etiquetaFechaConsulta === 'Anteayer' ? 'bg-primary text-white' : 'bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300'"
+                class="px-3.5 py-1.5 rounded-lg text-sm font-medium border-none cursor-pointer transition-colors">
+                Anteayer
+            </button>
+
+            <p-datepicker
+                [(ngModel)]="fechaConsulta"
+                [maxDate]="hoy"
+                dateFormat="dd/mm/yy"
+                [readonlyInput]="true"
+                appendTo="body"
+                styleClass="w-40"
+                (onSelect)="onCambioFecha()" />
+
+            <span class="text-xs text-muted-color">{{ etiquetaFechaConsulta }}</span>
+        </div>
+
+        <span *ngIf="esVistaHistorica"
+            class="text-xs px-2.5 py-1 rounded-full font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 flex items-center gap-1.5">
+            <i class="pi pi-lock text-[10px]"></i>
+            Consulta histórica · solo lectura
+        </span>
     </div>
 
     <!-- Tabla de Turnos (GET /Turnos) filtrados por sala del usuario -->
@@ -409,7 +452,7 @@
 
                 <!-- Horas de ciclo / Orden de llegada (dfechaCreadoEn) -->
                 <td>
-                    <div class="text-xs font-medium">{{ (t.dfechaCreadoEn || t.dfechaCreacion) | date:'HH:mm:ss' }}</div>
+                    <div class="text-xs font-medium">{{ (t.dfechaCreadoEn || t.dfechaCreacion) | date:(esVistaHistorica ? 'dd/MM/yy HH:mm:ss' : 'HH:mm:ss') }}</div>
                     <div *ngIf="t.dfechaInicioAtencionEn" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
                         Inició: {{ t.dfechaInicioAtencionEn | date:'HH:mm:ss' }}
                     </div>
@@ -441,7 +484,7 @@
 
                 <!-- Acciones -->
                 <td class="text-center">
-                    <div class="flex items-center justify-center gap-1">
+                    <div *ngIf="!esVistaHistorica; else soloLectura" class="flex items-center justify-center gap-1">
                         <!-- 2.b: Botón Llamar: toma AUTOMÁTICAMENTE el idFuncionario del usuario en sesión (/Profile/me) sin preguntar ni mostrar input -->
                         <p-button 
                             *ngIf="(esEnEspera(t) || esLlamado(t)) && permissionService.can('call_turno') && puedeLlamarTurno(t)"
@@ -531,6 +574,9 @@
                             pTooltip="Ver Comprobante" 
                             tooltipPosition="top" /> -->
                     </div>
+                    <ng-template #soloLectura>
+                        <span class="text-xs text-muted-color italic">Solo lectura</span>
+                    </ng-template>
                 </td>
             </tr>
         </ng-template>
@@ -539,7 +585,7 @@
             <tr>
                 <td [attr.colspan]="authService.isFuncionario() ? 5 : 8" class="text-center p-6 text-muted-color">
                     <i class="pi pi-inbox text-4xl mb-2 block"></i>
-                    No se encontraron turnos con el filtro seleccionado para esta sala.
+                    No se encontraron turnos con el filtro seleccionado.
                 </td>
             </tr>
         </ng-template>

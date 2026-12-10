@@ -10,6 +10,7 @@ import { InputIconModule } from 'primeng/inputicon';
 import { TagModule } from 'primeng/tag';
 import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
+import { DatePickerModule } from 'primeng/datepicker';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TooltipModule } from 'primeng/tooltip';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -43,6 +44,7 @@ import { getApiErrorMessage } from '@/core/http/error.util';
         TagModule,
         DialogModule,
         SelectModule,
+        DatePickerModule,
         CheckboxModule,
         TooltipModule,
         SgvtiTicketDialogComponent,
@@ -54,6 +56,12 @@ import { getApiErrorMessage } from '@/core/http/error.util';
 export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     filtroEstado: string = 'TODOS';
     filtroSalaSeleccionada: string = 'TODAS';
+
+    /** Fecha operativa consultada por el administrador (por defecto hoy). */
+    fechaConsulta: Date = new Date();
+
+    /** Fecha de referencia para bloquear la selección de días futuros. */
+    readonly hoy = new Date();
     modalComprobanteVisible: boolean = false;
     turnoSeleccionado: PgTurnoResponseDto | null = null;
     modalReasignacionVisible = false;
@@ -153,6 +161,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      * Refleja un turno nuevo de inmediato y deja la recarga como reconciliación.
      */
     private procesarTurnoCreado(turno: PgTurnoResponseDto): void {
+        if (!this.turnoPerteneceAFechaConsulta(turno)) return;
         this.turnosService.aplicarTurno(turno);
         this.programarRecarga();
     }
@@ -166,6 +175,8 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
             this.programarRecarga(true);
             return;
         }
+
+        if (!this.turnoPerteneceAFechaConsulta(turno)) return;
 
         this.turnosService.aplicarTurno(turno);
         this.programarRecarga();
@@ -242,20 +253,78 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      */
     cargarDatos(): void {
         const salaId = this.authService.assignedSalaId();
+
         if (this.authService.isFuncionario()) {
             const miId = this.authService.idFuncionario();
             if (salaId || miId) {
                 this.turnosService.listar(undefined, salaId ?? undefined, undefined, miId ?? undefined).subscribe();
             }
-        } else if (this.filtroSalaSeleccionada && this.filtroSalaSeleccionada !== 'TODAS') {
-            this.turnosService.listar(undefined, this.filtroSalaSeleccionada).subscribe();
+            return; // El funcionario siempre consulta el día actual.
+        }
+
+        const fecha = this.esVistaHistorica ? this.formatearFecha(this.fechaConsulta) : undefined;
+        if (this.filtroSalaSeleccionada && this.filtroSalaSeleccionada !== 'TODAS') {
+            this.turnosService.listar(fecha, this.filtroSalaSeleccionada).subscribe();
         } else {
-            this.turnosService.listar().subscribe();
+            this.turnosService.listar(fecha).subscribe();
         }
     }
 
     onCambioFiltroSala(): void {
         this.cargarDatos();
+    }
+
+    /** Selecciona hoy (0), ayer (-1), anteayer (-2) o cualquier otro día y recarga. */
+    seleccionarDia(offset: number): void {
+        const hoy = new Date();
+        this.fechaConsulta = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + offset);
+        this.cargarDatos();
+    }
+
+    onCambioFecha(): void {
+        this.cargarDatos();
+    }
+
+    /** Indica si la fecha consultada no es el día actual. */
+    get esVistaHistorica(): boolean {
+        return this.formatearFecha(this.fechaConsulta) !== this.formatearFecha(new Date());
+    }
+
+    get etiquetaFechaConsulta(): string {
+        const hoy = new Date();
+        if (this.mismaFecha(this.fechaConsulta, hoy)) return 'Hoy';
+
+        const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
+        if (this.mismaFecha(this.fechaConsulta, ayer)) return 'Ayer';
+
+        const anteayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 2);
+        if (this.mismaFecha(this.fechaConsulta, anteayer)) return 'Anteayer';
+
+        return this.fechaConsulta.toLocaleDateString('es-VE', {
+            weekday: 'long',
+            day: '2-digit',
+            month: 'long',
+            year: 'numeric'
+        });
+    }
+
+    /** Formatea una fecha local como YYYY-MM-DD sin desfase de zona horaria. */
+    private formatearFecha(fecha: Date): string {
+        const y = fecha.getFullYear();
+        const m = String(fecha.getMonth() + 1).padStart(2, '0');
+        const d = String(fecha.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
+    private mismaFecha(a: Date, b: Date): boolean {
+        return this.formatearFecha(a) === this.formatearFecha(b);
+    }
+
+    /** Determina si un turno pertenece a la fecha consultada actualmente. */
+    private turnoPerteneceAFechaConsulta(turno: PgTurnoResponseDto): boolean {
+        if (!this.esVistaHistorica) return true;
+        const fechaTurno = (turno.dfechaCreadoEn || turno.dfechaCreacion || '').slice(0, 10);
+        return fechaTurno === this.formatearFecha(this.fechaConsulta);
     }
 
     private normalizarEstado(estado?: string | null): string {
@@ -529,6 +598,14 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
     get turnosEnAtencionCount(): number {
         return this.turnosFiltradosPorSala.filter(t => this.esEnAtencion(t)).length;
+    }
+
+    get turnosAtendidosCount(): number {
+        return this.turnosFiltradosPorSala.filter(t => this.esEstado(t, 'Atendido')).length;
+    }
+
+    get turnosNoPresentadosCount(): number {
+        return this.turnosFiltradosPorSala.filter(t => this.esEstado(t, 'NoPresentado')).length;
     }
 
     get turnosTransferidosCount(): number {
