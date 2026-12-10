@@ -25,11 +25,23 @@ public class Turno : IAuditableEntity
 
     public DateTime DfechaCreadoEn { get; set; } = DateTime.UtcNow;
 
-    public DateTime DfechaLlamadoEn { get; set; } = DateTime.UtcNow;
+    /// <summary>
+    /// Marca del primer/último llamado. Queda sin valor (DateTime.MinValue) hasta
+    /// que el turno se llame realmente.
+    /// </summary>
+    public DateTime DfechaLlamadoEn { get; set; }
 
-    public DateTime DfechaInicioAtencionEn { get; set; } = DateTime.UtcNow;
+    /// <summary>
+    /// Marca del inicio de atención. Queda sin valor hasta que el agente inicie
+    /// la atención.
+    /// </summary>
+    public DateTime DfechaInicioAtencionEn { get; set; }
 
-    public DateTime DfechaFinalizadoEn { get; set; } = DateTime.UtcNow;
+    /// <summary>
+    /// Marca de finalización. Queda sin valor hasta que el turno se finalice o
+    /// se transfiera.
+    /// </summary>
+    public DateTime DfechaFinalizadoEn { get; set; }
 
     public int FuncionarioId { get; set; }
 

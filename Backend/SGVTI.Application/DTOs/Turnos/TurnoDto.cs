@@ -20,9 +20,9 @@ public class TurnoResponseDto
     public string? SmotivoCammbio { get; set; }
     public int CantidadLlamados { get; set; }
     public DateTime DfechaCreadoEn { get; set; }
-    public DateTime DfechaLlamadoEn { get; set; }
-    public DateTime DfechaInicioAtencionEn { get; set; }
-    public DateTime DfechaFinalizadoEn { get; set; }
+    public DateTime? DfechaLlamadoEn { get; set; }
+    public DateTime? DfechaInicioAtencionEn { get; set; }
+    public DateTime? DfechaFinalizadoEn { get; set; }
     public DateTime DfechaCreacion { get; set; }
 }
 
@@ -67,7 +67,7 @@ public class TurnoPublicoDto
     public string DocumentoVisitante { get; set; } = string.Empty;
     public string? SaliasFuncionario { get; set; }
     public DateTime DfechaCreadoEn { get; set; }
-    public DateTime DfechaLlamadoEn { get; set; }
+    public DateTime? DfechaLlamadoEn { get; set; }
 }
 
 public class ResumenDiarioDto

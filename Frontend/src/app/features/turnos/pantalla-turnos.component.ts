@@ -72,6 +72,8 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         this.realtimeSubs.push(
             this.realtime.pantallaActualizada$.subscribe(turno =>
                 this.aplicarTurnoPantalla(turno)),
+            this.realtime.turnoActualizado$.subscribe(turno =>
+                this.aplicarTurnoActualizado(turno)),
             this.realtime.reconectado$.subscribe(() =>
                 this.programarRecarga(true))
         );
@@ -151,8 +153,20 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
 
     private actualizarReloj(): void {
         const ahora = new Date();
-        this.horaActual = ahora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-        this.fechaActual = ahora.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        this.horaActual = ahora.toLocaleTimeString('es-VE', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: true,
+            timeZone: 'America/Caracas'
+        });
+        this.fechaActual = ahora.toLocaleDateString('es-VE', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            timeZone: 'America/Caracas'
+        });
     }
 
     /**
@@ -217,6 +231,11 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
 
         // 1) Lista pública: solo turnos en Llamado.
         const enPantalla = estado === 'llamado';
+        // Si el turno pasa a Llamado sin alias (p. ej. se pidió el detalle
+        // cuando estaba EnEspera), se libera para reconsultarlo con el agente.
+        if (enPantalla && !turno.saliasFuncionario) {
+            this.detalleSolicitado.delete(id);
+        }
         const indicePantalla = this.turnosPublicos.findIndex(t => t.idTurno === id);
 
         if (enPantalla) {
@@ -262,6 +281,43 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         }
 
         this.procesarAnuncios();
+    }
+
+    /**
+     * Red de seguridad: el evento `turno:actualizado` trae el DTO completo
+     * (incluido el alias del agente). Se fusiona para garantizar que el
+     * monitor muestre el agente correcto aunque el evento público no lo traiga.
+     */
+    private aplicarTurnoActualizado(turno: PgTurnoResponseDto): void {
+        const id = turno?.idTurno;
+        if (!id) return;
+
+        this.mergeDetalle(turno);
+
+        const indicePantalla = this.turnosPublicos.findIndex(t => t.idTurno === id);
+        if (indicePantalla >= 0) {
+            this.turnosPublicos[indicePantalla] = {
+                ...this.turnosPublicos[indicePantalla],
+                ...turno
+            };
+            this.turnoDestacado = this.turnosPublicos[0] || {};
+        }
+
+        const indiceCola = this.colaEsperaTurnos.findIndex(t => t.idTurno === id);
+        if (indiceCola >= 0) {
+            this.colaEsperaTurnos[indiceCola] = {
+                ...this.colaEsperaTurnos[indiceCola],
+                ...turno
+            };
+        }
+
+        if (this.turnoAlertaActual?.idTurno === id) {
+            this.turnoAlertaActual = { ...this.turnoAlertaActual, ...turno };
+        }
+
+        this.turnosAlertaPendientes = this.turnosAlertaPendientes.map(t =>
+            t.idTurno === id ? { ...t, ...turno } : t
+        );
     }
 
     private mergeDetalle(turno: PgTurnoPublicoDto | PgTurnoResponseDto): void {
@@ -396,9 +452,11 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
      * para conservar el alias (usuario) del agente que realizó el llamado.
      */
     private resolverTurnoConDetalle(turno: PgTurnoPublicoDto): PgTurnoPublicoDto {
-        const detalle = turno.scodigo
-            ? this.turnosDelDia.find(t => t.scodigo === turno.scodigo)
-            : undefined;
+        const detalle = turno.idTurno
+            ? this.turnosDelDia.find(t => t.idTurno === turno.idTurno)
+            : (turno.scodigo
+                ? this.turnosDelDia.find(t => t.scodigo === turno.scodigo)
+                : undefined);
 
         if (!detalle) return turno;
 
@@ -489,9 +547,9 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
     private enriquecerTurnoPublico(turno: PgTurnoPublicoDto): PgTurnoPublicoDto {
         if (turno.documentoVisitante && turno.nombreVisitante && turno.saliasFuncionario) return turno;
 
-        const detalle = this.turnosDelDia.find(t =>
-            t.scodigo === turno.scodigo
-        );
+        const detalle = turno.idTurno
+            ? this.turnosDelDia.find(t => t.idTurno === turno.idTurno)
+            : this.turnosDelDia.find(t => t.scodigo === turno.scodigo);
 
         if (!detalle) return turno;
 

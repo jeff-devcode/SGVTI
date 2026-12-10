@@ -44,7 +44,34 @@ export class SgvtiTicketDialogComponent {
     }
 
     get fechaRegistro(): string {
-        return this.turno?.dfechaCreadoEn || this.turno?.dfechaCreacion || this.turno?.fechaCreacion || new Date().toISOString();
+        return (
+            this.turno?.dfechaCreadoEn ||
+            this.turno?.dfechaCreacion ||
+            this.turno?.fechaCreacion ||
+            this.ahoraCaracasNaive()
+        );
+    }
+
+    /**
+     * Respaldo: hora de pared de Caracas en formato naive (sin zona), para que
+     * el pipe de Angular muestre exactamente los dígitos venezolanos.
+     */
+    private ahoraCaracasNaive(): string {
+        const partes = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Caracas',
+            hourCycle: 'h23',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        }).formatToParts(new Date());
+
+        const valor = (tipo: string): string =>
+            partes.find(parte => parte.type === tipo)?.value || '';
+
+        return `${valor('year')}-${valor('month')}-${valor('day')}T${valor('hour')}:${valor('minute')}:${valor('second')}`;
     }
 
     onClose(): void {

@@ -92,7 +92,7 @@ public class TurnoService : ITurnoService
             DocumentoVisitante = t.Visita?.Visitante?.Documento ?? string.Empty,
             SaliasFuncionario = t.Funcionario?.SaliasFuncionario,
             DfechaCreadoEn = t.DfechaCreadoEn,
-            DfechaLlamadoEn = t.DfechaLlamadoEn
+            DfechaLlamadoEn = FechaLlamadoVisible(t)
         });
     }
 
@@ -173,10 +173,7 @@ public class TurnoService : ITurnoService
             Scodigo = codigo,
             Sprioridad = prioridad,
             Estado = "EnEspera",
-            DfechaCreadoEn = ahora,
-            DfechaLlamadoEn = ahora,
-            DfechaInicioAtencionEn = ahora,
-            DfechaFinalizadoEn = ahora
+            DfechaCreadoEn = ahora
         };
 
         await using var transaction = await _transactionManager.BeginTransactionAsync();
@@ -624,10 +621,7 @@ public class TurnoService : ITurnoService
             Sprioridad = prioridad,
             Estado = "EnEspera",
             SmotivoCammbio = $"Transferido con motivo: {tipoAtencionDestino.Snombre}",
-            DfechaCreadoEn = ahora,
-            DfechaLlamadoEn = ahora,
-            DfechaInicioAtencionEn = ahora,
-            DfechaFinalizadoEn = ahora
+            DfechaCreadoEn = ahora
         };
 
         await _repository.AddAsync(nuevoTurno);
@@ -790,9 +784,50 @@ public class TurnoService : ITurnoService
         SmotivoCammbio = t.SmotivoCammbio,
         CantidadLlamados = t.CantidadLlamados,
         DfechaCreadoEn = t.DfechaCreadoEn,
-        DfechaLlamadoEn = t.DfechaLlamadoEn,
-        DfechaInicioAtencionEn = t.DfechaInicioAtencionEn,
-        DfechaFinalizadoEn = t.DfechaFinalizadoEn,
+        DfechaLlamadoEn = FechaLlamadoVisible(t),
+        DfechaInicioAtencionEn = FechaInicioVisible(t),
+        DfechaFinalizadoEn = FechaFinVisible(t),
         DfechaCreacion = t.DfechaCreacion
     };
+
+    /// <summary>
+    /// Convierte el centinela DateTime.MinValue en null: los turnos no deben
+    /// exponer una hora de evento que todavía no ocurrió.
+    /// </summary>
+    private static DateTime? FechaEvento(DateTime valor) =>
+        valor == default ? null : valor;
+
+    private static bool EstadoConLlamado(string? estado) =>
+        NormalizarEstado(estado) is "llamado" or "enatencion" or "atendido" or "nopresentado";
+
+    /// <summary>
+    /// Hora del llamado: solo si realmente hubo un llamado. Para datos históricos
+    /// se usa también el estado y la cantidad de llamados registrados.
+    /// </summary>
+    private static DateTime? FechaLlamadoVisible(Turno t)
+    {
+        var estado = NormalizarEstado(t.Estado);
+        var hubo = EstadoConLlamado(t.Estado)
+            || (estado is "cancelado" or "transferido" && t.CantidadLlamados > 0);
+
+        return hubo ? FechaEvento(t.DfechaLlamadoEn) : null;
+    }
+
+    /// <summary>Hora de inicio: solo cuando el turno llegó a atención.</summary>
+    private static DateTime? FechaInicioVisible(Turno t)
+    {
+        var estado = NormalizarEstado(t.Estado);
+        return estado is "enatencion" or "atendido"
+            ? FechaEvento(t.DfechaInicioAtencionEn)
+            : null;
+    }
+
+    /// <summary>Hora de fin: solo al finalizar la atención o transferir el turno.</summary>
+    private static DateTime? FechaFinVisible(Turno t)
+    {
+        var estado = NormalizarEstado(t.Estado);
+        return estado is "atendido" or "transferido"
+            ? FechaEvento(t.DfechaFinalizadoEn)
+            : null;
+    }
 }

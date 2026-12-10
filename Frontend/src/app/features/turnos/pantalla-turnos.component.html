@@ -197,6 +197,10 @@
                                         {{ actual.dfechaLlamadoEn | date:'hh:mm:ss a' }}
                                     </span>
                                 </div>
+                                <span *ngIf="actual.saliasFuncionario" class="mt-1 text-[11px] text-muted-color">
+                                    <i class="pi pi-user mr-1"></i>Llamado por:
+                                    <strong class="text-surface-800 dark:text-surface-100">{{ actual.saliasFuncionario }}</strong>
+                                </span>
                                 <!-- <p-button
                                     *ngIf="actual.estado === 'Llamado'"
                                     label="Repetir llamado"

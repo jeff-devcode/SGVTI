@@ -259,7 +259,13 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
         string? motivo = null,
         CancellationToken cancellationToken = default)
     {
-        var ahora = DateTime.UtcNow;
+        // ExecuteUpdateAsync no pasa por el interceptor de SaveChanges, por eso
+        // las marcas UTC se convierten aquí a hora de pared de Caracas antes de
+        // persistirlas (las columnas son timestamp without time zone).
+        var ahora = CaracasTime.Ahora;
+        var llamadoCaracas = fechaLlamado.HasValue ? CaracasTime.ACaracas(fechaLlamado.Value) : (DateTime?)null;
+        var inicioCaracas = fechaInicioAtencion.HasValue ? CaracasTime.ACaracas(fechaInicioAtencion.Value) : (DateTime?)null;
+        var finCaracas = fechaFinalizado.HasValue ? CaracasTime.ACaracas(fechaFinalizado.Value) : (DateTime?)null;
 
         var afectados = await _dbSet
             .Where(t => t.IdTurno == id &&
@@ -268,9 +274,9 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .ExecuteUpdateAsync(s => s
                 .SetProperty(t => t.Estado, nuevoEstado)
                 .SetProperty(t => t.FuncionarioId, t => funcionarioId ?? t.FuncionarioId)
-                .SetProperty(t => t.DfechaLlamadoEn, t => fechaLlamado ?? t.DfechaLlamadoEn)
-                .SetProperty(t => t.DfechaInicioAtencionEn, t => fechaInicioAtencion ?? t.DfechaInicioAtencionEn)
-                .SetProperty(t => t.DfechaFinalizadoEn, t => fechaFinalizado ?? t.DfechaFinalizadoEn)
+                .SetProperty(t => t.DfechaLlamadoEn, t => llamadoCaracas ?? t.DfechaLlamadoEn)
+                .SetProperty(t => t.DfechaInicioAtencionEn, t => inicioCaracas ?? t.DfechaInicioAtencionEn)
+                .SetProperty(t => t.DfechaFinalizadoEn, t => finCaracas ?? t.DfechaFinalizadoEn)
                 .SetProperty(t => t.SmotivoCammbio, t => motivo ?? t.SmotivoCammbio)
                 .SetProperty(t => t.DfechaActualizacion, ahora),
                 cancellationToken);
@@ -284,7 +290,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
         int funcionarioId,
         CancellationToken cancellationToken = default)
     {
-        var ahora = DateTime.UtcNow;
+        var ahora = CaracasTime.Ahora;
 
         var afectados = await _dbSet
             .Where(t => t.IdTurno == id &&

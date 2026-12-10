@@ -102,7 +102,7 @@ export class TurnosExportService {
         const ahora = new Date();
         const metaCompleta: TurnoExportMetaCompleta = {
             ...meta,
-            generadoEn: this.formatearFechaHora(ahora.toISOString()),
+            generadoEn: this.formatearFechaHora(ahora),
             marcaTiempo: this.marcaTiempo(ahora)
         };
         switch (formato) {
@@ -292,7 +292,7 @@ export class TurnosExportService {
     private formatearHora12(valor?: string): string {
         if (!valor) return '';
         const fecha = new Date(valor);
-        if (Number.isNaN(fecha.getTime())) return '';
+        if (Number.isNaN(fecha.getTime()) || fecha.getFullYear() <= 1) return '';
         const sufijo = fecha.getHours() >= 12 ? 'PM' : 'AM';
         let hora = fecha.getHours() % 12;
         if (hora === 0) hora = 12;
@@ -302,17 +302,46 @@ export class TurnosExportService {
         return `${hh}:${minuto}:${segundo} ${sufijo}`;
     }
 
-    private formatearFechaHora(valor?: string): string {
-        if (!valor) return '';
-        const fecha = new Date(valor);
-        if (Number.isNaN(fecha.getTime())) return '';
-        const dia = String(fecha.getDate()).padStart(2, '0');
-        const mes = String(fecha.getMonth() + 1).padStart(2, '0');
-        const anio = fecha.getFullYear();
-        const hora = String(fecha.getHours()).padStart(2, '0');
-        const minuto = String(fecha.getMinutes()).padStart(2, '0');
-        const segundo = String(fecha.getSeconds()).padStart(2, '0');
-        return `${dia}/${mes}/${anio} ${hora}:${minuto}:${segundo}`;
+    private formatearFechaHora(fecha: Date): string {
+        const p = this.partesCaracas(fecha);
+        return `${p.dia}/${p.mes}/${p.anio} ${p.hora}:${p.minuto}:${p.segundo}`;
+    }
+
+    /**
+     * Descompone un instante en la fecha/hora de pared de Caracas.
+     * Se usa para las marcas de descarga, que deben reflejar la hora local
+     * de Venezuela sin importar la zona horaria del dispositivo.
+     */
+    private partesCaracas(fecha: Date): {
+        anio: string;
+        mes: string;
+        dia: string;
+        hora: string;
+        minuto: string;
+        segundo: string;
+    } {
+        const partes = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Caracas',
+            hourCycle: 'h23',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+        }).formatToParts(fecha);
+
+        const valor = (tipo: string): string =>
+            partes.find(parte => parte.type === tipo)?.value || '';
+
+        return {
+            anio: valor('year'),
+            mes: valor('month'),
+            dia: valor('day'),
+            hora: valor('hour'),
+            minuto: valor('minute'),
+            segundo: valor('second')
+        };
     }
 
     private nombreArchivo(meta: TurnoExportMetaCompleta, extension: string): string {
@@ -329,15 +358,10 @@ export class TurnosExportService {
         return `turnos_${fecha}_${sala}_${marca}.${extension}`;
     }
 
-    /** Fecha y hora de descarga para el nombre del archivo: aaaa-mm-dd_hh-mm-ss. */
+    /** Fecha y hora de descarga (Caracas) para el nombre del archivo: aaaa-mm-dd_hh-mm-ss. */
     private marcaTiempo(fecha: Date): string {
-        const anio = fecha.getFullYear();
-        const mes = String(fecha.getMonth() + 1).padStart(2, '0');
-        const dia = String(fecha.getDate()).padStart(2, '0');
-        const hora = String(fecha.getHours()).padStart(2, '0');
-        const minuto = String(fecha.getMinutes()).padStart(2, '0');
-        const segundo = String(fecha.getSeconds()).padStart(2, '0');
-        return `${anio}-${mes}-${dia}_${hora}-${minuto}-${segundo}`;
+        const p = this.partesCaracas(fecha);
+        return `${p.anio}-${p.mes}-${p.dia}_${p.hora}-${p.minuto}-${p.segundo}`;
     }
 
     private descargarBlob(contenido: BlobPart, mime: string, nombre: string): void {

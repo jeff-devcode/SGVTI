@@ -60,11 +60,11 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     filtroEstado: string = 'TODOS';
     filtroSalaSeleccionada: string = 'TODAS';
 
-    /** Fecha operativa consultada por el administrador (por defecto hoy). */
-    fechaConsulta: Date = new Date();
+    /** Fecha operativa consultada por el administrador (por defecto hoy en Caracas). */
+    fechaConsulta: Date = this.hoyCaracas();
 
     /** Fecha de referencia para bloquear la selección de días futuros. */
-    readonly hoy = new Date();
+    readonly hoy = this.hoyCaracas();
 
     /** Tabla de turnos, usada para respetar la búsqueda global al exportar. */
     @ViewChild('dt') dt?: Table;
@@ -297,7 +297,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
     /** Selecciona hoy (0), ayer (-1), anteayer (-2) o cualquier otro día y recarga. */
     seleccionarDia(offset: number): void {
-        const hoy = new Date();
+        const hoy = this.hoyCaracas();
         this.fechaConsulta = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + offset);
         this.cargarDatos();
     }
@@ -308,11 +308,11 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
     /** Indica si la fecha consultada no es el día actual. */
     get esVistaHistorica(): boolean {
-        return this.formatearFecha(this.fechaConsulta) !== this.formatearFecha(new Date());
+        return this.formatearFecha(this.fechaConsulta) !== this.formatearFecha(this.hoyCaracas());
     }
 
     get etiquetaFechaConsulta(): string {
-        const hoy = new Date();
+        const hoy = this.hoyCaracas();
         if (this.mismaFecha(this.fechaConsulta, hoy)) return 'Hoy';
 
         const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
@@ -327,6 +327,25 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
             month: 'long',
             year: 'numeric'
         });
+    }
+
+    /**
+     * Fecha de hoy en Caracas como Date local (mismos componentes año/mes/día).
+     * Así las comparaciones y el calendario usan siempre el día operativo
+     * venezolano, sin importar la zona horaria del dispositivo.
+     */
+    private hoyCaracas(): Date {
+        const partes = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Caracas',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).formatToParts(new Date());
+
+        const valor = (tipo: string): number =>
+            Number(partes.find(parte => parte.type === tipo)?.value);
+
+        return new Date(valor('year'), valor('month') - 1, valor('day'));
     }
 
     /** Formatea una fecha local como YYYY-MM-DD sin desfase de zona horaria. */
