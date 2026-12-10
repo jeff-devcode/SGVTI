@@ -1,6 +1,6 @@
 {
     "name": "sgvti-frontend",
-    "version": "20.0.4",
+    "version": "20.0.6",
     "description": "SRCVI - Control de Solicitudes y Turnos",
     "author": "MPPPST",
     "main": "electron/main.js",
