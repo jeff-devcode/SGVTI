@@ -36,7 +36,7 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
     private readonly esEscritorio = typeof window !== 'undefined' && !!window.sgvtiDesktop?.esEscritorio;
     private pantallaCompletaSub?: () => void;
     
-    // Turnos de pantalla pública (Llamado / EnAtencion)
+    // Turnos de pantalla pública (solo Llamado)
     turnosPublicos: PgTurnoPublicoDto[] = [];
     turnoDestacado: PgTurnoPublicoDto = {};
     
@@ -199,9 +199,9 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
 
     /**
      * Aplica un evento `pantalla:actualizada` sin volver a consultar toda la API.
-     * - Llamado / EnAtencion -> lista pública
-     * - EnEspera / Llamado    -> cola de espera
-     * - Atendido / NoPresentado / Cancelado -> se elimina de ambas listas
+     * - Llamado -> lista pública
+     * - EnEspera -> cola de espera
+     * - EnAtencion / Atendido / NoPresentado / Cancelado -> se elimina de ambas listas
      */
     private aplicarTurnoPantalla(turno: PgTurnoPublicoDto): void {
         const id = turno?.idTurno;
@@ -215,8 +215,8 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
         // Mantiene el detalle completo (documento del visitante) sincronizado.
         this.mergeDetalle(turno);
 
-        // 1) Lista pública: solo Llamado y EnAtencion
-        const enPantalla = estado === 'llamado' || estado === 'enatencion';
+        // 1) Lista pública: solo turnos en Llamado.
+        const enPantalla = estado === 'llamado';
         const indicePantalla = this.turnosPublicos.findIndex(t => t.idTurno === id);
 
         if (enPantalla) {
@@ -461,7 +461,7 @@ export class SgvtiPantallaTurnosComponent implements OnInit, OnDestroy {
 
         for (const turno of this.turnosPublicos) {
             const estado = this.normalizarEstado(turno.estado);
-            if (estado !== 'llamado' && estado !== 'enatencion') continue;
+            if (estado !== 'llamado') continue;
             const turnoCompleto = this.enriquecerTurnoPublico(turno);
             const sala = turnoCompleto.nombreSala || 'Sala General';
             const grupo = obtenerGrupo(sala);

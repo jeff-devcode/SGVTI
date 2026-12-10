@@ -136,8 +136,7 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .Include(t => t.Funcionario)
             .Include(t => t.Visita).ThenInclude(v => v.Visitante)
             .Where(t => t.DfechaCreadoEn >= inicioDia && t.DfechaCreadoEn < finDia)
-            .Where(t => t.Estado == "Llamado" || t.Estado == "LLAMADO" ||
-                t.Estado == "EnAtencion" || t.Estado == "EN_ATENCION")
+            .Where(t => t.Estado == "Llamado" || t.Estado == "LLAMADO")
             .OrderByDescending(t => t.DfechaActualizacion ?? t.DfechaCreadoEn)
             .Take(limite)
             .ToListAsync(cancellationToken);

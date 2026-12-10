@@ -36,7 +36,7 @@
         </app-page-header>
     </div>
 
-    <!-- Sección Superior: Turno Actual Llamado & Turnos en Atención (GET /Turnos/pantalla-publica) -->
+    <!-- Sección Superior: Turno Actual Llamado (GET /Turnos/pantalla-publica) -->
     <div *ngIf="false" class="grid grid-cols-12 gap-4 mb-4">
         <!-- Turno Actual Destacado (Último Llamado) -->
         <div class="col-span-12 lg:col-span-7 flex flex-col">
@@ -102,14 +102,14 @@
             </div>
         </div>
 
-        <!-- 3.b: Panel de Turnos en Llamado / En Atención (GET /Turnos/pantalla-publica) -->
+        <!-- 3.b: Panel de Turnos en Llamado (GET /Turnos/pantalla-publica) -->
         <div class="col-span-12 lg:col-span-5 flex flex-col">
             <div class="card flex-grow flex flex-col p-5 bg-surface-0 dark:bg-surface-900 rounded-2xl shadow-lg border border-surface-200 dark:border-surface-700">
                 <div class="flex items-center justify-between pb-3 mb-3 border-b border-surface-200 dark:border-surface-700">
                     <div class="flex items-center gap-2">
                         <i class="pi pi-bell text-primary text-lg"></i>
                         <h3 class="text-sm font-bold text-surface-900 dark:text-surface-0 m-0">
-                            Llamando / En Atención ({{ turnosPublicos.length }})
+                            Llamando ({{ turnosPublicos.length }})
                         </h3>
                     </div>
                     <span class="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
@@ -137,7 +137,7 @@
                         <div class="text-right">
                             <p-tag 
                                 [value]="getEstadoLabel(t.estado)" 
-                                [severity]="getEstadoLabel(t.estado) === 'En Atención' ? 'success' : 'info'"
+                                [severity]="'info'"
                                 styleClass="text-[10px]" />
                             <div class="text-[10px] text-muted-color mt-1 font-mono" *ngIf="t.dfechaLlamadoEn">
                                 {{ t.dfechaLlamadoEn | date:'HH:mm:ss' }}
@@ -147,7 +147,7 @@
 
                     <div *ngIf="turnosPublicos.length === 0" class="text-center py-8 text-muted-color">
                         <i class="pi pi-inbox text-2xl mb-1 text-muted-color block"></i>
-                        <p class="text-xs m-0">No hay personas siendo atendidas en este momento.</p>
+                        <p class="text-xs m-0">No hay turnos llamados en este momento.</p>
                     </div>
                 </div>
             </div>
@@ -192,7 +192,7 @@
                                 <div class="flex items-center gap-2 mt-1">
                                     <p-tag
                                         [value]="getEstadoLabel(actual.estado)"
-                                        [severity]="getEstadoLabel(actual.estado) === 'En Atención' ? 'success' : 'info'" />
+                                        [severity]="'info'" />
                                     <span *ngIf="actual.dfechaLlamadoEn" class="text-[11px] font-mono text-muted-color">
                                         {{ actual.dfechaLlamadoEn | date:'HH:mm:ss' }}
                                     </span>
