@@ -362,12 +362,17 @@
                             [placeholder]="authService.isFuncionario() ? 'Buscar por código...' : 'Buscar código, documento, nombre...'"
                             class="w-64" />
                     </p-iconfield>
-                    <p-button 
-                        icon="pi pi-file-excel" 
-                        severity="secondary" 
-                        [outlined]="true" 
-                        (onClick)="dt.exportCSV()" 
-                        pTooltip="Exportar a CSV" />
+                    <p-splitButton
+                        *ngIf="!authService.isFuncionario()"
+                        label="Exportar"
+                        icon="pi pi-download"
+                        [model]="opcionesExportacion"
+                        severity="secondary"
+                        [outlined]="true"
+                        [disabled]="exportando"
+                        appendTo="body"
+                        pTooltip="Exportar turnos a CSV, Excel o PDF"
+                        tooltipPosition="top" />
                 </div>
             </div>
         </ng-template>

@@ -1,8 +1,8 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { TableModule } from 'primeng/table';
+import { Table, TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -12,10 +12,12 @@ import { DialogModule } from 'primeng/dialog';
 import { SelectModule } from 'primeng/select';
 import { DatePickerModule } from 'primeng/datepicker';
 import { CheckboxModule } from 'primeng/checkbox';
+import { SplitButtonModule } from 'primeng/splitbutton';
 import { TooltipModule } from 'primeng/tooltip';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, MenuItem, MessageService } from 'primeng/api';
 import { Subscription } from 'rxjs';
 import { TurnosService } from '@/core/services/turnos.service';
+import { TurnosExportService, TurnoExportFormato } from '@/core/services/turnos-export.service';
 import { SalasService } from '@/core/services/salas.service';
 import { CatalogosService } from '@/core/services/catalogos.service';
 import { FuncionariosService } from '@/core/services/funcionarios.service';
@@ -47,6 +49,7 @@ import { getApiErrorMessage } from '@/core/http/error.util';
         DatePickerModule,
         CheckboxModule,
         TooltipModule,
+        SplitButtonModule,
         SgvtiTicketDialogComponent,
         PageHeaderComponent
     ],
@@ -62,6 +65,23 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
     /** Fecha de referencia para bloquear la selección de días futuros. */
     readonly hoy = new Date();
+
+    /** Tabla de turnos, usada para respetar la búsqueda global al exportar. */
+    @ViewChild('dt') dt?: Table;
+
+    /** Indica si hay una exportación en curso. */
+    exportando = false;
+
+    /** Texto actual del buscador global. */
+    busquedaGlobal = '';
+
+    /** Opciones del menú de exportación (solo administrador). */
+    opcionesExportacion: MenuItem[] = [
+        { label: 'CSV (.csv)', icon: 'pi pi-file', command: () => this.exportar('csv') },
+        { label: 'Excel (.xlsx)', icon: 'pi pi-file-excel', command: () => this.exportar('xlsx') },
+        { label: 'PDF (.pdf)', icon: 'pi pi-file-pdf', command: () => this.exportar('pdf') }
+    ];
+
     modalComprobanteVisible: boolean = false;
     turnoSeleccionado: PgTurnoResponseDto | null = null;
     modalReasignacionVisible = false;
@@ -90,6 +110,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
 
     constructor(
         public turnosService: TurnosService,
+        private turnosExportService: TurnosExportService,
         public salasService: SalasService,
         public catalogosService: CatalogosService,
         public funcionariosService: FuncionariosService,
@@ -314,6 +335,14 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
         const m = String(fecha.getMonth() + 1).padStart(2, '0');
         const d = String(fecha.getDate()).padStart(2, '0');
         return `${y}-${m}-${d}`;
+    }
+
+    /** Fecha de consulta explícita para los archivos exportados (dd/mm/aaaa). */
+    private formatearFechaExportacion(fecha: Date): string {
+        const d = String(fecha.getDate()).padStart(2, '0');
+        const m = String(fecha.getMonth() + 1).padStart(2, '0');
+        const y = fecha.getFullYear();
+        return `${d}/${m}/${y}`;
     }
 
     private mismaFecha(a: Date, b: Date): boolean {
@@ -660,7 +689,58 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     }
 
     onGlobalFilter(table: any, event: Event): void {
-        table.filterGlobal((event.target as HTMLInputElement).value, 'contains');
+        const valor = (event.target as HTMLInputElement).value;
+        this.busquedaGlobal = valor;
+        table.filterGlobal(valor, 'contains');
+    }
+
+    /**
+     * Exporta el listado actual (respetando fecha, sala, estado y búsqueda)
+     * a CSV, Excel o PDF. Solo disponible para el administrador.
+     */
+    async exportar(formato: TurnoExportFormato): Promise<void> {
+        if (this.authService.isFuncionario() || this.exportando) return;
+
+        const turnos = this.dt?.filteredValue ?? this.turnosFiltrados;
+        if (!turnos || turnos.length === 0) {
+            this.messageService.add({
+                severity: 'warn',
+                summary: 'Sin resultados',
+                detail: 'No hay turnos para exportar con los filtros actuales.'
+            });
+            return;
+        }
+
+        this.exportando = true;
+        try {
+            const sala = this.filtroSalaSeleccionada && this.filtroSalaSeleccionada !== 'TODAS'
+                ? (this.opcionesSalas.find(opcion => opcion.value === this.filtroSalaSeleccionada)?.label
+                    || this.filtroSalaSeleccionada)
+                : 'Todas las salas';
+
+            await this.turnosExportService.exportar(formato, turnos, {
+                fecha: this.formatearFechaExportacion(this.fechaConsulta),
+                sala,
+                estado: this.filtroEstado === 'TODOS' ? 'Todos' : this.filtroEstado,
+                busqueda: this.busquedaGlobal.trim() || undefined,
+                total: turnos.length
+            });
+
+            this.messageService.add({
+                severity: 'success',
+                summary: 'Exportación lista',
+                detail: `Se descargó el archivo en formato ${formato.toUpperCase()}.`
+            });
+        } catch (error) {
+            console.error('Error al exportar turnos:', error);
+            this.messageService.add({
+                severity: 'error',
+                summary: 'Error al exportar',
+                detail: 'No se pudo generar el archivo. Intente nuevamente.'
+            });
+        } finally {
+            this.exportando = false;
+        }
     }
 
     getSeverity(estado?: string | null): 'success' | 'info' | 'warn' | 'danger' | 'secondary' {
