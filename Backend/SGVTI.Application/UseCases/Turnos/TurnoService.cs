@@ -360,6 +360,7 @@ public class TurnoService : ITurnoService
             "NoPresentado",
             "NO_PRESENTADO",
             funcionarioId: dto.FuncionarioId > 0 ? dto.FuncionarioId : null,
+            fechaFinalizado: _clock.UtcNow,
             detalle: dto.Detalle);
     }
 
@@ -382,6 +383,7 @@ public class TurnoService : ITurnoService
             "Cancelado",
             "CANCELADO",
             funcionarioId: dto.FuncionarioId > 0 ? dto.FuncionarioId : null,
+            fechaFinalizado: _clock.UtcNow,
             motivo: dto.Motivo,
             detalle: dto.Detalle);
     }
@@ -822,12 +824,24 @@ public class TurnoService : ITurnoService
             : null;
     }
 
-    /// <summary>Hora de fin: solo al finalizar la atención o transferir el turno.</summary>
+    /// <summary>
+    /// Hora de fin (cierre del turno): al finalizar la atención, transferir,
+    /// marcar como no presentado o cancelar.
+    /// </summary>
     private static DateTime? FechaFinVisible(Turno t)
     {
         var estado = NormalizarEstado(t.Estado);
-        return estado is "atendido" or "transferido"
-            ? FechaEvento(t.DfechaFinalizadoEn)
-            : null;
+        if (estado is not ("atendido" or "transferido" or "nopresentado" or "cancelado"))
+            return null;
+
+        var fin = FechaEvento(t.DfechaFinalizadoEn);
+
+        // En datos históricos, los turnos no presentados/cancelados guardaron
+        // como "fin" la misma hora de llegada (marca fantasma). Un cierre real
+        // siempre ocurre después de la llegada, así que se descarta ese caso.
+        if (fin.HasValue && fin.Value <= t.DfechaCreadoEn)
+            return null;
+
+        return fin;
     }
 }
