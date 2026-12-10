@@ -138,7 +138,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     ngOnInit(): void {
         this.cargarSalasDisponibles();
         this.cargarMotivosDisponibles();
-        if (!this.authService.isFuncionario() && this.permissionService.can('call_turno')) {
+        if (!this.authService.isFuncionario() && this.permissionService.can('reassign_turno')) {
             this.cargarAgentes();
         }
         this.cargarDatos();
@@ -503,6 +503,9 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     }
 
     puedeLlamarTurno(turno: PgTurnoResponseDto): boolean {
+        // El receptor solo consulta y reasigna; no opera turnos.
+        if (this.authService.isReceptor()) return false;
+
         // El administrador puede llamar cualquier turno, incluso si ya tiene
         // varios activos en modo supervisión.
         if (!this.authService.isFuncionario()) return true;
@@ -527,6 +530,9 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      * Un funcionario solo puede operar el turno que él mismo llamó.
      */
     puedeOperarTurno(turno: PgTurnoResponseDto): boolean {
+        // El receptor solo consulta y reasigna; no opera turnos.
+        if (this.authService.isReceptor()) return false;
+
         if (!this.authService.isFuncionario()) return true;
 
         const miId = this.authService.idFuncionario();
@@ -538,6 +544,8 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
     }
 
     puedeReasignarAtencion(turno: PgTurnoResponseDto): boolean {
+        if (!this.permissionService.can('reassign_turno')) return false;
+
         const estado = (turno.estado || '').replace(/[\s_-]/g, '').toLowerCase();
         return estado === 'enespera' || estado === 'llamado';
     }
@@ -590,7 +598,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
         const turno = this.turnoParaReasignar;
         const salaId = this.salaDestinoId;
         const tipoAtencionId = this.tipoAtencionDestinoId;
-        if (!turno?.idTurno || !salaId || this.authService.isFuncionario() ||
+        if (!turno?.idTurno || !salaId || !this.permissionService.can('reassign_turno') ||
             !this.puedeReasignarAtencion(turno) || Number(salaId) === Number(turno.salaId) ||
             !tipoAtencionId || !this.motivosDestino.some(
                 motivo => Number(motivo.idTipoAtencion) === Number(tipoAtencionId)
@@ -807,6 +815,8 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      * 2.c: Llamar al siguiente visitante en estricto orden de llegada (FIFO)
      */
     llamarSiguienteFIFO(): void {
+        if (this.authService.isReceptor()) return;
+
         if (this.authService.isFuncionario() && this.turnoActualAgente) {
             this.messageService.add({
                 severity: 'warn',
@@ -930,6 +940,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      */
     ejecutarLlamadoAutomatico(t: PgTurnoResponseDto): void {
         if (!t.idTurno) return;
+        if (this.authService.isReceptor()) return;
 
         if (this.authService.isFuncionario()) {
             const miTurno = this.turnoActualAgente;
@@ -994,6 +1005,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      */
     iniciarAtencion(t: PgTurnoResponseDto): void {
         if (!t.idTurno) return;
+        if (this.authService.isReceptor()) return;
         if (!this.esLlamado(t)) {
             this.messageService.add({
                 severity: 'warn',
@@ -1039,6 +1051,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      */
     finalizarAtencion(t: PgTurnoResponseDto): void {
         if (!t.idTurno) return;
+        if (this.authService.isReceptor()) return;
         if (!this.puedeOperarTurno(t)) {
             this.messageService.add({
                 severity: 'warn',
@@ -1088,6 +1101,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      */
     marcarNoPresentado(t: PgTurnoResponseDto): void {
         if (!t.idTurno) return;
+        if (this.authService.isReceptor()) return;
         if (!this.puedeOperarTurno(t)) {
             this.messageService.add({
                 severity: 'warn',
@@ -1137,7 +1151,7 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
      * Reasigna un turno llamado a otro agente. Solo administradores.
      */
     reasignarTurno(t: PgTurnoResponseDto): void {
-        if (!t.idTurno || this.authService.isFuncionario()) return;
+        if (!t.idTurno || !this.permissionService.can('reassign_turno')) return;
 
         const agenteId = this.agenteAsignado[t.idTurno];
         if (!agenteId) {

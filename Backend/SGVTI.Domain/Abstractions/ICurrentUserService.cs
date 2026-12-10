@@ -29,5 +29,10 @@ public interface ICurrentUserService
     /// Indica si el usuario autenticado posee privilegios de Administrador.
     /// </summary>
     bool IsAdmin { get; }
+
+    /// <summary>
+    /// Indica si el usuario autenticado posee el rol de Receptor.
+    /// </summary>
+    bool IsReceptor { get; }
 }
 

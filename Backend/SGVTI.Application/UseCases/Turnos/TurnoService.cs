@@ -210,6 +210,7 @@ public class TurnoService : ITurnoService
 
     public async Task<TurnoResponseDto?> LlamarTurnoAsync(int id, TurnoCambioEstadoDto dto)
     {
+        ValidarNoReceptor("llamar turnos");
         var turno = await _repository.GetByIdNoTrackingAsync(id);
         if (turno is null) return null;
 
@@ -251,6 +252,7 @@ public class TurnoService : ITurnoService
 
     public async Task<TurnoResponseDto> LlamarSiguienteAsync(int salaId, TurnoCambioEstadoDto dto)
     {
+        ValidarNoReceptor("llamar turnos");
         var agenteId = dto.FuncionarioId > 0 ? dto.FuncionarioId : 0;
 
         // Un agente solo puede tener un turno activo a la vez.
@@ -297,6 +299,7 @@ public class TurnoService : ITurnoService
 
     public async Task<TurnoResponseDto?> IniciarAtencionAsync(int id, TurnoCambioEstadoDto dto)
     {
+        ValidarNoReceptor("iniciar atenciones");
         var turno = await _repository.GetByIdNoTrackingAsync(id);
         if (turno is null) return null;
 
@@ -322,6 +325,7 @@ public class TurnoService : ITurnoService
 
     public async Task<TurnoResponseDto?> FinalizarAtencionAsync(int id, TurnoCambioEstadoDto dto)
     {
+        ValidarNoReceptor("finalizar atenciones");
         var turno = await _repository.GetByIdNoTrackingAsync(id);
         if (turno is null) return null;
 
@@ -344,6 +348,7 @@ public class TurnoService : ITurnoService
 
     public async Task<TurnoResponseDto?> MarcarNoPresentadoAsync(int id, TurnoCambioEstadoDto dto)
     {
+        ValidarNoReceptor("marcar turnos como no presentados");
         var turno = await _repository.GetByIdNoTrackingAsync(id);
         if (turno is null) return null;
 
@@ -366,6 +371,7 @@ public class TurnoService : ITurnoService
 
     public async Task<TurnoResponseDto?> CancelarTurnoAsync(int id, TurnoCambioEstadoDto dto)
     {
+        ValidarNoReceptor("cancelar turnos");
         var turno = await _repository.GetByIdNoTrackingAsync(id);
         if (turno is null) return null;
 
@@ -394,10 +400,10 @@ public class TurnoService : ITurnoService
     /// </summary>
     public async Task<TurnoResponseDto?> ReasignarTurnoAsync(int id, TurnoReasignarDto dto)
     {
-        if (!_currentUser.IsAdmin)
+        if (!_currentUser.IsAdmin && !_currentUser.IsReceptor)
         {
             throw new ReglaNegocioException(
-                "Solo un administrador puede reasignar turnos.",
+                "Solo un administrador o un receptor puede reasignar turnos.",
                 TipoErrorNegocio.NoAutorizado);
         }
 
@@ -493,17 +499,17 @@ public class TurnoService : ITurnoService
 
     public async Task<TurnoResponseDto?> ReasignarAtencionAsync(int id, TurnoReasignarAtencionDto dto)
     {
-        if (!_currentUser.IsAdmin)
+        if (!_currentUser.IsAdmin && !_currentUser.IsReceptor)
         {
             throw new ReglaNegocioException(
-                "Solo un administrador puede reasignar turnos a otra sala.",
+                "Solo un administrador o un receptor puede reasignar turnos a otra sala.",
                 TipoErrorNegocio.NoAutorizado);
         }
 
         if (_currentUser.IdFuncionario is not > 0)
         {
             throw new ReglaNegocioException(
-                "No se pudo identificar al administrador para registrar la reasignación.",
+                "No se pudo identificar al usuario para registrar la reasignación.",
                 TipoErrorNegocio.Validacion);
         }
 
@@ -726,6 +732,19 @@ public class TurnoService : ITurnoService
         var resultado = MapToDto(actualizado);
         await _notifier.NotificarTurnoActualizadoAsync(resultado);
         return resultado;
+    }
+
+    /// <summary>
+    ///El rol Receptor solo consulta, exporta y reasigna; no opera turnos.
+    /// </summary>
+    private void ValidarNoReceptor(string accion)
+    {
+        if (_currentUser.IsReceptor)
+        {
+            throw new ReglaNegocioException(
+                $"El rol Receptor no puede {accion}.",
+                TipoErrorNegocio.NoAutorizado);
+        }
     }
 
     /// <summary>

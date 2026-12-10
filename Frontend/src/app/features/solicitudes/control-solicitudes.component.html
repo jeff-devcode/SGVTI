@@ -536,7 +536,7 @@
                             tooltipPosition="top" />
 
                         <p-button
-                            *ngIf="!authService.isFuncionario() && permissionService.can('call_turno') && puedeReasignarAtencion(t)"
+                            *ngIf="!authService.isFuncionario() && permissionService.can('reassign_turno') && puedeReasignarAtencion(t)"
                             label="Reasignar"
                             icon="pi pi-share-alt"
                             severity="secondary"
@@ -546,8 +546,8 @@
                             pTooltip="Transferir solicitud a otra sala"
                             tooltipPosition="top" />
 
-                        <!-- Reasignar: solo administrador, turnos llamados -->
-                        <div *ngIf="!authService.isFuncionario() && permissionService.can('call_turno') && opcionesAgentes.length && esLlamado(t)" class="flex items-center gap-1">
+                        <!-- Reasignar: administrador y receptor, turnos llamados -->
+                        <div *ngIf="!authService.isFuncionario() && permissionService.can('reassign_turno') && opcionesAgentes.length && esLlamado(t)" class="flex items-center gap-1">
                             <p-select
                                 [options]="opcionesAgentes"
                                 [(ngModel)]="agenteAsignado[t.idTurno || 0]"

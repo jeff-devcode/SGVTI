@@ -49,7 +49,7 @@ export const appRoutes: Routes = [
                 loadComponent: () =>
                     import('./features/solicitudes/control-solicitudes.component').then(m => m.SgvtiControlSolicitudesComponent),
                 canActivate: [roleGuard],
-                data: { roles: [ROL_IDS.administrador, ROL_IDS.funcionario] }
+                data: { roles: [ROL_IDS.administrador, ROL_IDS.funcionario, ROL_IDS.receptor] }
             },
             {
                 path: 'turnos',

@@ -6,8 +6,9 @@ export type ActionPermiso =
     | 'manage_salas'        // Crear, editar, desactivar salas (Admin)
     | 'view_all_salas'      // Ver todas las salas (Admin)
     | 'create_solicitud'    // Registrar visitantes, visitas y turnos (Admin, Receptor)
-    | 'control_solicitudes' // Ver tabla de control (Administrador y Funcionario)
+    | 'control_solicitudes' // Ver tabla de control (Administrador, Funcionario y Receptor)
     | 'call_turno'          // Llamar, atender y finalizar turnos (Funcionario, Admin)
+    | 'reassign_turno'      // Reasignar turnos a otro agente o sala (Admin, Receptor)
     | 'view_monitors';      // Ver monitores públicos de turnos y salas (Admin y Monitor)
 
 @Injectable({
@@ -81,12 +82,17 @@ export class PermissionService {
             case 'control_solicitudes':
                 return this.hasRole([
                     ROL_IDS.administrador,
-                    ROL_IDS.funcionario
+                    ROL_IDS.funcionario,
+                    ROL_IDS.receptor
                 ]);
 
             case 'call_turno':
                 // Solo el agente de atención y el administrador operan turnos.
                 return this.hasRole([ROL_IDS.funcionario, ROL_IDS.administrador]);
+
+            case 'reassign_turno':
+                // El administrador y el receptor pueden reasignar turnos.
+                return this.hasRole([ROL_IDS.administrador, ROL_IDS.receptor]);
 
             case 'view_monitors':
                 return this.hasRole([ROL_IDS.administrador, ROL_IDS.monitor]);

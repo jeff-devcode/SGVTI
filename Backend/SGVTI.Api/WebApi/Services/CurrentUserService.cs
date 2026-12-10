@@ -86,6 +86,32 @@ public class CurrentUserService : ICurrentUserService
     }
 
     /// <summary>
+    /// Determina si el usuario autenticado posee el rol de Receptor.
+    /// Valida por nombre de rol y por rol_id == 4.
+    /// </summary>
+    public bool IsReceptor
+    {
+        get
+        {
+            var user = _httpContextAccessor.HttpContext?.User;
+            if (user == null || user.Identity?.IsAuthenticated != true)
+            {
+                return false;
+            }
+
+            var rol = Rol;
+            if (!string.IsNullOrWhiteSpace(rol) &&
+                rol.Equals("Receptor", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            var claimRolId = user.FindFirst("rol_id")?.Value;
+            return int.TryParse(claimRolId, out var rolId) && rolId == 4;
+        }
+    }
+
+    /// <summary>
     /// Retorna la cédula numérica del usuario logueado, o 1 en su defecto.
     /// </summary>
     public int Cedula

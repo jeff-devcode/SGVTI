@@ -80,9 +80,11 @@ export const funcionarioControlSalaGuard: CanActivateChildFn = (_route, state) =
     }
 
     if (authService.isReceptor()) {
-        return path === '/sgvti/solicitudes/nueva' || rutasCuenta.includes(path)
+        return path === '/sgvti/solicitudes' ||
+            path === '/sgvti/solicitudes/nueva' ||
+            rutasCuenta.includes(path)
             ? true
-            : router.parseUrl('/sgvti/solicitudes/nueva');
+            : router.parseUrl('/sgvti/solicitudes');
     }
 
     return true;

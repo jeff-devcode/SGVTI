@@ -71,7 +71,8 @@ export class AppMenu {
             return;
         }
 
-        // El Receptor solo tiene acceso al registro de nuevas solicitudes y a sus páginas de cuenta.
+        // El Receptor puede registrar nuevas solicitudes y consultar/reasignar
+        // el control de solicitudes, además de sus páginas de cuenta.
         if (this.authService.isReceptor()) {
             this.model = [
                 {
@@ -81,6 +82,11 @@ export class AppMenu {
                             label: 'Nueva Solicitud',
                             icon: 'pi pi-fw pi-plus-circle',
                             routerLink: ['/sgvti/solicitudes/nueva']
+                        },
+                        {
+                            label: 'Control de Solicitudes',
+                            icon: 'pi pi-fw pi-list-check',
+                            routerLink: ['/sgvti/solicitudes']
                         }
                     ]
                 },
