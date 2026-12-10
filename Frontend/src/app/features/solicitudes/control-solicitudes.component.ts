@@ -531,6 +531,10 @@ export class SgvtiControlSolicitudesComponent implements OnInit, OnDestroy {
         return this.turnosFiltradosPorSala.filter(t => this.esEnAtencion(t)).length;
     }
 
+    get turnosTransferidosCount(): number {
+        return this.turnosFiltradosPorSala.filter(t => this.esEstado(t, 'Transferido')).length;
+    }
+
     /**
      * Turno activo del agente en sesión (no de toda la sala).
      * Permite que varios agentes de la misma sala atiendan turnos a la vez.

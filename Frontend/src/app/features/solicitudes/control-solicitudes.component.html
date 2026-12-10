@@ -259,6 +259,13 @@
                 <span class="w-2 h-2 rounded-full bg-red-300"></span>
                 No Presentados
             </button>
+            <button 
+                (click)="filtroEstado = 'Transferido'" 
+                [ngClass]="filtroEstado === 'Transferido' ? 'bg-indigo-600 text-white' : 'bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300'"
+                class="px-3.5 py-1.5 rounded-lg text-sm font-medium border-none cursor-pointer transition-colors flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-indigo-300"></span>
+                Transferidos ({{ turnosTransferidosCount }})
+            </button>
         </div>
 
         <!-- Selector de Sala: inyecta automáticamente salaId si es Funcionario, o permite seleccionar al Administrador -->
