@@ -44,8 +44,20 @@ interface ColumnaExport {
     width: number;
 }
 
+/** Imagen institucional cargada para las cabeceras de los reportes. */
+interface CintilloCargado {
+    blob: Blob;
+    dataUrl: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TurnosExportService {
+    /** Promesa cacheada del cintillo institucional (se carga una sola vez). */
+    private cintilloPromise?: Promise<CintilloCargado | null>;
+
+    /** Filas fijas de la hoja de datos: cintillo, metadatos y encabezado de tabla. */
+    private readonly filasCabeceraExcel = 10;
+
     private readonly columnas: ColumnaExport[] = [
         { key: 'codigo', label: 'Código', width: 12 },
         { key: 'llegada', label: 'Llegada', width: 20 },
@@ -139,6 +151,8 @@ export class TurnosExportService {
 
     async exportExcel(filas: TurnoExportRow[], meta: TurnoExportMetaCompleta): Promise<void> {
         const { default: writeXlsxFile } = await import('write-excel-file/browser');
+        const cintillo = await this.cargarCintillo();
+        const imagenes = cintillo ? [this.imagenExcel(cintillo)] : undefined;
 
         const encabezado: Row = this.columnas.map(columna => ({
             value: columna.label,
@@ -149,6 +163,7 @@ export class TurnosExportService {
         }));
 
         const datos: Row[] = [
+            ...this.cabeceraExcel(meta, 'Reporte de turnos y solicitudes'),
             encabezado,
             ...filas.map(fila =>
                 this.columnas.map(columna => fila[columna.key] as string | number)
@@ -157,16 +172,7 @@ export class TurnosExportService {
 
         const resumen = this.resumenPorEstado(filas);
         const hojaResumen: Row[] = [
-            [{ value: 'SRCVI — Control de Solicitudes', fontWeight: 'bold', fontSize: 14 }],
-            [],
-            [{ value: 'Fecha consultada', fontWeight: 'bold' }, meta.fecha],
-            [{ value: 'Sala', fontWeight: 'bold' }, meta.sala],
-            [{ value: 'Estado', fontWeight: 'bold' }, meta.estado],
-            [{ value: 'Búsqueda', fontWeight: 'bold' }, meta.busqueda || '—'],
-            [{ value: 'Total de turnos', fontWeight: 'bold' }, meta.total],
-            [{ value: 'Descargado el', fontWeight: 'bold' }, meta.generadoEn],
-            [],
-            [{ value: 'Resumen por estado', fontWeight: 'bold' }],
+            ...this.cabeceraExcel(meta, 'Resumen por estado'),
             [
                 { value: 'Estado', fontWeight: 'bold', backgroundColor: '#E5E7EB' },
                 { value: 'Cantidad', fontWeight: 'bold', backgroundColor: '#E5E7EB' }
@@ -180,14 +186,16 @@ export class TurnosExportService {
                     data: datos,
                     sheet: 'Turnos',
                     columns: this.columnas.map(columna => ({ width: columna.width })),
-                    stickyRowsCount: 1,
-                    showGridLines: false
+                    stickyRowsCount: this.filasCabeceraExcel,
+                    showGridLines: false,
+                    ...(imagenes ? { images: imagenes } : {})
                 },
                 {
                     data: hojaResumen,
                     sheet: 'Resumen',
                     columns: [{ width: 26 }, { width: 50 }],
-                    showGridLines: false
+                    showGridLines: false,
+                    ...(imagenes ? { images: imagenes } : {})
                 }
             ],
             {
@@ -199,40 +207,116 @@ export class TurnosExportService {
         await archivo.toFile(this.nombreArchivo(meta, 'xlsx'));
     }
 
+    /**
+     * Filas superiores de cada hoja: espacio para el cintillo, título,
+     * filtros y fecha de descarga. El encabezado de la tabla se agrega aparte.
+     */
+    private cabeceraExcel(meta: TurnoExportMetaCompleta, subtitulo: string): Row[] {
+        const altoFila = { height: 16 };
+        return [
+            [{ value: '', ...altoFila }],
+            [{ value: '', ...altoFila }],
+            [{ value: '', ...altoFila }],
+            [{ value: '', ...altoFila }],
+            [
+                {
+                    value: 'SRCVI — Control de Solicitudes',
+                    fontWeight: 'bold',
+                    fontSize: 14,
+                    textColor: '#1E3A8A'
+                }
+            ],
+            [{ value: subtitulo, fontSize: 11, textColor: '#4B5563' }],
+            [
+                {
+                    value: `Fecha consultada: ${meta.fecha}    |    Sala: ${meta.sala}    |    Estado: ${meta.estado}    |    Total: ${meta.total}`,
+                    fontSize: 10
+                }
+            ],
+            [{ value: `Descargado el ${meta.generadoEn}`, fontSize: 10, textColor: '#6B7280' }],
+            [
+                {
+                    value: meta.busqueda ? `Búsqueda: ${meta.busqueda}` : '',
+                    fontSize: 10,
+                    textColor: '#6B7280'
+                }
+            ]
+        ];
+    }
+
+    /** Imagen del cintillo anclada a la celda A1 de una hoja. */
+    private imagenExcel(cintillo: CintilloCargado) {
+        return {
+            content: cintillo.blob,
+            contentType: 'image/png' as const,
+            width: 260,
+            height: 58,
+            dpi: 96,
+            anchor: { row: 1, column: 1 }
+        };
+    }
+
     async exportPdf(filas: TurnoExportRow[], meta: TurnoExportMetaCompleta): Promise<void> {
         const { jsPDF } = await import('jspdf');
         const { autoTable } = await import('jspdf-autotable');
+        const cintillo = await this.cargarCintillo();
 
         const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
         const anchoPagina = doc.internal.pageSize.getWidth();
         const altoPagina = doc.internal.pageSize.getHeight();
+        const margen = 30;
+        const anchoCintillo = 230;
+        const altoCintillo = 51;
+        const inicioTabla = 106;
 
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(15);
-        doc.setTextColor(30, 58, 138);
-        doc.text('SRCVI — Control de Solicitudes', 30, 34);
+        /** Cabecera institucional; se repite en todas las páginas del reporte. */
+        const dibujarCabecera = (pagina: typeof doc): void => {
+            if (cintillo) {
+                pagina.addImage(
+                    cintillo.dataUrl,
+                    'PNG',
+                    margen,
+                    24,
+                    anchoCintillo,
+                    altoCintillo,
+                    'cintillo-ministerio',
+                    'FAST'
+                );
+            }
+            const xTexto = cintillo ? margen + anchoCintillo + 18 : margen;
 
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9);
-        doc.setTextColor(70, 70, 70);
-        const filtros = [
-            `Fecha consultada: ${meta.fecha}`,
-            `Sala: ${meta.sala}`,
-            `Estado: ${meta.estado}`,
-            `Total: ${meta.total}`
-        ].join('    |    ');
-        doc.text(filtros, 30, 50);
-        if (meta.busqueda) {
-            doc.text(`Búsqueda: ${meta.busqueda}`, 30, 62);
-        }
+            pagina.setFont('helvetica', 'bold');
+            pagina.setFontSize(15);
+            pagina.setTextColor(30, 58, 138);
+            pagina.text('SRCVI — Control de Solicitudes', xTexto, 40);
+
+            pagina.setFont('helvetica', 'normal');
+            pagina.setFontSize(9);
+            pagina.setTextColor(70, 70, 70);
+            pagina.text(
+                `Fecha consultada: ${meta.fecha}    |    Sala: ${meta.sala}`,
+                xTexto,
+                55
+            );
+            const segundaLinea = [
+                `Estado: ${meta.estado}`,
+                `Total: ${meta.total}`,
+                ...(meta.busqueda ? [`Búsqueda: ${meta.busqueda}`] : [])
+            ].join('    |    ');
+            pagina.text(segundaLinea, xTexto, 67);
+
+            pagina.setDrawColor(210, 214, 222);
+            pagina.setLineWidth(0.8);
+            pagina.line(margen, 94, anchoPagina - margen, 94);
+        };
 
         autoTable(doc, {
             head: [this.columnasPdf.map(columna => columna.label)],
             body: filas.map(fila =>
                 this.columnasPdf.map(columna => String(fila[columna.key] ?? ''))
             ),
-            startY: meta.busqueda ? 72 : 60,
-            margin: { left: 30, right: 30, top: 58, bottom: 42 },
+            startY: inicioTabla,
+            margin: { left: margen, right: margen, top: inicioTabla, bottom: 42 },
             styles: { font: 'helvetica', fontSize: 7, cellPadding: 2.5, overflow: 'linebreak' },
             headStyles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold', halign: 'center' },
             alternateRowStyles: { fillColor: [243, 244, 246] },
@@ -241,7 +325,8 @@ export class TurnosExportService {
                 2: { halign: 'center' },
                 3: { halign: 'center' },
                 9: { halign: 'center' }
-            }
+            },
+            didDrawPage: () => dibujarCabecera(doc)
         });
 
         const totalPaginas = doc.getNumberOfPages();
@@ -250,13 +335,47 @@ export class TurnosExportService {
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(8);
             doc.setTextColor(120, 120, 120);
-            doc.text(`Descargado el ${meta.generadoEn}`, 30, altoPagina - 18);
-            doc.text(`Página ${pagina} de ${totalPaginas}`, anchoPagina - 30, altoPagina - 18, {
+            doc.text(`Descargado el ${meta.generadoEn}`, margen, altoPagina - 18);
+            doc.text(`Página ${pagina} de ${totalPaginas}`, anchoPagina - margen, altoPagina - 18, {
                 align: 'right'
             });
         }
 
         doc.save(this.nombreArchivo(meta, 'pdf'));
+    }
+
+    /** Carga (una sola vez) el cintillo institucional usado en las cabeceras. */
+    private async cargarCintillo(): Promise<CintilloCargado | null> {
+        if (!this.cintilloPromise) {
+            this.cintilloPromise = this.leerCintillo().catch((error: unknown) => {
+                console.warn(
+                    'No se pudo cargar el cintillo institucional; se generará el reporte sin cabecera.',
+                    error
+                );
+                return null;
+            });
+        }
+        return this.cintilloPromise;
+    }
+
+    private async leerCintillo(): Promise<CintilloCargado> {
+        const url = new URL('cintillo-ministerio.png', document.baseURI).href;
+        const respuesta = await fetch(url);
+        if (!respuesta.ok) {
+            throw new Error(`No se pudo cargar el cintillo (HTTP ${respuesta.status}).`);
+        }
+        const blob = await respuesta.blob();
+        const dataUrl = await this.blobToDataUrl(blob);
+        return { blob, dataUrl };
+    }
+
+    private blobToDataUrl(blob: Blob): Promise<string> {
+        return new Promise((resolve, reject) => {
+            const lector = new FileReader();
+            lector.onload = () => resolve(String(lector.result || ''));
+            lector.onerror = () => reject(lector.error);
+            lector.readAsDataURL(blob);
+        });
     }
 
     private resumenPorEstado(filas: TurnoExportRow[]): [string, number][] {
