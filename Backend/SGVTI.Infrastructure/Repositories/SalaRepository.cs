@@ -23,6 +23,25 @@ public class SalaRepository : Repository<Sala, int>, ISalaRepository
         return await query.OrderBy(s => s.Snombre).ToListAsync(cancellationToken);
     }
 
+    public async Task<bool> ExistsByNombreAsync(string nombre, int? excluirId = null, CancellationToken cancellationToken = default)
+    {
+        var buscado = (nombre ?? string.Empty).Trim().ToLower();
+        if (buscado.Length == 0)
+        {
+            return false;
+        }
+
+        var query = _dbSet.AsNoTracking()
+            .Where(s => s.Snombre.Trim().ToLower() == buscado);
+
+        if (excluirId.HasValue)
+        {
+            query = query.Where(s => s.IdSala != excluirId.Value);
+        }
+
+        return await query.AnyAsync(cancellationToken);
+    }
+
     public async Task<Sala?> GetByNombreAsync(string nombre, CancellationToken cancellationToken = default)
     {
         var buscado = (nombre ?? string.Empty).Trim().ToLower();

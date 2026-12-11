@@ -248,6 +248,21 @@ public class TurnoRepository : Repository<Turno, int>, ITurnoRepository
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<bool> TieneTurnosActivosEnSalaAsync(int salaId, CancellationToken cancellationToken = default)
+    {
+        var dia = CaracasTime.Hoy.Date;
+        var finDia = dia.AddDays(1);
+
+        return await _dbSet.AsNoTracking()
+            .AnyAsync(t =>
+                t.SalaId == salaId &&
+                t.DfechaCreadoEn >= dia &&
+                t.DfechaCreadoEn < finDia &&
+                t.Estado != null &&
+                EstadosActivosAgente.Contains(t.Estado),
+                cancellationToken);
+    }
+
     public async Task<bool> TryCambiarEstadoAsync(
         int id,
         string[] estadosEsperados,

@@ -32,6 +32,12 @@ public interface ITurnoRepository : IRepository<Turno, int>
     Task<Turno?> GetSiguienteEnEsperaAsync(int salaId, DateTime fecha, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Indica si la sala tiene turnos del día en estado Llamado o EnAtencion.
+    /// Se usa para impedir inhabilitar una sala con atención en curso.
+    /// </summary>
+    Task<bool> TieneTurnosActivosEnSalaAsync(int salaId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Intenta cambiar el estado de un turno solo si su estado actual está en
     /// <paramref name="estadosEsperados"/>. Devuelve true si la actualización fue atómica y exitosa.
     /// </summary>

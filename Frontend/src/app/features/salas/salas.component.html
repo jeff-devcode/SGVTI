@@ -1,9 +1,8 @@
-
 <app-page-header
     icon="pi pi-building"
     eyebrow="Administración & Gestión"
     title="Salas y Motivos de Atención"
-    subtitle="Las salas son fijas. Consulte su estado y gestione los motivos asociados a cada una.">
+    subtitle="Administre las salas, su disponibilidad y los motivos de atención asociados a cada una.">
     <p-button
         label="Refrescar"
         icon="pi pi-refresh"
@@ -13,6 +12,12 @@
         [disabled]="cargando"
         (onClick)="refrescar()" />
     <p-button
+        label="Nueva sala"
+        icon="pi pi-plus"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="nuevaSala()" />
+    <p-button
         label="Nuevo motivo"
         icon="pi pi-plus"
         (onClick)="nuevoMotivo()" />
@@ -20,7 +25,8 @@
 
 <div class="card mt-6">
 
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+    <!-- Indicadores -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
         <div class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 p-4 flex items-center gap-3">
             <span class="flex items-center justify-center w-11 h-11 rounded-xl bg-primary/10 text-primary">
                 <i class="pi pi-building text-xl"></i>
@@ -40,6 +46,15 @@
             </div>
         </div>
         <div class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 p-4 flex items-center gap-3">
+            <span class="flex items-center justify-center w-11 h-11 rounded-xl bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400">
+                <i class="pi pi-ban text-xl"></i>
+            </span>
+            <div>
+                <span class="block text-xs text-muted-color">Salas inactivas</span>
+                <strong class="text-xl text-surface-900 dark:text-surface-0">{{ contarSalasInactivas() }}</strong>
+            </div>
+        </div>
+        <div class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 p-4 flex items-center gap-3">
             <span class="flex items-center justify-center w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
                 <i class="pi pi-users text-xl"></i>
             </span>
@@ -50,107 +65,275 @@
         </div>
     </div>
 
-    <div *ngIf="salasService.salas().length > 0; else sinSalas" class="grid grid-cols-12 gap-6">
-        <div *ngFor="let sala of salasService.salas()" class="col-span-12 md:col-span-6 xl:col-span-4">
-            <article class="border border-surface-200 dark:border-surface-700 rounded-2xl p-5 bg-surface-0 dark:bg-surface-900 shadow-sm flex flex-col h-full hover:border-primary/50 transition-colors">
-                <div class="flex justify-between items-start gap-3 mb-4">
-                    <div class="min-w-0">
-                        <span class="text-xs font-semibold uppercase tracking-wide text-muted-color">
-                            Sala{{ sala.idSala ? ' #' + sala.idSala : '' }}
-                        </span>
-                        <h2 class="text-lg font-bold text-surface-900 dark:text-surface-0 mt-1 mb-0 break-words">
-                            {{ sala.snombre || 'Sala sin nombre' }}
-                        </h2>
-                    </div>
-                    <p-tag
-                        [value]="getEstadoSala(sala)"
-                        [severity]="getEstadoSeverity(sala)" />
-                </div>
+    <!-- Filtros -->
+    <div class="flex flex-col lg:flex-row gap-3 lg:items-center lg:justify-between mb-6">
+        <p-iconfield iconPosition="left" class="w-full lg:max-w-md">
+            <p-inputicon class="pi pi-search" />
+            <input
+                pInputText
+                type="text"
+                [ngModel]="filtroSalas"
+                (ngModelChange)="filtroSalas = $event"
+                placeholder="Buscar por nombre o descripción de la sala..."
+                class="w-full" />
+        </p-iconfield>
 
-                <p *ngIf="sala.sdescripcion" class="text-sm text-muted-color mt-0 mb-4">
-                    {{ sala.sdescripcion }}
-                </p>
-
-                <div class="mb-4">
-                    <span class="text-[11px] font-semibold text-muted-color uppercase block mb-2">Motivos de atención</span>
-                    <div *ngIf="getMotivosSala(sala).length; else sinMotivos" class="flex flex-wrap gap-2">
-                        <div *ngFor="let motivo of getMotivosSala(sala)" class="inline-flex items-center gap-1">
-                            <p-tag
-                                [value]="motivo.benabled === false ? (motivo.snombre || 'Motivo') + ' (Inhabilitado)' : (motivo.snombre || 'Motivo')"
-                                [severity]="motivo.benabled === false ? 'danger' : 'secondary'" />
-                            <p-button
-                                *ngIf="motivo.idTipoAtencion !== undefined"
-                                icon="pi pi-pencil"
-                                severity="secondary"
-                                [text]="true"
-                                size="small"
-                                [attr.aria-label]="'Editar motivo ' + (motivo.snombre || '')"
-                                (onClick)="editarMotivo(motivo)" />
-                            <p-button
-                                *ngIf="motivo.idTipoAtencion !== undefined"
-                                [icon]="motivo.benabled === false ? 'pi pi-check' : 'pi pi-ban'"
-                                [severity]="motivo.benabled === false ? 'success' : 'danger'"
-                                [text]="true"
-                                size="small"
-                                [loading]="cambiandoEstadoMotivoId === motivo.idTipoAtencion"
-                                [disabled]="cambiandoEstadoMotivoId !== null"
-                                [attr.aria-label]="(motivo.benabled === false ? 'Habilitar ' : 'Inhabilitar ') + (motivo.snombre || 'motivo')"
-                                (onClick)="cambiarEstadoMotivo(motivo)" />
-                        </div>
-                    </div>
-                    <ng-template #sinMotivos>
-                        <span class="text-xs text-muted-color italic">Sin motivos configurados.</span>
-                    </ng-template>
-                </div>
-
-                <div class="rounded-xl border border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/60 p-3 mb-4">
-                    <div class="flex justify-between items-center text-xs mb-2">
-                        <span class="text-muted-color">Turnos en atención</span>
-                        <strong class="text-emerald-600 dark:text-emerald-400">{{ getOcupacion(sala) }}</strong>
-                    </div>
-                    <div class="flex justify-between items-center text-xs">
-                        <span class="text-muted-color">Turnos en espera</span>
-                        <strong class="text-amber-600 dark:text-amber-400">{{ getEnEspera(sala) }}</strong>
-                    </div>
-                </div>
-
-                <div class="border-t border-surface-100 dark:border-surface-800 pt-3">
-                    <span class="text-[11px] font-semibold text-muted-color uppercase block mb-2">
-                        Ciudadanos en atención
-                    </span>
-                    <div *ngIf="getTurnosEnSala(sala).length > 0; else sinTurnos" class="flex flex-col gap-2">
-                        <div *ngFor="let turno of getTurnosEnSala(sala)" class="text-xs flex justify-between items-center gap-3 bg-surface-50 dark:bg-surface-800/50 p-2 rounded-lg">
-                            <span class="font-medium text-surface-800 dark:text-surface-200 truncate">
-                                {{ turno.nombreVisitante || 'Ciudadano' }}
-                            </span>
-                            <span class="font-mono text-primary font-bold shrink-0">
-                                {{ turno.scodigo || (turno.idTurno ? '#' + turno.idTurno : 'Turno') }}
-                            </span>
-                        </div>
-                    </div>
-                    <ng-template #sinTurnos>
-                        <span class="text-xs text-muted-color italic">No hay turnos en atención en esta sala.</span>
-                    </ng-template>
-                </div>
-
-                <div *ngIf="sala.dfechaCreacion" class="mt-4 text-[11px] text-muted-color flex items-center gap-1.5">
-                    <i class="pi pi-calendar"></i>
-                    <span>Registrada el {{ sala.dfechaCreacion | date:'dd/MM/yyyy' }}</span>
-                </div>
-
-            </article>
+        <div class="inline-flex items-center gap-1 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 p-1 self-start lg:self-auto">
+            <button
+                type="button"
+                class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors"
+                [ngClass]="filtroEstado === 'todas' ? 'bg-primary text-white shadow-sm' : 'text-muted-color hover:text-primary'"
+                (click)="filtroEstado = 'todas'">
+                Todas ({{ salasService.salas().length }})
+            </button>
+            <button
+                type="button"
+                class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors"
+                [ngClass]="filtroEstado === 'activas' ? 'bg-primary text-white shadow-sm' : 'text-muted-color hover:text-primary'"
+                (click)="filtroEstado = 'activas'">
+                Activas ({{ contarSalasActivas() }})
+            </button>
+            <button
+                type="button"
+                class="px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors"
+                [ngClass]="filtroEstado === 'inactivas' ? 'bg-primary text-white shadow-sm' : 'text-muted-color hover:text-primary'"
+                (click)="filtroEstado = 'inactivas'">
+                Inactivas ({{ contarSalasInactivas() }})
+            </button>
         </div>
     </div>
 
-    <ng-template #sinSalas>
-        <div class="rounded-2xl border border-dashed border-surface-300 dark:border-surface-600 py-12 px-6 text-center">
-            <i class="pi pi-building text-4xl text-muted-color/60 mb-3"></i>
-            <h2 class="text-lg font-semibold text-surface-800 dark:text-surface-200 m-0">No hay salas registradas</h2>
-            <p class="text-sm text-muted-color mt-2 mb-0">Cuando existan salas en el sistema, aparecerán aquí.</p>
+    <!-- Cargando -->
+    <div *ngIf="cargando && salasService.salas().length === 0" class="flex flex-col items-center justify-center gap-3 py-16">
+        <i class="pi pi-spin pi-spinner text-3xl text-primary" aria-hidden="true"></i>
+        <span class="text-sm text-muted-color">Cargando salas...</span>
+    </div>
+
+    <!-- Listado -->
+    <div *ngIf="!cargando || salasService.salas().length > 0">
+        <div *ngIf="salasFiltradas.length > 0; else sinResultados" class="grid grid-cols-12 gap-6">
+            <div *ngFor="let sala of salasFiltradas" class="col-span-12 md:col-span-6 xl:col-span-4">
+                <article
+                    class="border rounded-2xl p-5 shadow-sm flex flex-col h-full transition-colors"
+                    [ngClass]="sala.benabled === false
+                        ? 'border-dashed border-surface-300 dark:border-surface-600 bg-surface-50/80 dark:bg-surface-800/40'
+                        : 'border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 hover:border-primary/50'">
+
+                    <div class="flex justify-between items-start gap-3 mb-4">
+                        <div class="min-w-0">
+                            <span class="text-xs font-semibold uppercase tracking-wide text-muted-color">
+                                Sala{{ sala.idSala ? ' #' + sala.idSala : '' }}
+                            </span>
+                            <h2 class="text-lg font-bold text-surface-900 dark:text-surface-0 mt-1 mb-0 break-words">
+                                {{ sala.snombre || 'Sala sin nombre' }}
+                            </h2>
+                        </div>
+
+                        <div class="flex items-center gap-1 shrink-0">
+                            <p-tag
+                                [value]="getEstadoSala(sala)"
+                                [severity]="getEstadoSeverity(sala)"
+                                [rounded]="true" />
+
+                            <p-button
+                                *ngIf="puedeGestionarSala(sala)"
+                                icon="pi pi-pencil"
+                                severity="secondary"
+                                [rounded]="true"
+                                [text]="true"
+                                size="small"
+                                pTooltip="Editar sala"
+                                tooltipPosition="top"
+                                [attr.aria-label]="'Editar sala ' + (sala.snombre || '')"
+                                (onClick)="editarSala(sala)" />
+
+                            <p-button
+                                *ngIf="puedeGestionarSala(sala)"
+                                [icon]="sala.benabled === false ? 'pi pi-check' : 'pi pi-ban'"
+                                [severity]="sala.benabled === false ? 'success' : 'danger'"
+                                [rounded]="true"
+                                [text]="true"
+                                size="small"
+                                [loading]="cambiandoEstadoSalaId === sala.idSala"
+                                [disabled]="cambiandoEstadoSalaId !== null"
+                                [pTooltip]="sala.benabled === false ? 'Habilitar sala' : 'Inhabilitar sala'"
+                                tooltipPosition="top"
+                                [attr.aria-label]="(sala.benabled === false ? 'Habilitar ' : 'Inhabilitar ') + (sala.snombre || 'sala')"
+                                (onClick)="confirmarCambioEstadoSala(sala)" />
+
+                            <span
+                                *ngIf="esSalaSistema(sala)"
+                                class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-muted-color"
+                                pTooltip="Sala administrada por el sistema (solo lectura)"
+                                tooltipPosition="top">
+                                <i class="pi pi-lock" aria-hidden="true"></i>
+                            </span>
+                        </div>
+                    </div>
+
+                    <p *ngIf="sala.sdescripcion" class="text-sm text-muted-color mt-0 mb-4">
+                        {{ sala.sdescripcion }}
+                    </p>
+
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-[11px] font-semibold text-muted-color uppercase">Motivos de atención</span>
+                            <p-button
+                                *ngIf="puedeGestionarSala(sala) && sala.benabled !== false"
+                                label="Agregar"
+                                icon="pi pi-plus"
+                                [text]="true"
+                                size="small"
+                                (onClick)="nuevoMotivoParaSala(sala)" />
+                        </div>
+
+                        <div *ngIf="getMotivosSala(sala).length; else sinMotivos" class="flex flex-wrap gap-2">
+                            <div *ngFor="let motivo of getMotivosSala(sala)" class="inline-flex items-center gap-1">
+                                <p-tag
+                                    [value]="motivo.benabled === false ? (motivo.snombre || 'Motivo') + ' (Inhabilitado)' : (motivo.snombre || 'Motivo')"
+                                    [severity]="motivo.benabled === false ? 'danger' : 'secondary'"
+                                    [rounded]="true" />
+                                <p-button
+                                    *ngIf="motivo.idTipoAtencion !== undefined && sala.benabled !== false"
+                                    icon="pi pi-pencil"
+                                    severity="secondary"
+                                    [text]="true"
+                                    size="small"
+                                    [attr.aria-label]="'Editar motivo ' + (motivo.snombre || '')"
+                                    (onClick)="editarMotivo(motivo)" />
+                                <p-button
+                                    *ngIf="motivo.idTipoAtencion !== undefined && sala.benabled !== false"
+                                    [icon]="motivo.benabled === false ? 'pi pi-check' : 'pi pi-ban'"
+                                    [severity]="motivo.benabled === false ? 'success' : 'danger'"
+                                    [text]="true"
+                                    size="small"
+                                    [loading]="cambiandoEstadoMotivoId === motivo.idTipoAtencion"
+                                    [disabled]="cambiandoEstadoMotivoId !== null"
+                                    [attr.aria-label]="(motivo.benabled === false ? 'Habilitar ' : 'Inhabilitar ') + (motivo.snombre || 'motivo')"
+                                    (onClick)="cambiarEstadoMotivo(motivo)" />
+                            </div>
+                        </div>
+                        <ng-template #sinMotivos>
+                            <span class="text-xs text-muted-color italic">Sin motivos configurados.</span>
+                        </ng-template>
+
+                        <small *ngIf="sala.benabled === false" class="block text-[11px] text-muted-color italic mt-2">
+                            Habilite la sala para gestionar sus motivos.
+                        </small>
+                    </div>
+
+                    <div class="rounded-xl border border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/60 p-3 mb-4">
+                        <div class="flex justify-between items-center text-xs mb-2">
+                            <span class="text-muted-color">Turnos en atención</span>
+                            <strong class="text-emerald-600 dark:text-emerald-400">{{ getOcupacion(sala) }}</strong>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="text-muted-color">Turnos en espera</span>
+                            <strong class="text-amber-600 dark:text-amber-400">{{ getEnEspera(sala) }}</strong>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-surface-100 dark:border-surface-800 pt-3">
+                        <span class="text-[11px] font-semibold text-muted-color uppercase block mb-2">
+                            Ciudadanos en atención
+                        </span>
+                        <div *ngIf="getTurnosEnSala(sala).length > 0; else sinTurnos" class="flex flex-col gap-2">
+                            <div *ngFor="let turno of getTurnosEnSala(sala)" class="text-xs flex justify-between items-center gap-3 bg-surface-50 dark:bg-surface-800/50 p-2 rounded-lg">
+                                <span class="font-medium text-surface-800 dark:text-surface-200 truncate">
+                                    {{ turno.nombreVisitante || 'Ciudadano' }}
+                                </span>
+                                <span class="font-mono text-primary font-bold shrink-0">
+                                    {{ turno.scodigo || (turno.idTurno ? '#' + turno.idTurno : 'Turno') }}
+                                </span>
+                            </div>
+                        </div>
+                        <ng-template #sinTurnos>
+                            <span class="text-xs text-muted-color italic">No hay turnos en atención en esta sala.</span>
+                        </ng-template>
+                    </div>
+
+                    <div *ngIf="sala.dfechaCreacion" class="mt-4 text-[11px] text-muted-color flex items-center gap-1.5">
+                        <i class="pi pi-calendar"></i>
+                        <span>Registrada el {{ sala.dfechaCreacion | date:'dd/MM/yyyy' }}</span>
+                    </div>
+
+                </article>
+            </div>
         </div>
-    </ng-template>
+
+        <ng-template #sinResultados>
+            <div class="rounded-2xl border border-dashed border-surface-300 dark:border-surface-600 py-12 px-6 text-center">
+                <ng-container *ngIf="salasService.salas().length === 0; else filtroVacio">
+                    <i class="pi pi-building text-4xl text-muted-color/60 mb-3"></i>
+                    <h2 class="text-lg font-semibold text-surface-800 dark:text-surface-200 m-0">No hay salas registradas</h2>
+                    <p class="text-sm text-muted-color mt-2 mb-4">Cree la primera sala para empezar a configurar la atención.</p>
+                    <p-button label="Crear primera sala" icon="pi pi-plus" (onClick)="nuevaSala()" />
+                </ng-container>
+
+                <ng-template #filtroVacio>
+                    <i class="pi pi-search text-4xl text-muted-color/60 mb-3"></i>
+                    <h2 class="text-lg font-semibold text-surface-800 dark:text-surface-200 m-0">Sin resultados</h2>
+                    <p class="text-sm text-muted-color mt-2 mb-4">No hay salas que coincidan con el filtro aplicado.</p>
+                    <p-button label="Limpiar filtros" icon="pi pi-filter-slash" severity="secondary" [outlined]="true" (onClick)="limpiarFiltros()" />
+                </ng-template>
+            </div>
+        </ng-template>
+    </div>
 </div>
 
+<!-- Diálogo: crear / editar sala -->
+<p-dialog
+    [(visible)]="editorSalaVisible"
+    [modal]="true"
+    [draggable]="false"
+    [style]="{ width: 'min(38rem, 95vw)' }"
+    [header]="salaEditandoId === null ? 'Nueva sala' : 'Editar sala'">
+    <div class="flex flex-col gap-4">
+        <div>
+            <label for="sala-nombre" class="block text-sm font-medium mb-1">Nombre de la sala</label>
+            <input
+                id="sala-nombre"
+                pInputText
+                [(ngModel)]="salaForm.snombre"
+                (keyup.enter)="guardarSala()"
+                class="w-full"
+                maxlength="100"
+                placeholder="Ej.: Procuraduría" />
+            <small class="block text-xs text-muted-color mt-1">
+                Se usa para generar el código de los turnos de la sala.
+            </small>
+        </div>
+
+        <div>
+            <label for="sala-descripcion" class="block text-sm font-medium mb-1">Descripción (opcional)</label>
+            <textarea
+                id="sala-descripcion"
+                pTextarea
+                [(ngModel)]="salaForm.sdescripcion"
+                rows="3"
+                maxlength="250"
+                class="w-full"
+                placeholder="Breve descripción de la sala..."></textarea>
+        </div>
+
+        <div *ngIf="salaEditandoId !== null" class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 p-3 text-xs text-muted-color">
+            <i class="pi pi-info-circle mr-1.5"></i>
+            El estado (habilitada/inhabilitada) se cambia desde la tarjeta de la sala.
+        </div>
+    </div>
+
+    <ng-template #footer>
+        <p-button label="Cancelar" severity="secondary" [text]="true" (onClick)="cerrarEditorSala()" />
+        <p-button
+            [label]="salaEditandoId === null ? 'Crear sala' : 'Guardar cambios'"
+            icon="pi pi-check"
+            [loading]="guardandoSala"
+            [disabled]="guardandoSala"
+            (onClick)="guardarSala()" />
+    </ng-template>
+</p-dialog>
+
+<!-- Diálogo: crear / editar motivo -->
 <p-dialog
     [(visible)]="editorVisible"
     [modal]="true"

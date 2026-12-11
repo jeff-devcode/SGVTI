@@ -146,7 +146,7 @@ export class AppMenu {
         // Salas: solo Administrador
         if (rolId === ROL_IDS.administrador) {
             catalogoItems.push({
-                label: 'Salas',
+                label: 'Salas y Motivos',
                 icon: 'pi pi-fw pi-building',
                 routerLink: ['/sgvti/salas']
             });

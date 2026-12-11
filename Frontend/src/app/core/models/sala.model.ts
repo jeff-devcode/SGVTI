@@ -21,13 +21,11 @@ export interface PgSalaMotivoDto {
 export interface PgSalaCreateDto {
     snombre?: string;
     sdescripcion?: string | null;
-    motivoIds?: number[];
 }
 
 export interface PgSalaUpdateDto {
     snombre?: string;
     sdescripcion?: string | null;
     benabled?: boolean;
-    motivoIds?: number[];
 }
 

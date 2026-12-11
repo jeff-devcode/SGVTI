@@ -50,7 +50,9 @@ export class SalasService {
 
     desactivar(id: number): Observable<void> {
         return this.http.delete<void>(`${this.baseUrl}/Salas/${id}`).pipe(
-            tap(() => this.salas.update(list => list.filter(s => s.idSala !== id)))
+            tap(() => this.salas.update(list =>
+                list.map(s => (s.idSala === id ? { ...s, benabled: false } : s))
+            ))
         );
     }
 
